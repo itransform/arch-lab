@@ -1,0 +1,624 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, pct } from './api.js';
+import { CaseView, EssayView, PapersView, SimulationView } from './ExamViews.js';
+import { BankView, ImportView, ProgressView, ReviewView } from './AdminViews.js';
+import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Prediction } from './AiViews.js';
+
+interface User { id: number; username: string; displayName: string; role: 'admin' | 'member' }
+interface QuizQuestion {
+  id: number; stem: string; options: string[]; kpSlug: string | null; kpName: string | null;
+  imageRef: string | null; bookmarked: boolean; flagged: boolean;
+  badge: { text: string; unverified: boolean };
+}
+interface AnswerResult { correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean }
+interface KnowledgePoint {
+  slug: string; name: string; abbreviation: string; domainName: string; stage: number;
+  examFrequency: number; frequencyLabel: string; essence: string; mastery: number | null;
+  attempts: number; studied: boolean; questionCount: number; prerequisites: string[]; ready: boolean;
+}
+interface Lesson {
+  slug: string; name: string; domainName: string; stage: number; title: string;
+  definition: string; why: string; examFocus: string; pitfalls: string; mnemonic: string;
+  diagramRef: string | null; diagramCaption: string; studyCount: number;
+  prerequisites: { slug: string; name: string }[];
+}
+interface ReviewCard {
+  id: number; front: string; back: string; source: string; kpSlug: string | null;
+  intervalDays: number; repetitions: number; lapses: number;
+}
+interface Dashboard {
+  examDate: string | null; daysToExam: number | null; attemptsTotal: number;
+  accuracy: number | null; todayAttempts: number; reviewDue: number; approvedQuestions: number;
+  lessonsStudied: number; totalLessons: number; averageMastery: number | null;
+  weakPoints: KnowledgePoint[]; recommended: KnowledgePoint[];
+  dailyTasks: { key: string; title: string; target: number; done: boolean; progress?: number; kpSlug?: string | null }[];
+  trend: { day: string; total: number; correct: number }[];
+  prediction: Prediction;
+}
+type View =
+  | 'dashboard' | 'quiz' | 'knowledge' | 'cards' | 'simulation' | 'case' | 'essay' | 'papers'
+  | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about';
+
+
+function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boolean }) {
+  const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
+  const [domainSlug, setDomainSlug] = useState('');
+  const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [index, setIndex] = useState(0);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [result, setResult] = useState<AnswerResult | null>(null);
+  const [score, setScore] = useState({ right: 0, done: 0 });
+  const [error, setError] = useState('');
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const startedAt = useRef(Date.now());
+
+  const load = useCallback(async () => {
+    setError('');
+    const params = new URLSearchParams({ mode, count: '10' });
+    if (mode === 'domain' && domainSlug) params.set('domainSlug', domainSlug);
+    if ((mode === 'kp' || mode === 'variant') && initialKp) params.set('kpSlug', initialKp);
+    try {
+      const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
+      setQuestions(data.questions);
+      setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
+      startedAt.current = Date.now();
+    } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
+  }, [mode, domainSlug, initialKp]);
+
+  useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const question = questions[index];
+  const submit = useCallback(async () => {
+    if (!question || selected.length === 0 || result) return;
+    const res = await api<AnswerResult>('/api/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({
+        questionId: question.id, selected,
+        durationMs: Date.now() - startedAt.current,
+        source: mode === 'variant' || mode === 'kp' ? 'variant' : 'practice',
+      }),
+    });
+    setResult(res);
+    setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), done: s.done + 1 }));
+  }, [question, selected, result, mode]);
+
+  const next = useCallback(() => {
+    setIndex((i) => i + 1); setSelected([]); setResult(null); setAiText('');
+    startedAt.current = Date.now();
+  }, []);
+  const aiExplain = async () => {
+    if (!question) return;
+    setAiBusy(true);
+    try {
+      const res = await api<{ mock: boolean; text: string }>('/api/ai/explain', {
+        method: 'POST', body: JSON.stringify({ questionId: question.id }),
+      });
+      setAiText(res.text);
+    } catch (err) {
+      setAiText(err instanceof Error ? err.message : 'AI 解析失败');
+    } finally { setAiBusy(false); }
+  };
+  const aiTags = async () => {
+    if (!question) return;
+    setAiBusy(true);
+    try {
+      const res = await api<{ mock: boolean; tags: string[]; text: string }>('/api/ai/error-tags', {
+        method: 'POST', body: JSON.stringify({ questionId: question.id }),
+      });
+      setAiText(res.tags.length ? `错因标签：${res.tags.join('、')}。${res.text}` : res.text);
+    } catch (err) {
+      setAiText(err instanceof Error ? err.message : '错因分析失败');
+    } finally { setAiBusy(false); }
+  };
+
+  // 键盘刷题：1-4 / A-D 选答，Enter 提交或下一题，空格下一题。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!question) return;
+      const target = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const key = e.key.toUpperCase();
+      if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
+        const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
+        if (letters.indexOf(letter) < question.options.length) setSelected([letter]);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (result) next(); else void submit();
+      } else if (e.key === ' ' && result) {
+        e.preventDefault(); next();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [question, result, submit, next]);
+
+  const toggleBookmark = async () => {
+    if (!question) return;
+    const res = await api<{ bookmarked: boolean }>(`/api/questions/${question.id}/bookmark`, { method: 'POST' });
+    setQuestions((qs) => qs.map((q) => (q.id === question.id ? { ...q, bookmarked: res.bookmarked } : q)));
+  };
+  const flag = async () => {
+    if (!question) return;
+    const reason = window.prompt('存疑原因（答案/解析可能有误之处）') ?? '';
+    await api(`/api/questions/${question.id}/flag`, { method: 'POST', body: JSON.stringify({ reason }) });
+    setQuestions((qs) => qs.map((q) => (q.id === question.id ? { ...q, flagged: true } : q)));
+  };
+
+  return (
+    <section>
+      {!focus && (
+        <div className="toolbar">
+          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="mixed">混合刷题</option>
+            <option value="domain">按知识域</option>
+            <option value="wrong">错题重做</option>
+            <option value="bookmark">我的收藏</option>
+            {initialKp && <option value="kp">本知识点变式</option>}
+          </select>
+          {mode === 'domain' && (
+            <select value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
+              <option value="">全部知识域</option>
+              {domains.map((d) => <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>)}
+            </select>
+          )}
+          <button className="ghost" onClick={() => void load()}>换一组</button>
+          <span className="muted">本轮 {score.done}/{questions.length} · 答对 {score.right}</span>
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+      {!question && questions.length > 0 && (
+        <div className="panel">
+          <h2>本轮完成</h2>
+          <p>共 {score.done} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。</p>
+          <button onClick={() => void load()}>再来一组</button>
+        </div>
+      )}
+      {!question && questions.length === 0 && !error && <p className="muted">该模式下暂无题目。</p>}
+      {question && (
+        <article className="panel quiz-card">
+          <div className="quiz-meta">
+            <span className={question.badge.unverified ? 'badge warn' : 'badge'}>{question.badge.text}</span>
+            <span className="muted">{index + 1} / {questions.length}</span>
+            {!focus && (
+              <>
+                <button className="ghost small" onClick={() => void toggleBookmark()}>
+                  {question.bookmarked ? '★ 已收藏' : '☆ 收藏'}
+                </button>
+                <button className="ghost small" onClick={() => void flag()} disabled={question.flagged}>
+                  {question.flagged ? '已标记存疑' : '答案存疑'}
+                </button>
+              </>
+            )}
+          </div>
+          <h2 className="stem">{question.stem}</h2>
+          {question.imageRef && <img className="diagram" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" />}
+          <div className="options">
+            {question.options.map((option, i) => {
+              const letter = String.fromCharCode(65 + i);
+              const isSelected = selected.includes(letter);
+              const isAnswer = result?.answer.includes(letter);
+              const cls = result
+                ? isAnswer ? 'option correct' : isSelected ? 'option wrong' : 'option'
+                : isSelected ? 'option selected' : 'option';
+              return (
+                <button key={letter} className={cls} disabled={!!result} onClick={() => setSelected([letter])}>
+                  <strong>{letter}.</strong> {option}
+                </button>
+              );
+            })}
+          </div>
+          {!result ? (
+            <button onClick={() => void submit()} disabled={selected.length === 0}>提交答案（Enter）</button>
+          ) : (
+            <div className={result.correct ? 'result ok' : 'result bad'}>
+              <p>
+                {result.correct ? '答对了。' : `答错了，正确答案 ${result.answer.join('、')}。`}
+                {result.queuedForReview && ' 已加入记忆卡复习队列。'}
+              </p>
+              <p className="explanation">{result.explanation}</p>
+              <div className="toolbar">
+                <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>
+                  {aiBusy ? '思考中…' : 'AI 解析'}
+                </button>
+                {!result.correct && (
+                  <button className="ghost" disabled={aiBusy} onClick={() => void aiTags()}>
+                    AI 错因标签
+                  </button>
+                )}
+                <button onClick={next}>下一题（Enter / 空格）</button>
+              </div>
+              {aiText && <pre className="ai-text">{aiText}</pre>}
+            </div>
+          )}
+          <p className="muted hint-keys">键盘：1-4 或 A-D 选答 · Enter 提交/下一题</p>
+        </article>
+      )}
+    </section>
+  );
+}
+
+function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
+  const [tab, setTab] = useState<'map' | 'path'>('path');
+  const [points, setPoints] = useState<KnowledgePoint[]>([]);
+  const [stages, setStages] = useState<{ stage: number; name: string; points: KnowledgePoint[] }[]>([]);
+  const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [studiedMsg, setStudiedMsg] = useState('');
+
+  const refresh = useCallback(async () => {
+    const [map, path] = await Promise.all([
+      api<{ points: KnowledgePoint[] }>('/api/knowledge/map'),
+      api<{ stages: typeof stages; recommended: KnowledgePoint[] }>('/api/knowledge/path'),
+    ]);
+    setPoints(map.points); setStages(path.stages); setRecommended(path.recommended);
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const openLesson = async (slug: string) => {
+    const data = await api<{ lesson: Lesson }>(`/api/lessons/${slug}`);
+    setLesson(data.lesson); setStudiedMsg('');
+  };
+  const markStudied = async () => {
+    if (!lesson) return;
+    const res = await api<{ studyCount: number; advanced: boolean; nextReviewAt: string | null }>(
+      `/api/lessons/${lesson.slug}/studied`, { method: 'POST' });
+    setStudiedMsg(res.advanced
+      ? `已记录学习（第 ${res.studyCount} 次），记忆卡下次复习：${res.nextReviewAt ?? ''}`
+      : '今天已经学过了，排期不重复推进。去做变式题检验一下吧。');
+    void refresh();
+  };
+  const pointCard = (p: KnowledgePoint) => (
+    <button key={p.slug} className="kp-card" onClick={() => void openLesson(p.slug)}>
+      <span className="kp-name">{p.studied ? '✓ ' : ''}{p.name}</span>
+      <span className="muted">
+        {p.frequencyLabel} · {p.questionCount} 题 · 掌握度 {pct(p.mastery)}{!p.ready && ' · 前置未学'}
+      </span>
+      <span className="mastery-bar"><span style={{ width: `${Math.round((p.mastery ?? 0) * 100)}%` }} /></span>
+    </button>
+  );
+
+  return (
+    <section>
+      <div className="toolbar">
+        <button className={tab === 'path' ? '' : 'ghost'} onClick={() => setTab('path')}>学习路径</button>
+        <button className={tab === 'map' ? '' : 'ghost'} onClick={() => setTab('map')}>覆盖地图</button>
+        {recommended.length > 0 && (
+          <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>
+        )}
+      </div>
+      {lesson ? (
+        <article className="panel lesson">
+          <button className="ghost small" onClick={() => setLesson(null)}>← 返回列表</button>
+          <h2>{lesson.title}</h2>
+          <p className="muted">{lesson.domainName} · 第 {lesson.stage} 阶段</p>
+          <p className="definition">{lesson.definition}</p>
+          {lesson.diagramRef && (
+            <figure>
+              <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} />
+              <figcaption className="muted">{lesson.diagramCaption}</figcaption>
+            </figure>
+          )}
+          <h3>为什么（原理）</h3><p>{lesson.why}</p>
+          <h3>考试怎么考</h3><p>{lesson.examFocus}</p>
+          <h3>易混对比</h3>
+          <ul>{lesson.pitfalls.split('；').filter(Boolean).map((item) => <li key={item}>{item.replace('|', '：')}</li>)}</ul>
+          <p className="mnemonic">口诀：{lesson.mnemonic}</p>
+          {lesson.prerequisites.length > 0 && (
+            <p className="muted">前置知识：{lesson.prerequisites.map((p) => p.name).join('、')}</p>
+          )}
+          <div className="toolbar">
+            <button onClick={() => void markStudied()}>学懂了，加入复习排期</button>
+            <button className="ghost" onClick={() => onVariant(lesson.slug)}>做变式题检验</button>
+          </div>
+          {studiedMsg && <p className="hint">{studiedMsg}</p>}
+        </article>
+      ) : tab === 'path' ? (
+        stages.map((s) => (
+          <div key={s.stage} className="stage-block">
+            <h3>阶段 {s.stage} · {s.name}</h3>
+            <div className="kp-grid">{s.points.map(pointCard)}</div>
+          </div>
+        ))
+      ) : (
+        <div className="kp-grid">{points.map(pointCard)}</div>
+      )}
+    </section>
+  );
+}
+
+function CardsView() {
+  const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [form, setForm] = useState({ front: '', back: '' });
+  const [msg, setMsg] = useState('');
+  const refresh = useCallback(async () => {
+    const data = await api<{ cards: ReviewCard[] }>('/api/cards/due');
+    setCards(data.cards); setIndex(0); setRevealed(false);
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const card = cards[index];
+  const grade = async (g: number) => {
+    if (!card) return;
+    const res = await api<{ intervalDays: number }>(`/api/cards/${card.id}/review`, {
+      method: 'POST', body: JSON.stringify({ grade: g }),
+    });
+    setMsg(`已排期：${res.intervalDays} 天后再复习。`);
+    setIndex((i) => i + 1); setRevealed(false);
+  };
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api('/api/cards', { method: 'POST', body: JSON.stringify(form) });
+    setForm({ front: '', back: '' });
+    setMsg('记忆卡已创建，进入到期队列。');
+    void refresh();
+  };
+  return (
+    <section>
+      <p className="muted">到期 {cards.length} 张 · 当前第 {Math.min(index + 1, cards.length)} 张</p>
+      {msg && <p className="hint">{msg}</p>}
+      {card ? (
+        <article className="panel">
+          <p className="muted">
+            来源：{card.source === 'wrong' ? '错题' : card.source === 'lesson' ? '精讲' : '手动'} ·
+            已复习 {card.repetitions} 次 · 遗忘 {card.lapses} 次
+          </p>
+          <pre className="card-front">{card.front}</pre>
+          {revealed ? (
+            <>
+              <pre className="card-back">{card.back}</pre>
+              <div className="toolbar">
+                <button onClick={() => void grade(1)}>忘了</button>
+                <button className="ghost" onClick={() => void grade(3)}>模糊</button>
+                <button className="ghost" onClick={() => void grade(4)}>记得</button>
+                <button className="ghost" onClick={() => void grade(5)}>熟练</button>
+              </div>
+            </>
+          ) : <button onClick={() => setRevealed(true)}>显示答案</button>}
+        </article>
+      ) : (
+        <div className="panel"><h2>到期队列已清空</h2><p>答错的题和学过的精讲卡会按 SM-2 排期回到这里。</p></div>
+      )}
+      <form className="panel manual-card" onSubmit={create}>
+        <h3>手动建卡</h3>
+        <input placeholder="正面（问题）" value={form.front} onChange={(e) => setForm({ ...form, front: e.target.value })} required />
+        <input placeholder="背面（答案/原理）" value={form.back} onChange={(e) => setForm({ ...form, back: e.target.value })} required />
+        <button type="submit">创建记忆卡</button>
+      </form>
+    </section>
+  );
+}
+
+function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [examDate, setExamDate] = useState('');
+  const refresh = useCallback(async () => {
+    const d = await api<Dashboard>('/api/dashboard');
+    setData(d); setExamDate(d.examDate ?? '');
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const saveExamDate = async () => {
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ examDate: examDate || null }) });
+    void refresh();
+  };
+  if (!data) return <p className="muted">加载中…</p>;
+  const maxTrend = Math.max(1, ...data.trend.map((t) => t.total));
+  return (
+    <section>
+      <div className="cards">
+        <article>
+          <h2>距考试</h2>
+          <strong>{data.daysToExam === null ? '未设置' : `${data.daysToExam} 天`}</strong>
+          <div className="exam-date">
+            <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
+            <button className="ghost small" onClick={() => void saveExamDate()}>保存</button>
+          </div>
+        </article>
+        <article><h2>累计答题 / 正确率</h2><strong>{data.attemptsTotal} · {pct(data.accuracy)}</strong></article>
+        <article><h2>待复习记忆卡</h2><strong>{data.reviewDue}</strong></article>
+        <article><h2>精讲覆盖</h2><strong>{data.lessonsStudied}/{data.totalLessons}</strong></article>
+        <article><h2>平均掌握度</h2><strong>{pct(data.averageMastery)}</strong></article>
+        <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
+      </div>
+      <div className="panel">
+        <h3>今日任务</h3>
+        <ul className="tasks">
+          {data.dailyTasks.map((t) => (
+            <li key={t.key}>
+              <span>{t.done ? '✓' : '○'} {t.title}{t.progress !== undefined && `（${t.progress}/${t.target}）`}</span>
+              {t.key === 'review' && !t.done && <button className="ghost small" onClick={() => go('cards')}>去复习</button>}
+              {t.key === 'lesson' && t.kpSlug && <button className="ghost small" onClick={() => go('knowledge')}>去学习</button>}
+              {t.key === 'quiz' && !t.done && <button className="ghost small" onClick={() => go('quiz')}>去刷题</button>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {data.prediction && <PredictionCard prediction={data.prediction} />}
+      {data.weakPoints.length > 0 && (
+        <div className="panel">
+          <h3>薄弱知识点</h3>
+          <ul className="tasks">
+            {data.weakPoints.map((p) => (
+              <li key={p.slug}>
+                <span>{p.name} · 掌握度 {pct(p.mastery)} · 已答 {p.attempts} 题</span>
+                <button className="ghost small" onClick={() => go('quiz', p.slug)}>专项刷题</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data.trend.length > 0 && (
+        <div className="panel">
+          <h3>近 14 天答题趋势</h3>
+          <div className="trend">
+            {data.trend.map((t) => (
+              <div key={t.day} className="trend-col" title={`${t.day}：${t.correct}/${t.total}`}>
+                <div className="trend-bar" style={{ height: `${(t.total / maxTrend) * 100}%` }} />
+                <span>{t.day.slice(5)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [view, setView] = useState<View>('dashboard');
+  const [quizKp, setQuizKp] = useState<string | null>(null);
+  const [focus, setFocus] = useState(() => localStorage.getItem('archlab-focus') === '1');
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({ username: '', password: '', inviteCode: '' });
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+
+  const refresh = useCallback(async () => {
+    const status = await api<{ needsBootstrap: boolean }>('/api/auth/status');
+    setNeedsBootstrap(status.needsBootstrap);
+    try {
+      const me = await api<{ user: User }>('/api/auth/me');
+      setUser(me.user);
+      const { settings } = await api<{ settings: Record<string, unknown> }>('/api/settings');
+      if (typeof settings.focusMode === 'boolean') setFocus(settings.focusMode);
+    } catch { setUser(null); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    document.title = focus ? '学习笔记' : '架构师学习台 · ArchLab';
+    localStorage.setItem('archlab-focus', focus ? '1' : '0');
+  }, [focus]);
+
+  const toggleFocus = async () => {
+    const next = !focus;
+    setFocus(next);
+    try {
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify({ focusMode: next }) });
+    } catch { /* 本地已保存，服务端同步失败不阻塞 */ }
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError('');
+    try {
+      if (needsBootstrap) await api('/api/auth/bootstrap', { method: 'POST', body: JSON.stringify(form) });
+      else if (mode === 'register') await api('/api/auth/register', { method: 'POST', body: JSON.stringify(form) });
+      else await api('/api/auth/login', { method: 'POST', body: JSON.stringify(form) });
+      await refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : '操作失败'); }
+  };
+  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
+  const go = (next: View, kpSlug?: string) => {
+    setQuizKp(kpSlug ?? null);
+    setView(next);
+  };
+
+  if (!user) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <h1>架构师学习台</h1>
+          <p className="subtitle">ArchLab · 系统架构设计师备考工作台</p>
+          {needsBootstrap && <p className="hint">首次使用：创建管理员账号。</p>}
+          <form onSubmit={submit}>
+            <label>用户名
+              <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="username" required />
+            </label>
+            <label>密码
+              <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+                autoComplete={mode === 'login' && !needsBootstrap ? 'current-password' : 'new-password'} required />
+            </label>
+            {!needsBootstrap && mode === 'register' && (
+              <label>邀请码
+                <input value={form.inviteCode} onChange={(e) => setForm({ ...form, inviteCode: e.target.value })} required />
+              </label>
+            )}
+            {error && <p className="error">{error}</p>}
+            <button type="submit">{needsBootstrap ? '创建管理员并登录' : mode === 'register' ? '注册并登录' : '登录'}</button>
+          </form>
+          {!needsBootstrap && (
+            <button className="link-button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
+              {mode === 'login' ? '有邀请码？注册账号' : '已有账号？去登录'}
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const navItems: { view: View; label: string }[] = [
+    { view: 'dashboard', label: '今日学习' },
+    { view: 'quiz', label: '刷题' },
+    { view: 'knowledge', label: '知识精讲' },
+    { view: 'cards', label: '记忆卡' },
+    { view: 'simulation', label: '全真模拟' },
+    { view: 'case', label: '案例演练' },
+    { view: 'essay', label: '论文' },
+    { view: 'papers', label: '真题卷' },
+    { view: 'insight', label: focus ? '辅导' : 'AI 辅导' },
+    ...(!focus ? [{ view: 'growth' as View, label: '成长成就' }] : []),
+    ...(user.role === 'admin' && !focus
+      ? [
+          { view: 'bank' as View, label: '题库' },
+          { view: 'import' as View, label: '导入' },
+          { view: 'review' as View, label: '审核' },
+          { view: 'aisettings' as View, label: 'AI 设置' },
+        ]
+      : []),
+    ...(!focus ? [{ view: 'progress' as View, label: '我的进度' }] : []),
+    ...(!focus ? [{ view: 'about' as View, label: '关于' }] : []),
+  ];
+  return (
+    <main className={focus ? 'shell focus' : 'shell'}>
+      <header>
+        <h1>{focus ? '学习笔记' : '架构师学习台 · ArchLab'}</h1>
+        <div className="header-actions">
+          {!focus && <span>{user.displayName || user.username}（{user.role === 'admin' ? '管理员' : '成员'}）</span>}
+          <button onClick={() => void toggleFocus()}>{focus ? '退出专注' : '专注模式'}</button>
+          {!focus && <button onClick={() => void logout()}>退出登录</button>}
+        </div>
+      </header>
+      <nav className="main-nav">
+        {navItems.map((item) => (
+          <button key={item.view} className={view === item.view ? 'nav active' : 'nav'} onClick={() => go(item.view)}>
+            {focus && item.view === 'dashboard' ? '概览' : item.label}
+          </button>
+        ))}
+      </nav>
+      {view === 'dashboard' && <DashboardView go={go} />}
+      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} />}
+      {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
+      {view === 'cards' && <CardsView />}
+      {view === 'simulation' && <SimulationView focus={focus} />}
+      {view === 'case' && <CaseView focus={focus} />}
+      {view === 'essay' && <EssayView focus={focus} />}
+      {view === 'papers' && <PapersView focus={focus} />}
+      {view === 'bank' && user.role === 'admin' && <BankView />}
+      {view === 'import' && user.role === 'admin' && <ImportView />}
+      {view === 'review' && user.role === 'admin' && <ReviewView />}
+      {view === 'insight' && <InsightView />}
+      {view === 'growth' && !focus && <GrowthView />}
+      {view === 'aisettings' && user.role === 'admin' && !focus && <AiSettingsView />}
+      {view === 'progress' && <ProgressView />}
+      {view === 'about' && !focus && (
+        <section className="card">
+          <h2>关于 ArchLab</h2>
+          <p>架构师学习台 · ArchLab V1.0.0</p>
+          <p>
+            软考系统架构设计师备考工作台：以理解架构知识点原理为核心，覆盖综合知识、
+            案例分析与论文三科，支持知识精讲、变式训练、SM-2 间隔复习、全真模拟、
+            题源可信度审核与三科分数预测。
+          </p>
+          <p>作者：lutao © 2026，保留所有权利。</p>
+          <p>使用说明见仓库 docs/manual.md；第三方组件声明见 THIRD_PARTY_NOTICES.md。</p>
+        </section>
+      )}
+      {!focus && <footer>© 2026 lutao · ArchLab V1.0.0</footer>}
+    </main>
+  );
+}

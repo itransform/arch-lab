@@ -1,0 +1,1341 @@
+{
+  "version": 1,
+  "domains": [
+    {
+      "slug": "computer-systems",
+      "name": "计算机系统基础",
+      "sortOrder": 1
+    },
+    {
+      "slug": "operating-systems",
+      "name": "操作系统",
+      "sortOrder": 2
+    },
+    {
+      "slug": "networks",
+      "name": "计算机网络",
+      "sortOrder": 3
+    },
+    {
+      "slug": "databases",
+      "name": "数据库技术",
+      "sortOrder": 4
+    },
+    {
+      "slug": "architecture",
+      "name": "架构设计",
+      "sortOrder": 5
+    },
+    {
+      "slug": "security",
+      "name": "系统安全",
+      "sortOrder": 6
+    },
+    {
+      "slug": "emerging-tech",
+      "name": "未来信息综合技术",
+      "sortOrder": 7
+    },
+    {
+      "slug": "software-engineering",
+      "name": "软件工程",
+      "sortOrder": 8
+    },
+    {
+      "slug": "design-patterns",
+      "name": "设计模式",
+      "sortOrder": 9
+    },
+    {
+      "slug": "project-management",
+      "name": "项目管理",
+      "sortOrder": 10
+    }
+  ],
+  "points": [
+    {
+      "slug": "kp-101",
+      "legacyId": 101,
+      "name": "指令流水线与性能计算",
+      "domainSlug": "computer-systems",
+      "abbreviation": "流水线",
+      "stage": 1,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "流水线周期、吞吐率与加速比计算。",
+      "sortOrder": 1
+    },
+    {
+      "slug": "kp-102",
+      "legacyId": 102,
+      "name": "进程同步与信号量",
+      "domainSlug": "operating-systems",
+      "abbreviation": "PV信号量",
+      "stage": 1,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "信号量 P/V 操作、同步与互斥。",
+      "sortOrder": 2
+    },
+    {
+      "slug": "kp-103",
+      "legacyId": 103,
+      "name": "计算机网络分层与协议",
+      "domainSlug": "networks",
+      "abbreviation": "网络分层",
+      "stage": 1,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "分层模型、设备层次与 TCP/UDP 取舍。",
+      "sortOrder": 3
+    },
+    {
+      "slug": "kp-104",
+      "legacyId": 104,
+      "name": "存储系统与 I/O",
+      "domainSlug": "computer-systems",
+      "abbreviation": "Cache/RAID",
+      "stage": 1,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "Cache 映射与替换、磁盘调度、RAID 级别与 I/O 控制方式。",
+      "sortOrder": 4
+    },
+    {
+      "slug": "kp-105",
+      "legacyId": 105,
+      "name": "系统可靠性与容错",
+      "domainSlug": "computer-systems",
+      "abbreviation": "可靠性",
+      "stage": 1,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "串并联可靠性计算、冗余设计、故障检测与恢复。",
+      "sortOrder": 5
+    },
+    {
+      "slug": "kp-106",
+      "legacyId": 106,
+      "name": "计算机体系结构与并行处理",
+      "domainSlug": "computer-systems",
+      "abbreviation": "Flynn分类",
+      "stage": 1,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "Flynn 分类、SIMD/MIMD、多核与并行计算模型。",
+      "sortOrder": 6
+    },
+    {
+      "slug": "kp-107",
+      "legacyId": 107,
+      "name": "编译与语言处理基础",
+      "domainSlug": "computer-systems",
+      "abbreviation": "编译基础",
+      "stage": 1,
+      "frequencyLabel": "低频",
+      "examFrequency": 2,
+      "essence": "编译各阶段、文法与自动机、解释与编译的区别。",
+      "sortOrder": 7
+    },
+    {
+      "slug": "kp-201",
+      "legacyId": 201,
+      "name": "关系数据库与范式",
+      "domainSlug": "databases",
+      "abbreviation": "范式",
+      "stage": 1,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "函数依赖、候选键与范式判定。",
+      "sortOrder": 8
+    },
+    {
+      "slug": "kp-202",
+      "legacyId": 202,
+      "name": "事务隔离与索引",
+      "domainSlug": "databases",
+      "abbreviation": "事务/索引",
+      "stage": 1,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "隔离级别、并发问题与 B+ 树索引。",
+      "sortOrder": 9
+    },
+    {
+      "slug": "kp-203",
+      "legacyId": 203,
+      "name": "缓存与消息队列",
+      "domainSlug": "databases",
+      "abbreviation": "缓存削峰",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "缓存穿透/击穿/雪崩与消息削峰。",
+      "sortOrder": 10
+    },
+    {
+      "slug": "kp-204",
+      "legacyId": 204,
+      "name": "分库分表与分布式数据库",
+      "domainSlug": "databases",
+      "abbreviation": "分库分表",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "垂直/水平拆分、分片键选择、跨片查询与扩容。",
+      "sortOrder": 11
+    },
+    {
+      "slug": "kp-205",
+      "legacyId": 205,
+      "name": "NoSQL 与数据存储选型",
+      "domainSlug": "databases",
+      "abbreviation": "NoSQL选型",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "键值/文档/列族/图数据库的适用场景与取舍。",
+      "sortOrder": 12
+    },
+    {
+      "slug": "kp-206",
+      "legacyId": 206,
+      "name": "数据仓库与大数据处理",
+      "domainSlug": "databases",
+      "abbreviation": "数仓OLAP",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "OLTP 与 OLAP、星型/雪花模型、ETL 与数据湖。",
+      "sortOrder": 13
+    },
+    {
+      "slug": "kp-207",
+      "legacyId": 207,
+      "name": "CAP、BASE 与一致性模型",
+      "domainSlug": "architecture",
+      "abbreviation": "CAP",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "CAP 取舍、强/弱/最终一致性、一致性级别选择。",
+      "sortOrder": 14
+    },
+    {
+      "slug": "kp-301",
+      "legacyId": 301,
+      "name": "架构风格",
+      "domainSlug": "architecture",
+      "abbreviation": "架构风格",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "常见架构风格及其质量属性取向。",
+      "sortOrder": 15
+    },
+    {
+      "slug": "kp-302",
+      "legacyId": 302,
+      "name": "ATAM 架构评估",
+      "domainSlug": "architecture",
+      "abbreviation": "ATAM",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "效用树、敏感点与权衡点。",
+      "sortOrder": 16
+    },
+    {
+      "slug": "kp-303",
+      "legacyId": 303,
+      "name": "微服务与分布式一致性",
+      "domainSlug": "architecture",
+      "abbreviation": "微服务一致性",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "服务拆分、数据私有与最终一致方案。",
+      "sortOrder": 17
+    },
+    {
+      "slug": "kp-304",
+      "legacyId": 304,
+      "name": "质量属性场景与架构战术",
+      "domainSlug": "architecture",
+      "abbreviation": "质量战术",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "六要素场景描述、可用性/性能/可修改性战术。",
+      "sortOrder": 18
+    },
+    {
+      "slug": "kp-305",
+      "legacyId": 305,
+      "name": "架构评估方法对比",
+      "domainSlug": "architecture",
+      "abbreviation": "评估方法",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "SAAM、ATAM、CBAM 的目标、步骤与适用场景。",
+      "sortOrder": 19
+    },
+    {
+      "slug": "kp-306",
+      "legacyId": 306,
+      "name": "分层架构与 MVC 家族",
+      "domainSlug": "architecture",
+      "abbreviation": "分层/MVC",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "分层原则、MVC/MVP/MVVM 的职责划分与区别。",
+      "sortOrder": 20
+    },
+    {
+      "slug": "kp-307",
+      "legacyId": 307,
+      "name": "事件驱动与消息架构",
+      "domainSlug": "architecture",
+      "abbreviation": "事件驱动",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "发布订阅、事件溯源、CQRS 与消息可靠性。",
+      "sortOrder": 21
+    },
+    {
+      "slug": "kp-308",
+      "legacyId": 308,
+      "name": "云原生与容器编排",
+      "domainSlug": "architecture",
+      "abbreviation": "云原生",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "容器、Kubernetes、服务网格、Serverless 取舍。",
+      "sortOrder": 22
+    },
+    {
+      "slug": "kp-309",
+      "legacyId": 309,
+      "name": "高可用与容灾架构",
+      "domainSlug": "architecture",
+      "abbreviation": "高可用容灾",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "冗余、故障转移、RTO/RPO、多活与异地容灾。",
+      "sortOrder": 23
+    },
+    {
+      "slug": "kp-310",
+      "legacyId": 310,
+      "name": "性能工程与容量规划",
+      "domainSlug": "architecture",
+      "abbreviation": "性能工程",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "性能指标、瓶颈定位、压测、容量估算与限流降级。",
+      "sortOrder": 24
+    },
+    {
+      "slug": "kp-311",
+      "legacyId": 311,
+      "name": "安全架构与零信任",
+      "domainSlug": "security",
+      "abbreviation": "安全架构",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "纵深防御、身份认证授权、零信任与安全审计。",
+      "sortOrder": 25
+    },
+    {
+      "slug": "kp-312",
+      "legacyId": 312,
+      "name": "API 设计与 API 网关",
+      "domainSlug": "architecture",
+      "abbreviation": "API网关",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "REST 设计、版本管理、网关职责与限流鉴权。",
+      "sortOrder": 26
+    },
+    {
+      "slug": "kp-313",
+      "legacyId": 313,
+      "name": "领域驱动设计 DDD",
+      "domainSlug": "architecture",
+      "abbreviation": "DDD",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "限界上下文、聚合、实体值对象与战略战术设计。",
+      "sortOrder": 27
+    },
+    {
+      "slug": "kp-314",
+      "legacyId": 314,
+      "name": "遗留系统演进与重构",
+      "domainSlug": "architecture",
+      "abbreviation": "遗留演进",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "绞杀者模式、渐进式迁移、架构腐化治理。",
+      "sortOrder": 28
+    },
+    {
+      "slug": "kp-315",
+      "legacyId": 315,
+      "name": "新兴技术架构（边缘/物联网/区块链）",
+      "domainSlug": "emerging-tech",
+      "abbreviation": "边缘/区块链",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "边缘计算、物联网分层、区块链适用边界。",
+      "sortOrder": 29
+    },
+    {
+      "slug": "kp-316",
+      "legacyId": 316,
+      "name": "负载均衡与流量治理",
+      "domainSlug": "architecture",
+      "abbreviation": "负载均衡",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "负载均衡算法、四层七层、熔断限流降级。",
+      "sortOrder": 30
+    },
+    {
+      "slug": "kp-317",
+      "legacyId": 317,
+      "name": "服务治理与可观测性",
+      "domainSlug": "architecture",
+      "abbreviation": "可观测性",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "注册发现、配置中心、日志指标链路追踪。",
+      "sortOrder": 31
+    },
+    {
+      "slug": "kp-318",
+      "legacyId": 318,
+      "name": "分布式协调与共识",
+      "domainSlug": "architecture",
+      "abbreviation": "分布式共识",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "选主、分布式锁、Paxos/Raft 的基本思想。",
+      "sortOrder": 32
+    },
+    {
+      "slug": "kp-319",
+      "legacyId": 319,
+      "name": "流批一体与 Lambda/Kappa 架构",
+      "domainSlug": "databases",
+      "abbreviation": "流批架构",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "批处理与流处理、Lambda 双层与 Kappa 单流。",
+      "sortOrder": 33
+    },
+    {
+      "slug": "kp-320",
+      "legacyId": 320,
+      "name": "AI 系统架构",
+      "domainSlug": "emerging-tech",
+      "abbreviation": "AI架构",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "模型服务化、推理部署、RAG 与向量检索架构。",
+      "sortOrder": 34
+    },
+    {
+      "slug": "kp-401",
+      "legacyId": 401,
+      "name": "软件过程模型",
+      "domainSlug": "software-engineering",
+      "abbreviation": "软件过程",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "过程模型选型与测试覆盖强度。",
+      "sortOrder": 35
+    },
+    {
+      "slug": "kp-402",
+      "legacyId": 402,
+      "name": "设计模式",
+      "domainSlug": "design-patterns",
+      "abbreviation": "设计模式",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "创建/结构/行为型模式的意图辨析。",
+      "sortOrder": 36
+    },
+    {
+      "slug": "kp-403",
+      "legacyId": 403,
+      "name": "密码学与信息安全基础",
+      "domainSlug": "security",
+      "abbreviation": "加密签名",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "对称与非对称加密、签名与证书。",
+      "sortOrder": 37
+    },
+    {
+      "slug": "kp-404",
+      "legacyId": 404,
+      "name": "项目管理与关键路径",
+      "domainSlug": "project-management",
+      "abbreviation": "项目管理",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "关键路径、浮动时间与风险应对。",
+      "sortOrder": 38
+    },
+    {
+      "slug": "kp-405",
+      "legacyId": 405,
+      "name": "需求工程",
+      "domainSlug": "software-engineering",
+      "abbreviation": "需求工程",
+      "stage": 4,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "需求获取分析规格说明验证、需求变更管理。",
+      "sortOrder": 39
+    },
+    {
+      "slug": "kp-406",
+      "legacyId": 406,
+      "name": "软件质量与评审",
+      "domainSlug": "software-engineering",
+      "abbreviation": "质量评审",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "质量模型、走查审查、缺陷管理与过程改进。",
+      "sortOrder": 40
+    },
+    {
+      "slug": "kp-407",
+      "legacyId": 407,
+      "name": "架构文档与 4+1 视图",
+      "domainSlug": "architecture",
+      "abbreviation": "4+1视图",
+      "stage": 2,
+      "frequencyLabel": "高频",
+      "examFrequency": 4,
+      "essence": "逻辑/开发/进程/物理/场景视图与架构决策记录。",
+      "sortOrder": 41
+    },
+    {
+      "slug": "kp-408",
+      "legacyId": 408,
+      "name": "软件估算与成本模型",
+      "domainSlug": "project-management",
+      "abbreviation": "软件估算",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "功能点、COCOMO、类比与专家估算。",
+      "sortOrder": 42
+    },
+    {
+      "slug": "kp-409",
+      "legacyId": 409,
+      "name": "配置管理与 DevOps",
+      "domainSlug": "software-engineering",
+      "abbreviation": "DevOps",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "版本控制、持续集成交付、流水线与环境管理。",
+      "sortOrder": 43
+    },
+    {
+      "slug": "kp-410",
+      "legacyId": 410,
+      "name": "软件复用与构件化",
+      "domainSlug": "software-engineering",
+      "abbreviation": "软件复用",
+      "stage": 4,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "复用层次、构件标准、产品线工程。",
+      "sortOrder": 44
+    },
+    {
+      "slug": "kp-411",
+      "legacyId": 411,
+      "name": "知识产权与法规标准",
+      "domainSlug": "project-management",
+      "abbreviation": "知识产权",
+      "stage": 4,
+      "frequencyLabel": "低频",
+      "examFrequency": 2,
+      "essence": "著作权、专利、商标与软件相关法规。",
+      "sortOrder": 45
+    }
+  ],
+  "prerequisites": [
+    {
+      "fromSlug": "kp-301",
+      "toSlug": "kp-304",
+      "note": "先懂架构风格，再学质量战术如何落地"
+    },
+    {
+      "fromSlug": "kp-304",
+      "toSlug": "kp-302",
+      "note": "质量场景是 ATAM 效用树的基础"
+    },
+    {
+      "fromSlug": "kp-302",
+      "toSlug": "kp-305",
+      "note": "先掌握 ATAM 再对比其他评估方法"
+    },
+    {
+      "fromSlug": "kp-301",
+      "toSlug": "kp-306",
+      "note": "分层与 MVC 是风格的具体化"
+    },
+    {
+      "fromSlug": "kp-301",
+      "toSlug": "kp-303",
+      "note": "微服务是架构风格演进的结果"
+    },
+    {
+      "fromSlug": "kp-313",
+      "toSlug": "kp-303",
+      "note": "限界上下文指导微服务拆分边界"
+    },
+    {
+      "fromSlug": "kp-207",
+      "toSlug": "kp-303",
+      "note": "一致性模型决定跨服务事务方案"
+    },
+    {
+      "fromSlug": "kp-207",
+      "toSlug": "kp-204",
+      "note": "CAP 取舍影响分库分表设计"
+    },
+    {
+      "fromSlug": "kp-202",
+      "toSlug": "kp-204",
+      "note": "事务与索引是拆分的前提"
+    },
+    {
+      "fromSlug": "kp-203",
+      "toSlug": "kp-316",
+      "note": "缓存与负载均衡共同治理流量"
+    },
+    {
+      "fromSlug": "kp-307",
+      "toSlug": "kp-303",
+      "note": "事件驱动支撑微服务解耦"
+    },
+    {
+      "fromSlug": "kp-308",
+      "toSlug": "kp-317",
+      "note": "容器编排之上做服务治理"
+    },
+    {
+      "fromSlug": "kp-309",
+      "toSlug": "kp-310",
+      "note": "可用性与性能需协同设计"
+    },
+    {
+      "fromSlug": "kp-403",
+      "toSlug": "kp-311",
+      "note": "密码学是安全架构的基石"
+    },
+    {
+      "fromSlug": "kp-401",
+      "toSlug": "kp-405",
+      "note": "软件过程框架下理解需求工程"
+    },
+    {
+      "fromSlug": "kp-102",
+      "toSlug": "kp-318",
+      "note": "进程同步思想延伸到分布式协调"
+    },
+    {
+      "fromSlug": "kp-206",
+      "toSlug": "kp-319",
+      "note": "数仓基础之上理解流批架构"
+    },
+    {
+      "fromSlug": "kp-205",
+      "toSlug": "kp-320",
+      "note": "向量存储属于 NoSQL 选型范畴"
+    },
+    {
+      "fromSlug": "kp-101",
+      "toSlug": "kp-104",
+      "note": "流水线与存储层次同属性能基础"
+    },
+    {
+      "fromSlug": "kp-101",
+      "toSlug": "kp-106",
+      "note": "单核流水线延伸到并行体系结构"
+    },
+    {
+      "fromSlug": "kp-102",
+      "toSlug": "kp-105",
+      "note": "进程容错思想延伸到系统可靠性"
+    },
+    {
+      "fromSlug": "kp-104",
+      "toSlug": "kp-203",
+      "note": "存储层次与局部性是缓存设计的原理"
+    },
+    {
+      "fromSlug": "kp-103",
+      "toSlug": "kp-312",
+      "note": "HTTP 与分层模型是 API 网关的前提"
+    },
+    {
+      "fromSlug": "kp-103",
+      "toSlug": "kp-311",
+      "note": "网络协议基础之上理解安全架构"
+    },
+    {
+      "fromSlug": "kp-107",
+      "toSlug": "kp-402",
+      "note": "语言与抽象机制支撑设计模式理解"
+    },
+    {
+      "fromSlug": "kp-201",
+      "toSlug": "kp-202",
+      "note": "范式与函数依赖是事务索引的前提"
+    },
+    {
+      "fromSlug": "kp-201",
+      "toSlug": "kp-206",
+      "note": "关系模型之上理解数仓建模"
+    },
+    {
+      "fromSlug": "kp-202",
+      "toSlug": "kp-203",
+      "note": "索引与事务瓶颈引出缓存削峰"
+    },
+    {
+      "fromSlug": "kp-205",
+      "toSlug": "kp-204",
+      "note": "存储选型影响分库分表方案"
+    },
+    {
+      "fromSlug": "kp-203",
+      "toSlug": "kp-310",
+      "note": "缓存削峰是性能工程的常用手段"
+    },
+    {
+      "fromSlug": "kp-301",
+      "toSlug": "kp-314",
+      "note": "理解架构风格才能做遗留系统演进"
+    },
+    {
+      "fromSlug": "kp-306",
+      "toSlug": "kp-312",
+      "note": "分层与 MVC 之上理解网关分层"
+    },
+    {
+      "fromSlug": "kp-303",
+      "toSlug": "kp-308",
+      "note": "微服务部署演进到云原生编排"
+    },
+    {
+      "fromSlug": "kp-303",
+      "toSlug": "kp-309",
+      "note": "微服务故障隔离是高可用设计的一部分"
+    },
+    {
+      "fromSlug": "kp-303",
+      "toSlug": "kp-316",
+      "note": "服务拆分后需要负载均衡与流量治理"
+    },
+    {
+      "fromSlug": "kp-307",
+      "toSlug": "kp-319",
+      "note": "事件与消息是流处理架构的基础"
+    },
+    {
+      "fromSlug": "kp-308",
+      "toSlug": "kp-309",
+      "note": "容器编排的自愈能力支撑高可用"
+    },
+    {
+      "fromSlug": "kp-316",
+      "toSlug": "kp-310",
+      "note": "限流熔断治理是性能工程的手段"
+    },
+    {
+      "fromSlug": "kp-312",
+      "toSlug": "kp-311",
+      "note": "网关鉴权限流引出整体安全架构"
+    },
+    {
+      "fromSlug": "kp-313",
+      "toSlug": "kp-407",
+      "note": "限界上下文需要在架构文档中表达"
+    },
+    {
+      "fromSlug": "kp-318",
+      "toSlug": "kp-309",
+      "note": "选主与共识支撑故障转移"
+    },
+    {
+      "fromSlug": "kp-314",
+      "toSlug": "kp-308",
+      "note": "遗留系统常以容器化方式渐进迁移"
+    },
+    {
+      "fromSlug": "kp-315",
+      "toSlug": "kp-320",
+      "note": "边缘与新兴技术同属未来信息综合"
+    },
+    {
+      "fromSlug": "kp-401",
+      "toSlug": "kp-406",
+      "note": "软件过程框架下理解质量与评审"
+    },
+    {
+      "fromSlug": "kp-401",
+      "toSlug": "kp-409",
+      "note": "过程模型演进到 DevOps 持续交付"
+    },
+    {
+      "fromSlug": "kp-402",
+      "toSlug": "kp-410",
+      "note": "设计模式是构件复用的基础"
+    },
+    {
+      "fromSlug": "kp-404",
+      "toSlug": "kp-408",
+      "note": "项目管理框架下理解估算模型"
+    },
+    {
+      "fromSlug": "kp-405",
+      "toSlug": "kp-407",
+      "note": "需求规格是架构视图的输入"
+    },
+    {
+      "fromSlug": "kp-317",
+      "toSlug": "kp-310",
+      "note": "可观测性数据支撑性能瓶颈定位"
+    }
+  ],
+  "lessons": [
+    {
+      "kpSlug": "kp-101",
+      "title": "指令流水线与性能计算精讲",
+      "definition": "流水线把指令执行拆成多段重叠进行，周期由最慢一段决定。",
+      "why": "重叠执行让硬件各部件同时忙碌，吞吐率提升；但段间不均衡会让快段空等，所以周期取最长段，首条指令仍需走完全程。",
+      "examFocus": "给各段时间和指令数算执行时间/吞吐率/加速比，注意首条指令的填充时间不能漏。",
+      "pitfalls": "流水线周期|最长段而非平均段；执行时间|首条全程+(n-1)×周期",
+      "mnemonic": "首条走全程，后面数周期。",
+      "diagramRef": "instruction-pipeline.svg",
+      "diagramCaption": "指令流水线：周期取最长段，首条走全程"
+    },
+    {
+      "kpSlug": "kp-102",
+      "title": "进程同步与信号量精讲",
+      "definition": "信号量用计数器协调进程对资源的申请与释放，P 减一、V 加一。",
+      "why": "P 操作申请资源，计数为负说明有人排队等待；V 操作释放并唤醒等待者。互斥初值 1、同步初值按资源数设置。",
+      "examFocus": "给初值和若干 P/V 操作求信号量值或等待进程数；或判断同步互斥的初值设置。",
+      "pitfalls": "互斥信号量|初值 1；资源信号量|初值等于资源个数",
+      "mnemonic": "P 抢 V 还，负数是排队。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-103",
+      "title": "计算机网络分层与协议精讲",
+      "definition": "网络分层让每层只解决一类问题：物理传比特、链路传帧、网络选路、传输保可靠。",
+      "why": "分层隔离变化：换网卡不影响应用，换应用不影响路由。TCP 用序号确认重传换可靠性，UDP 省掉这些换速度。",
+      "examFocus": "设备工作层次、协议归属、TCP/UDP 区别、DNS 查询方式是固定题型。",
+      "pitfalls": "交换机|数据链路层；路由器|网络层；TCP|可靠有序慢；UDP|不可靠快",
+      "mnemonic": "集线物理、交换链路、路由网络。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-104",
+      "title": "存储系统与 I/O精讲",
+      "definition": "存储层次用速度换容量：Cache 快而小、主存居中、磁盘慢而大，靠局部性原理命中。",
+      "why": "程序访问集中在小范围（时间/空间局部性），把热点放快存储即可接近快存储速度。RAID 用冗余或条带换可靠性与性能。",
+      "examFocus": "Cache 映射方式、平均访问时间计算、RAID 级别特点、磁盘调度算法比较。",
+      "pitfalls": "直接映射|冲突多但简单；全相联|命中高但贵；RAID0|快无冗余；RAID1|镜像贵一半",
+      "mnemonic": "局部性是缓存的命，RAID 看冗余与条带。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-105",
+      "title": "系统可靠性与容错精讲",
+      "definition": "可靠性是系统在规定时间内无故障运行的概率，串联相乘、并联互补。",
+      "why": "串联任一环节坏则全坏，可靠度相乘必然下降；并联冗余只要一个活着就行，可靠度=1-全坏概率。",
+      "examFocus": "给部件可靠度算串并联系统可靠度；容错技术归类。",
+      "pitfalls": "串联|乘法越串越低；并联|1-(1-R)^n 越并越高",
+      "mnemonic": "串乘并补。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-106",
+      "title": "计算机体系结构与并行处理精讲",
+      "definition": "Flynn 按指令流与数据流的单多把计算机分为 SISD、SIMD、MISD、MIMD。",
+      "why": "并行本质是让多个数据或多条指令同时被处理；SIMD 一条指令处理一批数据适合图像向量，MIMD 各核独立适合通用多任务。",
+      "examFocus": "给场景判断 Flynn 类型；多核、GPU、向量机的归类。",
+      "pitfalls": "SIMD|一令多据（GPU）；MIMD|多令多据（多核）",
+      "mnemonic": "看指令几条、数据几份。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-107",
+      "title": "编译与语言处理基础精讲",
+      "definition": "编译把源程序整体翻译成目标代码，解释则边翻译边执行。",
+      "why": "编译前期投入换运行速度，解释灵活便于调试跨平台。编译阶段依次是词法、语法、语义、中间代码、优化、目标代码。",
+      "examFocus": "编译阶段顺序与各阶段产物；文法类型与自动机对应。",
+      "pitfalls": "词法分析|记号流；语法分析|语法树；3 型文法|有限自动机",
+      "mnemonic": "词语法义中间优目标。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-201",
+      "title": "关系数据库与范式精讲",
+      "definition": "范式逐级消除数据冗余的根源：部分依赖、传递依赖、决定因素非键。",
+      "why": "冗余导致更新异常：同一事实存多处，改一处漏一处。范式越高冗余越少，但表拆得越碎、查询连接越多。",
+      "examFocus": "给关系模式和函数依赖判断最高范式、求候选键、分解是否无损。",
+      "pitfalls": "2NF|消除部分依赖；3NF|消除传递依赖；BCNF|决定因素全是候选键",
+      "mnemonic": "二消部分、三消传递、B 消非键决定。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-202",
+      "title": "事务隔离与索引精讲",
+      "definition": "事务隔离级别在并发与正确性间取舍，B+ 树用矮胖结构减少磁盘 I/O。",
+      "why": "隔离越强锁越多并发越低；脏读、不可重复读、幻读逐级被防。B+ 树内部节点只存键，一页装更多键，树更矮，叶子链表利范围查询。",
+      "examFocus": "隔离级别与并发问题对应表；索引失效场景；B 树与 B+ 树区别。",
+      "pitfalls": "读已提交|防脏读；可重复读|防不可重复读；串行化|防幻读",
+      "mnemonic": "脏、重、幻逐级防。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-203",
+      "title": "缓存与消息队列精讲",
+      "definition": "缓存把热点读挡在数据库前，消息队列把瞬时写峰值摊平。",
+      "why": "读多写少时缓存收益最大；穿透是查不存在的数据、击穿是热点过期瞬间、雪崩是大批同时过期，成因不同解法不同。",
+      "examFocus": "案例题必考：区分穿透/击穿/雪崩并给对策；削峰原理与一致性保障。",
+      "pitfalls": "穿透|查无此数据→布隆/空值；击穿|热点过期→互斥/逻辑过期；雪崩|批量过期→随机 TTL",
+      "mnemonic": "穿无、击热、雪批。",
+      "diagramRef": "cache-architecture.svg",
+      "diagramCaption": "多级缓存：本地缓存 + Redis 挡住热点读"
+    },
+    {
+      "kpSlug": "kp-204",
+      "title": "分库分表与分布式数据库精讲",
+      "definition": "分库分表把单机装不下或扛不住的数据按规则拆到多机。",
+      "why": "垂直拆按业务解耦，水平拆按数据量摊薄；分片键选不好会热点倾斜，跨片查询和分布式事务是拆分的主要代价。",
+      "examFocus": "拆分方式选择、分片键原则、扩容与数据迁移、跨片分页排序问题。",
+      "pitfalls": "垂直拆分|按业务表；水平拆分|按行数据；范围分片|易热点；哈希分片|均匀难范围查",
+      "mnemonic": "垂业横行，键选均匀。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-205",
+      "title": "NoSQL 与数据存储选型精讲",
+      "definition": "NoSQL 按数据模型分键值、文档、列族、图，各自优化一类访问模式。",
+      "why": "关系库为通用查询优化，NoSQL 为特定模式牺牲通用性换扩展性：键值极速点查、文档灵活结构、列族海量写、图擅长关系遍历。",
+      "examFocus": "给场景选存储：会话缓存、商品目录、时序日志、社交关系分别对应哪类。",
+      "pitfalls": "键值|Redis 点查；文档|MongoDB 灵活；列族|HBase 海量写；图|Neo4j 关系",
+      "mnemonic": "点查键、灵活文、海量列、关系图。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-206",
+      "title": "数据仓库与大数据处理精讲",
+      "definition": "数据仓库为分析而建：把多源数据清洗整合后按主题组织，支撑 OLAP 多维分析。",
+      "why": "OLTP 高频小事务要求行式存储与强一致，OLAP 大范围聚合要求列式与预聚合，两者负载相反故分离。星型模型以事实表为中心连维度表。",
+      "examFocus": "OLTP/OLAP 区别、星型雪花区别、ETL 步骤、数据湖与数仓关系。",
+      "pitfalls": "星型|维度不规范化查询快；雪花|维度规范化省空间",
+      "mnemonic": "交易行式、分析列式。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-207",
+      "title": "CAP、BASE 与一致性模型精讲",
+      "definition": "CAP 说分区发生时一致性与可用性只能选一，BASE 是放弃强一致换可用的工程态度。",
+      "why": "网络分区不可避免，分区时要么拒绝服务保数据一致（CP），要么继续服务容忍不一致（AP）。最终一致靠事后对账修复。",
+      "examFocus": "给系统判断 CP/AP 取向；一致性级别（强/读己之写/最终）场景匹配。",
+      "pitfalls": "CP|宁可不可用不错；AP|宁可不一致不停；强一致|读到最新；最终一致|迟早一致",
+      "mnemonic": "分区必选边：保对或保活。",
+      "diagramRef": "cap-theorem.svg",
+      "diagramCaption": "CAP：分区时一致性与可用性二选一"
+    },
+    {
+      "kpSlug": "kp-301",
+      "title": "架构风格精讲",
+      "definition": "架构风格是组织构件与连接件的通用套路：数据流、调用返回、独立构件、虚拟机、仓库等。",
+      "why": "风格决定质量属性的上限：管道过滤器利复用与并行，分层利可修改，事件驱动利解耦扩展。选风格先看核心质量需求。",
+      "examFocus": "给场景选风格；风格与质量属性的对应关系；MVC/微服务归类。",
+      "pitfalls": "管道过滤器|数据变换；分层|可修改；事件驱动|解耦扩展；黑板|知识源协作",
+      "mnemonic": "先问要什么质量，再选什么风格。",
+      "diagramRef": "layered-architecture.svg",
+      "diagramCaption": "分层架构：上层依赖下层抽象"
+    },
+    {
+      "kpSlug": "kp-302",
+      "title": "ATAM 架构评估精讲",
+      "definition": "ATAM 用效用树把质量需求变成可排序的场景，再逐个检验架构决策的风险。",
+      "why": "抽象的性能好无法评估，具体场景（高峰 200ms 响应）才能判定。敏感点只影响一个属性，权衡点同时影响多个且此消彼长。",
+      "examFocus": "场景归类质量属性、判断敏感点/权衡点/风险点、ATAM 步骤排序，案例论文双高频。",
+      "pitfalls": "敏感点|单属性显著；权衡点|多属性制约；风险点|危及属性；非风险点|经检无害",
+      "mnemonic": "敏一权多，风险危、非险安。",
+      "diagramRef": "atam-utility-tree.svg",
+      "diagramCaption": "ATAM 效用树：场景按重要性×难度排序"
+    },
+    {
+      "kpSlug": "kp-303",
+      "title": "微服务与分布式一致性精讲",
+      "definition": "微服务按业务能力拆分、独立部署、数据私有，用分布式复杂度换组织扩展性。",
+      "why": "单体瓶颈常是团队协作而非技术：发布互相阻塞、局部流量无法独立扩。拆分后跨服务一致性只能靠最终一致、Saga/TCC 等补偿手段。",
+      "examFocus": "拆分原则、一致性方案选型、微服务与 SOA 区别、治理手段清单。",
+      "pitfalls": "Saga|长流程补偿；TCC|预留确认取消；2PC|强一致性能差",
+      "mnemonic": "按业务拆、数据随服务、一致靠补偿。",
+      "diagramRef": "distributed-consistency.svg",
+      "diagramCaption": "2PC 强一致 vs Saga 补偿最终一致"
+    },
+    {
+      "kpSlug": "kp-304",
+      "title": "质量属性场景与架构战术精讲",
+      "definition": "质量战术是实现某质量属性的具体设计手段，场景用六要素精确描述需求。",
+      "why": "刺激、刺激源、制品、环境、响应、响应度量六要素让需求可测。可用性战术靠检测恢复预防，性能战术靠资源管理与仲裁，可修改性靠局部化与抽象。",
+      "examFocus": "给战术归类所属质量属性；补全场景六要素；战术与属性匹配。",
+      "pitfalls": "心跳检测|可用性；资源调度|性能；信息隐藏|可修改性；身份认证|安全性",
+      "mnemonic": "场景六要素，战术对属性。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-305",
+      "title": "架构评估方法对比精讲",
+      "definition": "SAAM 看场景对架构的修改影响，ATAM 全面评估质量权衡，CBAM 进一步算经济账。",
+      "why": "评估深度递进：SAAM 轻量快速，ATAM 引入效用树与多方参与，CBAM 在 ATAM 后加成本收益分析辅助决策。",
+      "examFocus": "三种方法的目的、步骤、输出物对比；给情境选评估方法。",
+      "pitfalls": "SAAM|场景修改影响；ATAM|质量权衡；CBAM|成本收益",
+      "mnemonic": "S 看改、A 看衡、C 算账。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-306",
+      "title": "分层架构与 MVC 家族精讲",
+      "definition": "分层让上层依赖下层抽象，MVC 把界面、控制、数据三者分离。",
+      "why": "分离关注点使各部分独立演化：换界面不动业务，换存储不动界面。MVP 让 Presenter 承接逻辑更易测，MVVM 用数据绑定自动同步视图。",
+      "examFocus": "MVC 各部分职责、MVP/MVVM 区别、分层与分级（物理部署）区别。",
+      "pitfalls": "MVC|Controller 调度；MVP|Presenter 承逻辑；MVVM|绑定自动同步",
+      "mnemonic": "M 管数据、V 管看、C 管调。",
+      "diagramRef": "layered-architecture.svg",
+      "diagramCaption": "分层与 MVC：职责分离、修改局部化"
+    },
+    {
+      "kpSlug": "kp-307",
+      "title": "事件驱动与消息架构精讲",
+      "definition": "事件驱动让生产者只管发事件、消费者各自订阅，系统靠消息解耦。",
+      "why": "时间解耦（消费者宕机不丢）、空间解耦（互不知地址）。事件溯源存事件序列可重放审计，CQRS 读写模型分离各优化。",
+      "examFocus": "发布订阅与点对点区别、消息可靠性（不丢不重）、CQRS/事件溯源适用场景。",
+      "pitfalls": "队列|一对一消费；主题|一对多广播；事件溯源|存过程；状态存储|存结果",
+      "mnemonic": "发者不管收者，事件留痕可重放。",
+      "diagramRef": "event-driven.svg",
+      "diagramCaption": "事件驱动：发布订阅解耦生产者与消费者"
+    },
+    {
+      "kpSlug": "kp-308",
+      "title": "云原生与容器编排精讲",
+      "definition": "云原生用容器打包、编排调度、服务网格治理，让应用为云的弹性而生。",
+      "why": "容器解决环境一致，Kubernetes 解决大规模调度自愈，服务网格把流量治理从代码剥离到边车代理，Serverless 按调用付费但有冷启动。",
+      "examFocus": "容器与虚拟机区别、K8s 核心概念、服务网格职责、Serverless 取舍。",
+      "pitfalls": "容器|共享内核轻；虚拟机|独立内核重；边车|治理外置",
+      "mnemonic": "打包容器、调度 K8s、治理网格。",
+      "diagramRef": "cloud-native-k8s.svg",
+      "diagramCaption": "云原生：容器打包、K8s 调度、网格治理"
+    },
+    {
+      "kpSlug": "kp-309",
+      "title": "高可用与容灾架构精讲",
+      "definition": "高可用靠消除单点与快速恢复，容灾靠异地副本，指标是 RTO 与 RPO。",
+      "why": "可用性=MTBF/(MTBF+MTTR)，提升靠少坏（冗余）和快修（自动切换）。RTO 是多久恢复、RPO 是丢多少数据，两者越小成本越高。",
+      "examFocus": "可用性计算、RTO/RPO 区分、多活与主备模式、故障转移策略。",
+      "pitfalls": "RTO|恢复时间；RPO|数据丢失量；主备|一活一待；多活|多地同活",
+      "mnemonic": "T 是时间、P 是数据点。",
+      "diagramRef": "high-availability-dr.svg",
+      "diagramCaption": "高可用容灾：RTO 恢复时间 / RPO 数据丢失量"
+    },
+    {
+      "kpSlug": "kp-310",
+      "title": "性能工程与容量规划精讲",
+      "definition": "性能工程先定指标再找瓶颈：响应时间、吞吐量、并发数三者互相制约。",
+      "why": "系统瓶颈在最慢一环，优化非瓶颈无用。限流保核心、降级弃非核心、熔断防级联，都是过载时主动取舍而非硬扛。",
+      "examFocus": "指标关系计算、瓶颈定位方法、限流算法（令牌桶/漏桶）、压测类型区分。",
+      "pitfalls": "令牌桶|允许突发；漏桶|恒定速率；负载测试|找上限；压力测试|找崩溃点",
+      "mnemonic": "先测瓶颈，再限流降级熔断。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-311",
+      "title": "安全架构与零信任精讲",
+      "definition": "安全架构纵深防御：身份、授权、加密、审计多层叠加，零信任默认不信任任何请求。",
+      "why": "单点防护被破即全失，纵深让攻击者层层受阻。零信任把边界从网络移到身份与设备，每次访问都验证授权。",
+      "examFocus": "认证与授权区别、纵深防御层次、零信任原则、常见攻击与对策匹配。",
+      "pitfalls": "认证|你是谁；授权|你能干啥；零信任|永不信任始终验证",
+      "mnemonic": "先认人、再授权、层层防。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-312",
+      "title": "API 设计与 API 网关精讲",
+      "definition": "API 网关是微服务的统一入口，收敛鉴权、限流、路由、聚合等横切逻辑。",
+      "why": "客户端直连多服务会耦合拓扑且重复实现横切关注点；网关集中处理但也成为性能与可用性关键点，需集群部署。",
+      "examFocus": "网关职责清单、REST 设计原则、版本管理策略、网关与负载均衡区别。",
+      "pitfalls": "网关|七层治理；负载均衡|流量分发；REST|资源为中心无状态",
+      "mnemonic": "入口收敛、横切集中。",
+      "diagramRef": "microservice-gateway.svg",
+      "diagramCaption": "API 网关收敛鉴权、限流、路由与聚合"
+    },
+    {
+      "kpSlug": "kp-313",
+      "title": "领域驱动设计 DDD精讲",
+      "definition": "DDD 用限界上下文划清模型边界，聚合保证内部一致性，统一语言消除沟通歧义。",
+      "why": "同一词在不同业务域含义不同（订单在销售与物流），强行统一模型必然臃肿。聚合是事务一致性边界，跨聚合只能最终一致。",
+      "examFocus": "战略与战术设计区分、聚合根职责、实体与值对象区别、上下文映射模式。",
+      "pitfalls": "实体|有标识；值对象|无标识靠属性等；聚合|一致性边界",
+      "mnemonic": "先划上下文，再建聚合。",
+      "diagramRef": "ddd-bounded-context.svg",
+      "diagramCaption": "DDD 限界上下文：同名异义各自建模"
+    },
+    {
+      "kpSlug": "kp-314",
+      "title": "遗留系统演进与重构精讲",
+      "definition": "遗留系统演进靠渐进替换而非推倒重来，绞杀者模式新旧并行逐步迁移。",
+      "why": "大爆炸重写风险极高且业务停滞；绞杀者在旧系统外围逐块接管功能，每步可回滚，旧系统自然萎缩。",
+      "examFocus": "演进策略选择、绞杀者/防腐层作用、架构腐化成因与治理。",
+      "pitfalls": "绞杀者|外围逐步接管；防腐层|隔离旧模型污染；大爆炸|一次切换高风险",
+      "mnemonic": "不推倒，慢慢绞。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-315",
+      "title": "新兴技术架构（边缘/物联网/区块链）精讲",
+      "definition": "边缘计算把算力下沉到数据源附近，物联网分感知网络平台应用四层，区块链以共识换去中心信任。",
+      "why": "边缘解决延迟与带宽（数据本地处理），区块链解决多方不互信但性能低、只适合低频高价值记录。",
+      "examFocus": "新技术适用场景判断；物联网层次；区块链不适用场景辨析。",
+      "pitfalls": "边缘|近源低延迟；云端|集中大算力；区块链|多方互信低频",
+      "mnemonic": "近的边缘算，信的链上记。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-316",
+      "title": "负载均衡与流量治理精讲",
+      "definition": "负载均衡把流量按策略分发到多实例，流量治理在过载时限流熔断降级保核心。",
+      "why": "四层按 IP 端口转发快，七层按内容路由灵活。熔断像保险丝：下游故障时快速失败防线程池被拖死，半开探测恢复。",
+      "examFocus": "均衡算法（轮询/加权/一致性哈希）场景、四层七层区别、熔断状态机。",
+      "pitfalls": "一致性哈希|扩缩容影响小；熔断|故障快速失败；限流|超额拒绝排队",
+      "mnemonic": "分发看层级，过载三件套。",
+      "diagramRef": "load-balancing.svg",
+      "diagramCaption": "负载均衡分发与过载治理（限流/熔断/降级）"
+    },
+    {
+      "kpSlug": "kp-317",
+      "title": "服务治理与可观测性精讲",
+      "definition": "可观测性靠日志、指标、链路追踪三支柱，服务治理靠注册发现与配置中心。",
+      "why": "分布式系统故障定位难：指标发现异常、追踪定位链路、日志查明原因。注册中心让服务动态上下线被感知，配置中心让变更不重启。",
+      "examFocus": "三支柱各自回答什么问题；注册发现模式；配置中心价值。",
+      "pitfalls": "指标|是否异常；追踪|哪段慢；日志|为何出错",
+      "mnemonic": "指标报警、链路定位、日志定因。",
+      "diagramRef": "observability.svg",
+      "diagramCaption": "可观测性三支柱：指标、追踪、日志"
+    },
+    {
+      "kpSlug": "kp-318",
+      "title": "分布式协调与共识精讲",
+      "definition": "分布式协调解决选主、锁、配置一致问题，核心是共识算法让多节点对同一值达成一致。",
+      "why": "单机锁在分布式下失效，需借助协调服务。Raft 用领导者复制日志简化理解，Paxos 理论完备但难实现；过半同意保证不脑裂。",
+      "examFocus": "分布式锁实现方式、选主机制、Raft 角色与日志复制、脑裂预防。",
+      "pitfalls": "Raft|领导者复制；Paxos|提案投票；过半|防脑裂",
+      "mnemonic": "过半同意，领导复制。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-319",
+      "title": "流批一体与 Lambda/Kappa 架构精讲",
+      "definition": "Lambda 批流双层保证准确与实时，Kappa 只用流处理简化架构。",
+      "why": "Lambda 批层算准、流层补快，代价是维护两套代码；Kappa 把批看作有界流，一套代码重放历史，依赖流处理成熟度。",
+      "examFocus": "两种架构对比、流批一体概念、Exactly-Once 语义实现条件。",
+      "pitfalls": "Lambda|批准流快双维护；Kappa|单流重放",
+      "mnemonic": "双层换准确，单流换简单。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-320",
+      "title": "AI 系统架构精讲",
+      "definition": "AI 系统架构把模型当服务治理：推理部署、向量检索、RAG 把大模型与私有知识结合。",
+      "why": "大模型不知私有数据且会幻觉，RAG 先检索相关文档再生成，有据可依。向量库按语义相似检索，是 RAG 的关键组件。",
+      "examFocus": "RAG 流程、模型部署方式、向量检索原理、AI 系统质量属性新挑战。",
+      "pitfalls": "RAG|检索增强生成；微调|改模型参数；提示工程|改输入",
+      "mnemonic": "先检索、再生成，防幻觉。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-401",
+      "title": "软件过程模型精讲",
+      "definition": "软件工程用过程模型组织开发：瀑布重计划、敏捷重反馈、螺旋重风险。",
+      "why": "需求越不确定越需要短周期反馈；测试覆盖强度递增：语句<判定<条件<路径。Scrum 用冲刺与三角色三工件管理迭代。",
+      "examFocus": "过程模型选型、覆盖标准强弱排序、Scrum 要素、CMMI 等级。",
+      "pitfalls": "瀑布|需求明确；敏捷|需求多变；螺旋|风险驱动",
+      "mnemonic": "稳用瀑布、变用敏捷、险用螺旋。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-402",
+      "title": "设计模式精讲",
+      "definition": "设计模式是面向对象问题的通用解法，分创建、结构、行为三类，核心是解耦变化点。",
+      "why": "模式把易变部分封装隔离：创建型管对象怎么生、结构型管怎么组、行为型管怎么交互。识别题眼看意图而非类名。",
+      "examFocus": "给场景选模式、模式意图辨析（适配器 vs 装饰器 vs 代理）、SOLID 原则对应。",
+      "pitfalls": "适配器|接口转换；装饰器|动态加职责；代理|控制访问",
+      "mnemonic": "创建生、结构组、行为交。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-403",
+      "title": "密码学与信息安全基础精讲",
+      "definition": "对称加密快适合大数据，非对称解决密钥分发与签名，实际系统混合使用。",
+      "why": "非对称加密慢但解决密钥交换难题：用公钥加密随机对称密钥，再用对称密钥加密数据。签名用私钥签、公钥验，保完整与抗抵赖。",
+      "examFocus": "算法归类、签名与加密方向辨析、数字证书与 CA、哈希函数作用。",
+      "pitfalls": "加密|公钥加密私钥解；签名|私钥签公钥验；哈希|完整性指纹",
+      "mnemonic": "加密防看、签名防赖。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-404",
+      "title": "项目管理与关键路径精讲",
+      "definition": "项目管理在范围时间成本质量间平衡，关键路径决定最短工期。",
+      "why": "关键路径上活动延期则总工期延期，浮动时间为零。风险管理先识别再评估应对监控，甘特图看进度、网络图看依赖。",
+      "examFocus": "关键路径计算、浮动时间、风险应对策略（规避转移减轻接受）、挣值分析。",
+      "pitfalls": "规避|消除风险；转移|保险外包；减轻|降概率影响；接受|预留储备",
+      "mnemonic": "关键路径零浮动，风险四应对。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-405",
+      "title": "需求工程精讲",
+      "definition": "需求工程把用户想要变成可验证的规格：获取、分析、规格说明、验证四步循环。",
+      "why": "需求错误发现越晚修复越贵。功能需求说做什么、非功能需求说做多好，后者直接决定架构。需求跟踪矩阵保证不遗漏可追溯。",
+      "examFocus": "需求分类、获取方法、规格说明质量标准、变更控制流程。",
+      "pitfalls": "功能|做什么；非功能|做多好；基线|冻结的规格版本",
+      "mnemonic": "先问清、再写清、后验清。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-406",
+      "title": "软件质量与评审精讲",
+      "definition": "软件质量靠过程保证而非事后测试，评审在早期发现缺陷成本最低。",
+      "why": "缺陷注入越早修复越便宜，评审走查在编码前拦截。质量模型把质量拆成可测特性（功能性可靠性易用性效率维护性可移植性）。",
+      "examFocus": "评审类型区别、质量模型特性、缺陷管理流程、过程改进模型。",
+      "pitfalls": "审查|正式有记录；走查|作者讲解；结对|实时评审",
+      "mnemonic": "早评审、省返工。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-407",
+      "title": "架构文档与 4+1 视图精讲",
+      "definition": "4+1 视图从逻辑、开发、进程、物理、场景五个角度描述架构，各服务一类干系人。",
+      "why": "单一图无法同时表达结构、部署、并发与需求场景。逻辑视图给分析师、开发视图给程序员、进程视图看并发、物理视图看部署、场景串联验证。",
+      "examFocus": "视图与干系人对应、各视图内容辨析、架构决策记录 ADR 价值。",
+      "pitfalls": "逻辑|类与对象；开发|模块包；进程|线程通信；物理|节点部署",
+      "mnemonic": "逻辑开发进程物理，场景来串联。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-408",
+      "title": "软件估算与成本模型精讲",
+      "definition": "估算用历史数据校准：功能点量规模、COCOMO 换算工作量、类比借相似项目。",
+      "why": "估算不准源于规模与生产率双重不确定。功能点从用户视角量功能规模与技术无关，COCOMO 用规模幂函数估人月并以成本因子修正。",
+      "examFocus": "估算方法对比、功能点五要素、COCOMO 类型、估算偏差来源。",
+      "pitfalls": "功能点|量规模；COCOMO|估工作量；德尔菲|专家收敛",
+      "mnemonic": "先量规模，再换工作量。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-409",
+      "title": "配置管理与 DevOps精讲",
+      "definition": "DevOps 用自动化流水线缩短交付周期，配置管理保证任何版本可重建可追溯。",
+      "why": "手动发布慢且易错，CI 每次提交自动构建测试，CD 自动部署。基础设施即代码让环境可复制，消除在我机器上能跑。",
+      "examFocus": "CI/CD 区别、配置项与基线、流水线阶段、环境一致性手段。",
+      "pitfalls": "持续集成|频繁合并自动测；持续交付|随时可发布；持续部署|自动上生产",
+      "mnemonic": "集成测、交付备、部署发。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-410",
+      "title": "软件复用与构件化精讲",
+      "definition": "软件复用分代码、构件、架构、领域知识多层，产品线工程系统化复用共性资产。",
+      "why": "复用收益随层次升高：抄代码省打字，复用架构省设计。构件靠接口组装，产品线先投核心资产再派生多产品。",
+      "examFocus": "复用层次、构件标准、产品线双生命周期、复用障碍。",
+      "pitfalls": "机会复用|临时找；系统复用|预先规划资产",
+      "mnemonic": "层次越高，收益越大。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    },
+    {
+      "kpSlug": "kp-411",
+      "title": "知识产权与法规标准精讲",
+      "definition": "软件著作权保护表达不保护思想，专利保护技术方案，商标保护标识。",
+      "why": "同一软件可多重保护：代码受著作权、算法方案可专利、名称受商标。职务作品权利归属、开源许可证义务是常考点。",
+      "examFocus": "权利类型辨析、保护期限、开源许可证（GPL 传染性）区别。",
+      "pitfalls": "著作权|自动产生护表达；专利|申请审查护方案；GPL|衍生须开源",
+      "mnemonic": "表达版权、方案专利、标识商标。",
+      "diagramRef": null,
+      "diagramCaption": ""
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">DDD 限界上下文</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">同名异义各自建模 · 上下文映射协作</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="60" y="130" width="300" height="150" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="210.0" y="201.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">销售上下文</text>
+<text x="210.0" y="225.0" font-size="13" text-anchor="middle" fill="#5b6b63">订单=交易凭证
+聚合：订单/订单项</text>
+<rect x="440" y="130" width="300" height="150" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="590.0" y="201.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">物流上下文</text>
+<text x="590.0" y="225.0" font-size="13" text-anchor="middle" fill="#5b6b63">订单=配送任务
+聚合：运单/包裹</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="360" y1="205" x2="440" y2="205" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="400.0" y="197.0" font-size="13" text-anchor="middle" fill="#5b6b63">映射/事件</text>
+<rect x="60" y="320" width="680" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="344.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">统一语言只在上下文内成立</text>
+<text x="400.0" y="368.0" font-size="13" text-anchor="middle" fill="#5b6b63">跨聚合最终一致 · 聚合是事务边界</text>
+</svg>

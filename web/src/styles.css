@@ -1,0 +1,243 @@
+/* ArchLab — 系统架构设计师备考工作台
+   Copyright (c) 2026 lutao. All rights reserved. */
+:root {
+  --ink: #22302b;
+  --muted: #6b7a72;
+  --paper: #f6f3ec;
+  --surface: #fffdf8;
+  --accent: #1f5c4d;
+  --accent-ink: #ffffff;
+  --border: #ddd5c4;
+  --danger: #a33b2e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 8px;
+  padding: 0.55rem 1rem;
+}
+
+input {
+  font: inherit;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  margin-top: 0.3rem;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.auth-card {
+  width: min(380px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+}
+
+.auth-card h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+.subtitle { color: var(--muted); margin-top: 0; }
+.hint { color: var(--accent); }
+.error { color: var(--danger); }
+.auth-card form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.link-button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  padding: 0.75rem 0 0;
+}
+
+.shell { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.shell header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.shell h1 { font-size: 1.4rem; }
+.header-actions { display: flex; gap: 0.5rem; align-items: center; }
+.header-actions button {
+  background: var(--surface);
+  color: var(--accent);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.cards article {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+.cards h2 { font-size: 0.95rem; color: var(--muted); margin: 0 0 0.5rem; font-weight: normal; }
+.cards strong { font-size: 2rem; color: var(--accent); }
+.placeholder { color: var(--muted); margin-top: 2rem; }
+footer { color: var(--muted); margin-top: 3rem; font-size: 0.85rem; }
+
+.shell.focus { font-family: Georgia, "Songti SC", serif; max-width: 760px; }
+.shell.focus .cards article { border-radius: 4px; box-shadow: none; }
+.shell.focus footer { display: none; }
+
+/* ---- M2 核心学习闭环 ---- */
+.muted { color: var(--muted); }
+.hint { color: var(--accent); }
+.error { color: var(--danger); }
+button.ghost { background: var(--surface); color: var(--accent); }
+button.small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+button:disabled { opacity: 0.5; cursor: default; }
+select {
+  font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); color: var(--ink);
+}
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 1rem 0; }
+.main-nav { display: flex; gap: 0.4rem; margin: 1rem 0; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+button.nav { background: none; border: none; color: var(--muted); padding: 0.45rem 0.9rem; }
+button.nav.active { background: var(--accent); color: var(--accent-ink); }
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 1.25rem; margin: 1rem 0;
+}
+.quiz-meta { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.badge {
+  background: #e7efe9; color: var(--accent); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.85rem;
+}
+.badge.warn { background: #f7e8e4; color: var(--danger); }
+.stem { font-size: 1.15rem; line-height: 1.7; }
+.diagram { max-width: 100%; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.options { display: grid; gap: 0.6rem; margin: 1rem 0; }
+button.option {
+  text-align: left; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--border); line-height: 1.6;
+}
+button.option.selected { border-color: var(--accent); background: #e7efe9; }
+button.option.correct { border-color: var(--accent); background: #dcebe2; }
+button.option.wrong { border-color: var(--danger); background: #f7e8e4; }
+.result { border-top: 1px dashed var(--border); padding-top: 0.8rem; line-height: 1.7; }
+.result.ok p:first-child { color: var(--accent); font-weight: bold; }
+.result.bad p:first-child { color: var(--danger); font-weight: bold; }
+.hint-keys { font-size: 0.85rem; }
+.kp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; }
+button.kp-card {
+  display: grid; gap: 0.35rem; text-align: left; background: var(--surface);
+  color: var(--ink); border: 1px solid var(--border); padding: 0.9rem;
+}
+.kp-name { font-weight: bold; }
+.mastery-bar { display: block; height: 6px; background: var(--paper); border-radius: 3px; overflow: hidden; }
+.mastery-bar > span { display: block; height: 100%; background: var(--accent); }
+.stage-block h3 { color: var(--accent); margin: 1.4rem 0 0.7rem; }
+.lesson { line-height: 1.8; }
+.lesson .definition { font-size: 1.05rem; }
+.mnemonic { background: var(--paper); border-left: 3px solid var(--accent); padding: 0.6rem 1rem; }
+.card-front, .card-back {
+  white-space: pre-wrap; font-family: inherit; line-height: 1.8;
+  background: var(--paper); border-radius: 10px; padding: 1rem;
+}
+.card-back { background: #e7efe9; }
+.manual-card { display: grid; gap: 0.8rem; }
+.tasks { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.tasks li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+.exam-date { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+.exam-date input { margin-top: 0; }
+.trend { display: flex; gap: 0.4rem; align-items: flex-end; height: 110px; }
+.trend-col { flex: 1; display: grid; justify-items: center; gap: 0.3rem; height: 100%; align-content: end; }
+.trend-bar { width: 70%; min-height: 3px; background: var(--accent); border-radius: 3px 3px 0 0; }
+.trend-col span { font-size: 0.7rem; color: var(--muted); }
+/* 专注模式：极简文档风，隐藏游戏化与品牌元素 */
+.shell.focus .main-nav { border-bottom: none; }
+.shell.focus .panel, .shell.focus .cards article { border-radius: 2px; box-shadow: none; }
+.shell.focus .badge { background: none; }
+.shell.focus .mastery-bar { display: none; }
+
+/* ---- M3 考试闭环 ---- */
+.exam-prompt {
+  white-space: pre-wrap; font-family: inherit; line-height: 1.8;
+  font-size: 1.02rem; margin: 0.8rem 0;
+}
+textarea.exam-text {
+  font: inherit; width: 100%; padding: 0.7rem; line-height: 1.7;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--ink); margin: 0.4rem 0 0.8rem;
+}
+label.self-score { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted); }
+label.self-score input { width: 90px; margin-top: 0; }
+.main-nav { flex-wrap: wrap; }
+details { margin: 0.6rem 0; line-height: 1.7; }
+summary { cursor: pointer; color: var(--accent); }
+.shell.focus .exam-text { border-radius: 2px; }
+
+/* ---- M4 题库与审核 ---- */
+.bank-question .stem { font-size: 1.02rem; margin: 0.6rem 0; }
+.bank-options { margin: 0.4rem 0; padding-left: 1.4rem; line-height: 1.7; }
+.bank-options .correct-option { color: var(--accent); font-weight: bold; }
+
+/* ---- M5 AI 与激励 ---- */
+.ai-text {
+  white-space: pre-wrap; font-family: inherit; line-height: 1.8;
+  background: var(--paper); border-radius: 10px; padding: 1rem; margin: 0.8rem 0;
+}
+.ai-mock { border-style: dashed; }
+.prediction-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem; margin: 0.8rem 0;
+}
+.prediction-item {
+  border: 1px solid var(--border); border-radius: 12px; padding: 1rem;
+  background: var(--paper); line-height: 1.6;
+}
+.prediction-item h4 { margin: 0 0 0.4rem; display: flex; gap: 0.5rem; align-items: center; }
+.prediction-item strong { font-size: 1.5rem; color: var(--accent); }
+.prediction-bar {
+  position: relative; height: 8px; background: #e7efe9;
+  border-radius: 4px; margin: 0.5rem 0;
+}
+.prediction-bar > span {
+  position: absolute; top: 0; height: 100%;
+  background: var(--accent); border-radius: 4px;
+}
+.prediction-bar > i {
+  position: absolute; top: -3px; width: 2px; height: 14px;
+  background: var(--danger);
+}
+.profile-row {
+  display: grid; grid-template-columns: 90px 1fr 40px 70px;
+  gap: 0.8rem; align-items: center; padding: 0.35rem 0;
+}
+.profile-bar { height: 10px; }
+.territory-card {
+  display: grid; gap: 0.4rem; background: var(--paper);
+  border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem;
+  align-content: start;
+}
+.territory-card.unlocked { border-color: var(--accent); background: #e7efe9; }
+.form-grid { display: grid; gap: 0.8rem; margin: 0.8rem 0; }
+.form-grid label { display: grid; gap: 0.2rem; color: var(--muted); }
+.checkbox-label {
+  display: flex !important; gap: 0.5rem; align-items: center;
+}
+.checkbox-label input { width: auto; margin-top: 0; }
+.shell.focus .prediction-bar, .shell.focus .profile-bar { display: none; }

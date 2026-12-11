@@ -1,0 +1,267 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Db } from '../db/database.js';
+
+/**
+ * 自有内容包种子导入：知识点体系、精讲卡、变式题。
+ * 内容文件位于仓库 content/ 目录，作者 lutao（见 content/MANIFEST.md）。
+ * 导入幂等：按 slug / content_key upsert，重复启动不产生重复数据，
+ * 且不覆盖用户后续在题库管理中对题目的审核状态变更之外的字段以外的
+ * 用户数据（答题记录、记忆卡等个人数据完全不受影响）。
+ */
+
+export interface KnowledgePack {
+  version: number;
+  domains: { slug: string; name: string; sortOrder: number }[];
+  points: {
+    slug: string;
+    name: string;
+    domainSlug: string;
+    abbreviation: string;
+    stage: number;
+    frequencyLabel: string;
+    examFrequency: number;
+    essence: string;
+    sortOrder: number;
+  }[];
+  prerequisites: { fromSlug: string; toSlug: string; note: string }[];
+  lessons: {
+    kpSlug: string;
+    title: string;
+    definition: string;
+    why: string;
+    examFocus: string;
+    pitfalls: string;
+    mnemonic: string;
+    diagramRef: string | null;
+    diagramCaption: string;
+  }[];
+}
+
+export interface QuestionPack {
+  version: number;
+  questions: {
+    contentKey: string;
+    kpSlug: string;
+    subject: string;
+    qtype: string;
+    stem: string;
+    options: string[];
+    answer: string[];
+    explanation: string;
+    provenance: string;
+    sourceNote: string;
+    reviewStatus: string;
+    examYear: number | null;
+    examSession: string | null;
+    imageRef: string | null;
+  }[];
+}
+
+export interface CasePack {
+  version: number;
+  cases: {
+    contentKey: string;
+    title: string;
+    kpSlug: string;
+    scenario: string;
+    questions: { prompt: string; reference: string; points: number }[];
+  }[];
+}
+
+export interface SeedReport {
+  domains: number;
+  points: number;
+  lessons: number;
+  prerequisites: number;
+  questions: number;
+  cases: number;
+}
+
+/** 定位 content/ 目录：优先工作目录，其次相对本文件向上查找。 */
+export function contentDir(): string {
+  const candidates = [
+    join(process.cwd(), 'content'),
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'content'),
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'content'),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(join(dir, 'knowledge.json'))) return dir;
+  }
+  return candidates[0];
+}
+
+export function loadContentPacks(dir: string = contentDir()): {
+  knowledge: KnowledgePack;
+  questions: QuestionPack;
+  cases: CasePack;
+} {
+  const knowledge = JSON.parse(
+    readFileSync(join(dir, 'knowledge.json'), 'utf8'),
+  ) as KnowledgePack;
+  const questions = JSON.parse(
+    readFileSync(join(dir, 'questions.json'), 'utf8'),
+  ) as QuestionPack;
+  const casesPath = join(dir, 'cases.json');
+  const cases = existsSync(casesPath)
+    ? (JSON.parse(readFileSync(casesPath, 'utf8')) as CasePack)
+    : { version: 1, cases: [] };
+  return { knowledge, questions, cases };
+}
+
+/** 幂等导入内容包，返回各表当前内容包规模。 */
+export function seedContent(
+  db: Db,
+  packs: { knowledge: KnowledgePack; questions: QuestionPack; cases?: CasePack } = loadContentPacks(),
+): SeedReport {
+  const { knowledge, questions } = packs;
+    const casePack = packs.cases ?? { version: 1, cases: [] };
+  const run = db.transaction((): SeedReport => {
+    const upsertDomain = db.prepare(
+      `INSERT INTO knowledge_domains (slug, name, sort_order) VALUES (?, ?, ?)
+       ON CONFLICT(slug) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order`,
+    );
+    for (const d of knowledge.domains) upsertDomain.run(d.slug, d.name, d.sortOrder);
+    const domainId = new Map(
+      (db.prepare('SELECT id, slug FROM knowledge_domains').all() as { id: number; slug: string }[]).map(
+        (r) => [r.slug, r.id],
+      ),
+    );
+
+    const upsertPoint = db.prepare(
+      `INSERT INTO knowledge_points
+         (domain_id, slug, name, abbreviation, stage, exam_frequency, sort_order, essence, frequency_label)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(slug) DO UPDATE SET
+         domain_id = excluded.domain_id, name = excluded.name,
+         abbreviation = excluded.abbreviation, stage = excluded.stage,
+         exam_frequency = excluded.exam_frequency, sort_order = excluded.sort_order,
+         essence = excluded.essence, frequency_label = excluded.frequency_label`,
+    );
+    for (const p of knowledge.points) {
+      upsertPoint.run(
+        domainId.get(p.domainSlug),
+        p.slug,
+        p.name,
+        p.abbreviation,
+        p.stage,
+        p.examFrequency,
+        p.sortOrder,
+        p.essence,
+        p.frequencyLabel,
+      );
+    }
+    const kpId = new Map(
+      (db.prepare('SELECT id, slug FROM knowledge_points').all() as { id: number; slug: string }[]).map(
+        (r) => [r.slug, r.id],
+      ),
+    );
+
+    db.prepare('DELETE FROM kp_prerequisites').run();
+    const insertPrereq = db.prepare(
+      'INSERT OR IGNORE INTO kp_prerequisites (kp_id, prerequisite_id) VALUES (?, ?)',
+    );
+    for (const edge of knowledge.prerequisites) {
+      const to = kpId.get(edge.toSlug);
+      const from = kpId.get(edge.fromSlug);
+      if (to && from) insertPrereq.run(to, from);
+    }
+
+    const upsertLesson = db.prepare(
+      `INSERT INTO lessons
+         (kp_id, title, body_md, pitfalls_md, diagram_ref, definition, why_md, exam_focus_md, mnemonic, diagram_caption)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(kp_id) DO UPDATE SET
+         title = excluded.title, body_md = excluded.body_md,
+         pitfalls_md = excluded.pitfalls_md, diagram_ref = excluded.diagram_ref,
+         definition = excluded.definition, why_md = excluded.why_md,
+         exam_focus_md = excluded.exam_focus_md, mnemonic = excluded.mnemonic,
+         diagram_caption = excluded.diagram_caption, updated_at = datetime('now')`,
+    );
+    for (const l of knowledge.lessons) {
+      const id = kpId.get(l.kpSlug);
+      if (!id) continue;
+      upsertLesson.run(
+        id,
+        l.title,
+        l.why,
+        l.pitfalls,
+        l.diagramRef,
+        l.definition,
+        l.why,
+        l.examFocus,
+        l.mnemonic,
+        l.diagramCaption,
+      );
+    }
+
+    const upsertQuestion = db.prepare(
+      `INSERT INTO questions
+         (content_key, subject, qtype, stem, options_json, answer_json, explanation,
+          kp_id, provenance, review_status, exam_year, exam_session, image_ref, source_note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(content_key) WHERE content_key IS NOT NULL DO UPDATE SET
+         stem = excluded.stem, options_json = excluded.options_json,
+         answer_json = excluded.answer_json, explanation = excluded.explanation,
+         kp_id = excluded.kp_id, image_ref = excluded.image_ref,
+         updated_at = datetime('now')`,
+    );
+    for (const q of questions.questions) {
+      upsertQuestion.run(
+        q.contentKey,
+        q.subject,
+        q.qtype,
+        q.stem,
+        JSON.stringify(q.options),
+        JSON.stringify(q.answer),
+        q.explanation,
+        kpId.get(q.kpSlug) ?? null,
+        q.provenance,
+        q.reviewStatus,
+        q.examYear,
+        q.examSession,
+        q.imageRef,
+        q.sourceNote,
+      );
+    }
+
+    const upsertCase = db.prepare(
+      `INSERT INTO case_materials
+         (content_key, title, scenario_md, questions_json, kp_id, provenance, review_status, source_note)
+       VALUES (?, ?, ?, ?, ?, 'manual', 'approved', '自写案例')
+       ON CONFLICT(content_key) WHERE content_key IS NOT NULL DO UPDATE SET
+         title = excluded.title, scenario_md = excluded.scenario_md,
+         questions_json = excluded.questions_json, kp_id = excluded.kp_id,
+         updated_at = datetime('now')`,
+    );
+    for (const cs of casePack.cases) {
+      upsertCase.run(
+        cs.contentKey,
+        cs.title,
+        cs.scenario,
+        JSON.stringify(cs.questions),
+        kpId.get(cs.kpSlug) ?? null,
+      );
+    }
+
+    const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+    return {
+      domains: count('SELECT COUNT(*) AS n FROM knowledge_domains'),
+      points: count('SELECT COUNT(*) AS n FROM knowledge_points'),
+      lessons: count('SELECT COUNT(*) AS n FROM lessons'),
+      prerequisites: count(
+        'SELECT COUNT(*) AS n FROM kp_prerequisites',
+      ),
+      questions: count(
+        "SELECT COUNT(*) AS n FROM questions WHERE content_key IS NOT NULL",
+      ),
+      cases: count(
+        "SELECT COUNT(*) AS n FROM case_materials WHERE content_key IS NOT NULL",
+      ),
+    };
+  });
+  return run();
+}

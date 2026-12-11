@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">分层架构</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">上层依赖下层抽象 · 修改局部化</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="180" y="110" width="440" height="56" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="134.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">表现层</text>
+<text x="400.0" y="158.0" font-size="13" text-anchor="middle" fill="#5b6b63">Web / App / 接口适配</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="400" y1="166" x2="400" y2="182" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="180" y="182" width="440" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="206.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">应用层</text>
+<text x="400.0" y="230.0" font-size="13" text-anchor="middle" fill="#5b6b63">用例编排 · 事务边界</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="400" y1="238" x2="400" y2="254" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="180" y="254" width="440" height="56" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="278.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">领域层</text>
+<text x="400.0" y="302.0" font-size="13" text-anchor="middle" fill="#5b6b63">核心业务规则</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="400" y1="310" x2="400" y2="326" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="180" y="326" width="440" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="350.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">基础设施层</text>
+<text x="400.0" y="374.0" font-size="13" text-anchor="middle" fill="#5b6b63">数据库 · 消息 · 外部服务</text>
+<text x="640" y="180" font-size="14" fill="#b7791f" font-weight="600">依赖方向 ↓</text>
+</svg>

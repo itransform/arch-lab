@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">CQRS / 读写分离</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">写模型保一致 · 读模型为查询优化</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="40" y="190" width="140" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="110.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">客户端</text>
+<text x="110.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">命令 / 查询</text>
+<rect x="270" y="120" width="190" height="70" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="365.0" y="151.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">命令端</text>
+<text x="365.0" y="175.0" font-size="13" text-anchor="middle" fill="#5b6b63">写主库 · 强一致</text>
+<rect x="270" y="270" width="190" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="365.0" y="301.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">查询端</text>
+<text x="365.0" y="325.0" font-size="13" text-anchor="middle" fill="#5b6b63">读副本 / 缓存</text>
+<rect x="560" y="120" width="190" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="655.0" y="151.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">主库</text>
+<text x="655.0" y="175.0" font-size="13" text-anchor="middle" fill="#5b6b63">写入</text>
+<rect x="560" y="270" width="190" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="655.0" y="301.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">读模型</text>
+<text x="655.0" y="325.0" font-size="13" text-anchor="middle" fill="#5b6b63">宽表 / 索引优化</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="180" y1="210" x2="270" y2="155" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="225.0" y="174.5" font-size="13" text-anchor="middle" fill="#5b6b63">写</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="180" y1="245" x2="270" y2="300" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="225.0" y="264.5" font-size="13" text-anchor="middle" fill="#5b6b63">读</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="460" y1="155" x2="560" y2="155" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="460" y1="305" x2="560" y2="305" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="655" y1="190" x2="655" y2="270" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="655.0" y="222.0" font-size="13" text-anchor="middle" fill="#5b6b63">同步</text>
+<text x="500" y="225" font-size="14" fill="#b7791f" font-weight="600">最终一致</text>
+</svg>

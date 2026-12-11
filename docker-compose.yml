@@ -1,0 +1,45 @@
+# ArchLab — 系统架构设计师备考工作台
+# Copyright (c) 2026 lutao. All rights reserved.
+# 用法见 docs/deploy.md。先复制 .env.example 为 .env 并填好
+# ARCHLAB_ADMIN_PASSWORD 与 ARCHLAB_SECRET（公网模式必填）。
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      ARCHLAB_MODE: public
+      ARCHLAB_HOST: 0.0.0.0
+      ARCHLAB_PORT: "8080"
+      ARCHLAB_DB_PATH: /data/archlab.db
+      ARCHLAB_ADMIN_USERNAME: ${ARCHLAB_ADMIN_USERNAME:-admin}
+      ARCHLAB_ADMIN_PASSWORD: ${ARCHLAB_ADMIN_PASSWORD:?请在 .env 设置管理员初始化密码}
+      ARCHLAB_SECRET: ${ARCHLAB_SECRET:?请在 .env 设置 ARCHLAB_SECRET}
+      ARCHLAB_COOKIE_SECURE: ${ARCHLAB_COOKIE_SECURE:-0}
+    volumes:
+      - archlab-data:/data
+    # app 不直接暴露公网端口，只经 Caddy 反代。
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      # 绑域名并完成备案后填域名（如 study.example.com），Caddy 自动申请 HTTPS；
+      # 留空或填 :80 则先用服务器 IP 以 HTTP 访问。
+      ARCHLAB_DOMAIN: ${ARCHLAB_DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  archlab-data:
+  caddy-data:
+  caddy-config:

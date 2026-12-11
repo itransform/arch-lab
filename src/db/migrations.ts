@@ -1,0 +1,525 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+
+export interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+/**
+ * 数据库迁移清单。只追加、不修改已发布的迁移；
+ * 每条迁移在事务中执行并记录到 schema_migrations，重复运行安全（幂等）。
+ */
+export const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    name: 'core-multiuser-schema',
+    sql: `
+CREATE TABLE users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT NOT NULL UNIQUE,
+  display_name  TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login_at TEXT
+);
+
+CREATE TABLE invites (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code_hash  TEXT NOT NULL UNIQUE,
+  role       TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  expires_at TEXT NOT NULL,
+  used_by    INTEGER REFERENCES users(id),
+  used_at    TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE sessions (
+  token_hash  TEXT PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT,
+  ip          TEXT,
+  user_agent  TEXT
+);
+CREATE INDEX idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE login_attempts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  username   TEXT NOT NULL,
+  ip         TEXT NOT NULL DEFAULT '',
+  success    INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_login_attempts_lookup ON login_attempts(username, ip, created_at);
+
+CREATE TABLE settings (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key        TEXT NOT NULL,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, key)
+);
+
+CREATE TABLE system_settings (
+  key        TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE knowledge_domains (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug        TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  sort_order  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE knowledge_points (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  domain_id      INTEGER NOT NULL REFERENCES knowledge_domains(id),
+  slug           TEXT NOT NULL UNIQUE,
+  name           TEXT NOT NULL,
+  abbreviation   TEXT NOT NULL DEFAULT '',
+  stage          INTEGER NOT NULL DEFAULT 1,
+  exam_frequency INTEGER NOT NULL DEFAULT 0,
+  sort_order     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_kp_domain ON knowledge_points(domain_id, sort_order);
+
+CREATE TABLE kp_prerequisites (
+  kp_id          INTEGER NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE,
+  prerequisite_id INTEGER NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE,
+  PRIMARY KEY (kp_id, prerequisite_id)
+);
+
+CREATE TABLE lessons (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  kp_id       INTEGER NOT NULL UNIQUE REFERENCES knowledge_points(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  body_md     TEXT NOT NULL DEFAULT '',
+  pitfalls_md TEXT NOT NULL DEFAULT '',
+  diagram_ref TEXT,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE questions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  subject       TEXT NOT NULL DEFAULT 'comprehensive'
+                CHECK (subject IN ('comprehensive', 'case', 'essay')),
+  qtype         TEXT NOT NULL DEFAULT 'single'
+                CHECK (qtype IN ('single', 'multiple', 'case', 'essay')),
+  stem          TEXT NOT NULL,
+  options_json  TEXT NOT NULL DEFAULT '[]',
+  answer_json   TEXT NOT NULL DEFAULT '[]',
+  explanation   TEXT NOT NULL DEFAULT '',
+  kp_id         INTEGER REFERENCES knowledge_points(id),
+  provenance    TEXT NOT NULL DEFAULT 'manual',
+  review_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (review_status IN ('pending', 'approved', 'rejected', 'disputed')),
+  exam_year     INTEGER,
+  exam_session  TEXT CHECK (exam_session IN ('spring', 'autumn')),
+  image_ref     TEXT,
+  source_note   TEXT NOT NULL DEFAULT '',
+  created_by    INTEGER REFERENCES users(id),
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_questions_kp ON questions(kp_id, review_status);
+CREATE INDEX idx_questions_review ON questions(review_status, provenance);
+
+CREATE TABLE attempts (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id   INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  selected_json TEXT NOT NULL DEFAULT '[]',
+  correct       INTEGER NOT NULL DEFAULT 0,
+  duration_ms   INTEGER,
+  source        TEXT NOT NULL DEFAULT 'practice',
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_attempts_user_time ON attempts(user_id, created_at);
+CREATE INDEX idx_attempts_user_question ON attempts(user_id, question_id);
+
+CREATE TABLE bookmarks (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, question_id)
+);
+
+CREATE TABLE flags (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  reason      TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_flags_question ON flags(question_id, status);
+
+CREATE TABLE review_cards (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id    INTEGER REFERENCES questions(id) ON DELETE CASCADE,
+  kp_id          INTEGER REFERENCES knowledge_points(id),
+  front          TEXT NOT NULL DEFAULT '',
+  back           TEXT NOT NULL DEFAULT '',
+  ease           REAL NOT NULL DEFAULT 2.5,
+  interval_days  REAL NOT NULL DEFAULT 0,
+  repetitions    INTEGER NOT NULL DEFAULT 0,
+  lapses         INTEGER NOT NULL DEFAULT 0,
+  next_review_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_reviewed_at TEXT,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, question_id)
+);
+CREATE INDEX idx_cards_due ON review_cards(user_id, next_review_at);
+
+CREATE TABLE kp_mastery (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kp_id      INTEGER NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE,
+  mastery    REAL NOT NULL DEFAULT 0,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  correct    INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, kp_id)
+);
+
+CREATE TABLE simulations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject      TEXT NOT NULL CHECK (subject IN ('comprehensive', 'case', 'essay')),
+  status       TEXT NOT NULL DEFAULT 'in_progress'
+               CHECK (status IN ('in_progress', 'submitted')),
+  score        REAL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  started_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  submitted_at TEXT
+);
+CREATE INDEX idx_simulations_user ON simulations(user_id, started_at);
+
+CREATE TABLE essays (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL DEFAULT '',
+  body       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE plans (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL DEFAULT '',
+  body_json  TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE llm_providers (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_user_id   INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  name            TEXT NOT NULL,
+  base_url        TEXT NOT NULL,
+  model           TEXT NOT NULL,
+  api_key_cipher  TEXT,
+  is_active       INTEGER NOT NULL DEFAULT 0,
+  daily_quota     INTEGER,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`,
+  },
+  {
+    version: 2,
+    name: 'learning-loop-m2',
+    sql: `
+ALTER TABLE knowledge_points ADD COLUMN essence TEXT NOT NULL DEFAULT '';
+ALTER TABLE knowledge_points ADD COLUMN frequency_label TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN definition TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN why_md TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN exam_focus_md TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN mnemonic TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN diagram_caption TEXT NOT NULL DEFAULT '';
+ALTER TABLE questions ADD COLUMN content_key TEXT;
+CREATE UNIQUE INDEX idx_questions_content_key ON questions(content_key) WHERE content_key IS NOT NULL;
+ALTER TABLE review_cards ADD COLUMN card_key TEXT;
+ALTER TABLE review_cards ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';
+CREATE UNIQUE INDEX idx_cards_user_key ON review_cards(user_id, card_key) WHERE card_key IS NOT NULL;
+CREATE UNIQUE INDEX idx_flags_open_unique ON flags(user_id, question_id) WHERE status = 'open';
+CREATE TABLE lesson_progress (
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kp_id          INTEGER NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE,
+  study_count    INTEGER NOT NULL DEFAULT 0,
+  last_studied_at TEXT,
+  PRIMARY KEY (user_id, kp_id)
+);
+`,
+  },
+  {
+    version: 3,
+    name: 'exam-loop-m3',
+    sql: `
+-- 全真模拟：开考即绑定试卷题目快照，交卷服务端判分（防刷分）。
+ALTER TABLE simulations ADD COLUMN title TEXT NOT NULL DEFAULT '';
+ALTER TABLE simulations ADD COLUMN max_score REAL NOT NULL DEFAULT 75;
+ALTER TABLE simulations ADD COLUMN correct_count INTEGER;
+ALTER TABLE simulations ADD COLUMN question_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE simulations ADD COLUMN degraded_reason TEXT;
+
+CREATE TABLE simulation_items (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  simulation_id  INTEGER NOT NULL REFERENCES simulations(id) ON DELETE CASCADE,
+  position       INTEGER NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN ('choice', 'case', 'essay')),
+  question_id    INTEGER REFERENCES questions(id),
+  case_id        INTEGER,
+  prompt_snapshot TEXT NOT NULL DEFAULT '',
+  options_json   TEXT NOT NULL DEFAULT '[]',
+  answer_json    TEXT NOT NULL DEFAULT '[]',
+  explanation    TEXT NOT NULL DEFAULT '',
+  selected_json  TEXT NOT NULL DEFAULT '[]',
+  answer_text    TEXT NOT NULL DEFAULT '',
+  self_score     REAL,
+  score          REAL,
+  max_score      REAL NOT NULL DEFAULT 1,
+  correct        INTEGER,
+  UNIQUE (simulation_id, position),
+  UNIQUE (simulation_id, question_id)
+);
+CREATE INDEX idx_sim_items_sim ON simulation_items(simulation_id, position);
+
+-- 案例材料（共享内容，管理员管理；种子为自写案例）。
+CREATE TABLE case_materials (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  content_key   TEXT UNIQUE,
+  title         TEXT NOT NULL,
+  scenario_md   TEXT NOT NULL DEFAULT '',
+  questions_json TEXT NOT NULL DEFAULT '[]',
+  kp_id         INTEGER REFERENCES knowledge_points(id),
+  provenance    TEXT NOT NULL DEFAULT 'manual',
+  review_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (review_status IN ('pending', 'approved', 'rejected', 'disputed')),
+  source_note   TEXT NOT NULL DEFAULT '',
+  created_by    INTEGER REFERENCES users(id),
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE case_drills (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  case_id       INTEGER NOT NULL REFERENCES case_materials(id) ON DELETE CASCADE,
+  answers_json  TEXT NOT NULL DEFAULT '[]',
+  self_score    REAL NOT NULL DEFAULT 0,
+  max_score     REAL NOT NULL DEFAULT 25,
+  error_tags_json TEXT NOT NULL DEFAULT '[]',
+  note          TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_case_drills_user ON case_drills(user_id, created_at);
+
+-- 论文：项目卡、论文扩展字段、自评记录。
+CREATE TABLE project_cards (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL DEFAULT '',
+  industry    TEXT NOT NULL DEFAULT '',
+  scale       TEXT NOT NULL DEFAULT '',
+  role        TEXT NOT NULL DEFAULT '',
+  tech_stack  TEXT NOT NULL DEFAULT '',
+  highlights  TEXT NOT NULL DEFAULT '',
+  challenges  TEXT NOT NULL DEFAULT '',
+  metrics     TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_project_cards_user ON project_cards(user_id, updated_at);
+
+ALTER TABLE essays ADD COLUMN abstract TEXT NOT NULL DEFAULT '';
+ALTER TABLE essays ADD COLUMN topic TEXT NOT NULL DEFAULT '';
+ALTER TABLE essays ADD COLUMN project_card_id INTEGER REFERENCES project_cards(id);
+ALTER TABLE essays ADD COLUMN status TEXT NOT NULL DEFAULT 'draft'
+  CHECK (status IN ('draft', 'finished'));
+CREATE INDEX idx_essays_user ON essays(user_id, updated_at);
+
+CREATE TABLE essay_reviews (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  essay_id   INTEGER NOT NULL REFERENCES essays(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL DEFAULT 'self' CHECK (kind IN ('self', 'ai')),
+  score      REAL,
+  comment    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_essay_reviews_essay ON essay_reviews(essay_id, created_at);
+
+-- 真题卷（导入通道属 M4；本阶段先模型，已有真题可按年份组卷）。
+CREATE TABLE papers (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  title        TEXT NOT NULL,
+  subject      TEXT NOT NULL DEFAULT 'comprehensive'
+               CHECK (subject IN ('comprehensive', 'case', 'essay')),
+  exam_year    INTEGER,
+  exam_session TEXT CHECK (exam_session IN ('spring', 'autumn')),
+  source_note  TEXT NOT NULL DEFAULT '',
+  created_by   INTEGER REFERENCES users(id),
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE paper_questions (
+  paper_id    INTEGER NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (paper_id, question_id)
+);
+CREATE INDEX idx_paper_questions_paper ON paper_questions(paper_id, position);
+`,
+  },
+  {
+    version: 4,
+    name: 'bank-review-m4',
+    sql: `
+-- 题库导入批次与审核闭环：导入题先入待审核，审核通过才进组卷。
+CREATE TABLE import_batches (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_by  INTEGER NOT NULL REFERENCES users(id),
+  channel     TEXT NOT NULL CHECK (channel IN ('markdown', 'json', 'batch', 'pdf', 'manual')),
+  filename    TEXT NOT NULL DEFAULT '',
+  provenance  TEXT NOT NULL DEFAULT 'import',
+  total       INTEGER NOT NULL DEFAULT 0,
+  accepted    INTEGER NOT NULL DEFAULT 0,
+  rejected    INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+ALTER TABLE questions ADD COLUMN import_batch_id INTEGER REFERENCES import_batches(id);
+
+-- 存疑复核：记录处理人、处理结论与时间，闭环后恢复组卷资格。
+ALTER TABLE flags ADD COLUMN resolved_by INTEGER REFERENCES users(id);
+ALTER TABLE flags ADD COLUMN resolved_at TEXT;
+ALTER TABLE flags ADD COLUMN resolution TEXT NOT NULL DEFAULT '';
+
+-- 进度导入前自动备份当前用户进度，可回滚、防误清空。
+CREATE TABLE progress_backups (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason       TEXT NOT NULL DEFAULT 'pre-import',
+  payload_json TEXT NOT NULL,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_progress_backups_user ON progress_backups(user_id, created_at);
+`,
+  },
+  {
+    version: 5,
+    name: 'ai-gamification-m5',
+    sql: `
+-- M5：LLM 多 provider（admin 统一配置）、用量限额、AI 产物、激励。
+ALTER TABLE llm_providers ADD COLUMN updated_at TEXT NOT NULL DEFAULT (datetime('now'));
+ALTER TABLE llm_providers ADD COLUMN last_test_at TEXT;
+ALTER TABLE llm_providers ADD COLUMN last_test_ok INTEGER;
+ALTER TABLE llm_providers ADD COLUMN last_test_message TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE ai_usage (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider_id       INTEGER REFERENCES llm_providers(id) ON DELETE SET NULL,
+  feature           TEXT NOT NULL,
+  model             TEXT NOT NULL DEFAULT '',
+  prompt_tokens     INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  total_tokens      INTEGER NOT NULL DEFAULT 0,
+  success           INTEGER NOT NULL DEFAULT 0,
+  error             TEXT NOT NULL DEFAULT '',
+  created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_ai_usage_user_day ON ai_usage(user_id, created_at);
+CREATE INDEX idx_ai_usage_feature ON ai_usage(feature, created_at);
+
+-- AI 产物（诊断/计划/讲义）：仅真实模型结果落库，Mock 演示不落库。
+CREATE TABLE ai_artifacts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('diagnosis', 'plan', 'lecture')),
+  title       TEXT NOT NULL DEFAULT '',
+  body_md     TEXT NOT NULL DEFAULT '',
+  meta_json   TEXT NOT NULL DEFAULT '{}',
+  provider_id INTEGER REFERENCES llm_providers(id) ON DELETE SET NULL,
+  model       TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_ai_artifacts_user ON ai_artifacts(user_id, kind, created_at);
+
+-- 案例 AI 要点对照反馈（仅真实结果落库）。
+CREATE TABLE case_ai_feedback (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  case_id     INTEGER NOT NULL REFERENCES case_materials(id) ON DELETE CASCADE,
+  drill_id    INTEGER REFERENCES case_drills(id) ON DELETE SET NULL,
+  score       REAL,
+  feedback_md TEXT NOT NULL DEFAULT '',
+  model       TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_case_ai_feedback_user ON case_ai_feedback(user_id, case_id, created_at);
+
+-- 答题错因标签（AI 分类真实结果写入；Mock 不写）。
+ALTER TABLE attempts ADD COLUMN error_tags_json TEXT NOT NULL DEFAULT '[]';
+
+-- 激励：挑战奖励经验（幂等事件）、成就解锁、挑战领取。
+CREATE TABLE xp_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_key  TEXT NOT NULL,
+  points     INTEGER NOT NULL,
+  reason     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, event_key)
+);
+CREATE TABLE achievement_unlocks (
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  achievement_key TEXT NOT NULL,
+  unlocked_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, achievement_key)
+);
+CREATE TABLE challenge_claims (
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  challenge_key TEXT NOT NULL,
+  claimed_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, challenge_key)
+);
+`,
+  },
+  {
+    version: 6,
+    name: 'mcp-cli-legacy-m6',
+    sql: `
+-- M6：个人 API 令牌（MCP/CLI 鉴权，明文只出现一次，库里只存摘要）。
+CREATE TABLE api_tokens (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL DEFAULT '',
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT,
+  revoked_at   TEXT
+);
+CREATE INDEX idx_api_tokens_user ON api_tokens(user_id, revoked_at);
+
+-- legacy 数据迁移幂等台账：同一来源记录只迁移一次，可重复运行对账。
+CREATE TABLE migration_records (
+  source_key   TEXT PRIMARY KEY,
+  target_table TEXT NOT NULL,
+  target_id    INTEGER,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`,
+  },
+];

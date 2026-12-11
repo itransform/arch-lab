@@ -1,0 +1,708 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import type { Db } from '../db/database.js';
+import { nextReviewAt, scheduleSm2, SM2_INITIAL, type Sm2State } from './sm2.js';
+
+/**
+ * 核心学习闭环领域逻辑：刷题组卷/判分、知识精讲、记忆卡、仪表盘。
+ * 题目与精讲内容共享只读；答题、收藏、存疑、记忆卡、掌握度、学习进度
+ * 全部按 user_id 隔离。
+ */
+
+export const STAGES = [
+  { stage: 1, name: '基础底座' },
+  { stage: 2, name: '架构核心' },
+  { stage: 3, name: '数据与分布式' },
+  { stage: 4, name: '工程实践' },
+  { stage: 5, name: '案例论文冲刺' },
+] as const;
+
+const PROVENANCE_LABELS: Record<string, string> = {
+  variant: '自编变式',
+  past_exam: '真题',
+  import: '导入',
+  manual: '手动录入',
+  ai: 'AI 生成',
+};
+
+export interface QuestionBadge {
+  provenanceLabel: string;
+  examYear: number | null;
+  examSessionLabel: string | null;
+  kpAbbreviation: string;
+  text: string;
+  unverified: boolean;
+}
+
+export interface QuizQuestion {
+  id: number;
+  subject: string;
+  qtype: string;
+  stem: string;
+  options: string[];
+  kpSlug: string | null;
+  kpName: string | null;
+  imageRef: string | null;
+  bookmarked: boolean;
+  flagged: boolean;
+  badge: QuestionBadge;
+}
+
+interface QuestionRow {
+  id: number;
+  subject: string;
+  qtype: string;
+  stem: string;
+  options_json: string;
+  answer_json: string;
+  explanation: string;
+  kp_id: number | null;
+  kp_slug: string | null;
+  kp_name: string | null;
+  kp_abbr: string | null;
+  provenance: string;
+  review_status: string;
+  exam_year: number | null;
+  exam_session: string | null;
+  image_ref: string | null;
+  bookmarked: number;
+  flagged: number;
+}
+
+const QUESTION_SELECT = `
+  SELECT q.*, kp.slug AS kp_slug, kp.name AS kp_name, kp.abbreviation AS kp_abbr,
+    EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = @userId AND b.question_id = q.id) AS bookmarked,
+    EXISTS (SELECT 1 FROM flags f WHERE f.user_id = @userId AND f.question_id = q.id AND f.status = 'open') AS flagged
+  FROM questions q
+  LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
+`;
+
+function badgeOf(row: QuestionRow): QuestionBadge {
+  const provenanceLabel = PROVENANCE_LABELS[row.provenance] ?? row.provenance;
+  const examSessionLabel =
+    row.exam_session === 'spring' ? '上' : row.exam_session === 'autumn' ? '下' : null;
+  const unverified = row.review_status !== 'approved';
+  const parts = [provenanceLabel];
+  if (row.exam_year) parts.push(`${row.exam_year}${examSessionLabel ?? ''}`);
+  if (row.kp_abbr) parts.push(row.kp_abbr);
+  if (unverified) parts.push('未验证');
+  return {
+    provenanceLabel,
+    examYear: row.exam_year,
+    examSessionLabel,
+    kpAbbreviation: row.kp_abbr ?? '',
+    text: parts.join('·'),
+    unverified,
+  };
+}
+
+function toQuizQuestion(row: QuestionRow): QuizQuestion {
+  return {
+    id: row.id,
+    subject: row.subject,
+    qtype: row.qtype,
+    stem: row.stem,
+    options: JSON.parse(row.options_json) as string[],
+    kpSlug: row.kp_slug,
+    kpName: row.kp_name,
+    imageRef: row.image_ref,
+    bookmarked: row.bookmarked === 1,
+    flagged: row.flagged === 1,
+    badge: badgeOf(row),
+  };
+}
+
+export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'variant';
+
+/**
+ * 组卷抽题：只抽已审核（approved）题目，存疑/待审核题不进组卷。
+ * mixed 优先未做过与薄弱知识点的题；wrong 只抽答错过且最近一次仍错的题。
+ */
+export function quizSession(
+  db: Db,
+  userId: number,
+  input: { mode?: QuizMode; domainSlug?: string; kpSlug?: string; count?: number } = {},
+): QuizQuestion[] {
+  const mode = input.mode ?? 'mixed';
+  const count = Math.max(1, Math.min(50, input.count ?? 10));
+  const params: Record<string, unknown> = { userId, count };
+  let where = "q.review_status = 'approved'";
+  let order = 'RANDOM()';
+
+  if (mode === 'domain' && input.domainSlug) {
+    where += ` AND kp.domain_id = (SELECT id FROM knowledge_domains WHERE slug = @domainSlug)`;
+    params.domainSlug = input.domainSlug;
+  } else if ((mode === 'kp' || mode === 'variant') && input.kpSlug) {
+    where += ' AND kp.slug = @kpSlug';
+    params.kpSlug = input.kpSlug;
+  } else if (mode === 'bookmark') {
+    where +=
+      ' AND EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = @userId AND b.question_id = q.id)';
+  } else if (mode === 'wrong') {
+    where += ` AND EXISTS (
+      SELECT 1 FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id AND a.correct = 0
+      AND a.id = (SELECT MAX(a2.id) FROM attempts a2
+                  WHERE a2.user_id = @userId AND a2.question_id = q.id)
+    )`;
+  }
+  if (mode === 'mixed') {
+    // 未做过的优先，其次掌握度低的知识点，最后随机打散。
+    order = `(
+      SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id
+    ) ASC,
+    COALESCE((SELECT m.mastery FROM kp_mastery m
+              WHERE m.user_id = @userId AND m.kp_id = q.kp_id), 0) ASC,
+    RANDOM()`;
+  }
+
+  const rows = db
+    .prepare(`${QUESTION_SELECT} WHERE ${where} ORDER BY ${order} LIMIT @count`)
+    .all(params) as unknown as QuestionRow[];
+  return rows.map(toQuizQuestion);
+}
+
+/** 判分纯函数：所选字母集合与标准答案集合完全一致才算对。 */
+export function gradeAnswer(selected: string[], answer: string[]): boolean {
+  const norm = (xs: string[]) => [...new Set(xs.map((x) => x.trim().toUpperCase()))].sort();
+  const a = norm(selected);
+  const b = norm(answer);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+interface CardRow {
+  id: number;
+  user_id: number;
+  question_id: number | null;
+  kp_id: number | null;
+  front: string;
+  back: string;
+  ease: number;
+  interval_days: number;
+  repetitions: number;
+  lapses: number;
+  next_review_at: string;
+  source: string;
+}
+
+function applySm2ToCard(db: Db, card: CardRow, grade: number): Sm2State {
+  const next = scheduleSm2(
+    {
+      ease: card.ease,
+      intervalDays: card.interval_days,
+      repetitions: card.repetitions,
+      lapses: card.lapses,
+    },
+    grade,
+  );
+  db.prepare(
+    `UPDATE review_cards SET ease = ?, interval_days = ?, repetitions = ?, lapses = ?,
+       next_review_at = ?, last_reviewed_at = datetime('now') WHERE id = ?`,
+  ).run(next.ease, next.intervalDays, next.repetitions, next.lapses, nextReviewAt(next.intervalDays), card.id);
+  return next;
+}
+
+/** 答错自动进 SM-2 队列（同题唯一卡，重复答错只推进排期）。 */
+function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
+  const key = `q:${row.id}`;
+  const existing = db
+    .prepare('SELECT * FROM review_cards WHERE user_id = ? AND card_key = ?')
+    .get(userId, key) as CardRow | undefined;
+  const options = JSON.parse(row.options_json) as string[];
+  const answer = JSON.parse(row.answer_json) as string[];
+  const front = `${row.stem}\n${options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}`;
+  const back = `答案：${answer.join('、')}\n${row.explanation}`;
+  if (!existing) {
+    const state = scheduleSm2(SM2_INITIAL, 1);
+    db.prepare(
+      `INSERT INTO review_cards
+         (user_id, question_id, kp_id, front, back, ease, interval_days, repetitions, lapses,
+          next_review_at, card_key, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wrong')`,
+    ).run(
+      userId, row.id, row.kp_id, front, back,
+      state.ease, state.intervalDays, state.repetitions, state.lapses,
+      nextReviewAt(state.intervalDays), key,
+    );
+  } else {
+    applySm2ToCard(db, existing, 1);
+  }
+}
+
+function updateMastery(db: Db, userId: number, kpId: number | null, correct: boolean): void {
+  if (!kpId) return;
+  db.prepare(
+    `INSERT INTO kp_mastery (user_id, kp_id, mastery, attempts, correct)
+     VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT(user_id, kp_id) DO UPDATE SET
+       attempts = attempts + 1,
+       correct = correct + excluded.correct,
+       mastery = (correct + excluded.correct + 1.0) / (attempts + 1 + 2.0),
+       updated_at = datetime('now')`,
+  ).run(userId, kpId, correct ? 2 / 3 : 1 / 3, correct ? 1 : 0);
+}
+
+export interface AnswerResult {
+  correct: boolean;
+  answer: string[];
+  explanation: string;
+  badge: QuestionBadge;
+  queuedForReview: boolean;
+}
+
+/** 提交作答：判分、落答题记录、更新掌握度，答错进复习队列。 */
+export function answerQuestion(
+  db: Db,
+  userId: number,
+  input: { questionId: number; selected: string[]; durationMs?: number; source?: string },
+): AnswerResult | null {
+  const row = db
+    .prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
+    .get({ userId, questionId: input.questionId }) as unknown as QuestionRow | undefined;
+  if (!row) return null;
+  const answer = JSON.parse(row.answer_json) as string[];
+  const correct = gradeAnswer(input.selected, answer);
+  const run = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO attempts (user_id, question_id, selected_json, correct, duration_ms, source)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      userId,
+      row.id,
+      JSON.stringify(input.selected),
+      correct ? 1 : 0,
+      input.durationMs ?? null,
+      input.source ?? 'practice',
+    );
+    updateMastery(db, userId, row.kp_id, correct);
+    if (!correct) enqueueWrongQuestion(db, userId, row);
+  });
+  run();
+  return {
+    correct,
+    answer,
+    explanation: row.explanation,
+    badge: badgeOf(row),
+    queuedForReview: !correct,
+  };
+}
+
+export function toggleBookmark(db: Db, userId: number, questionId: number): boolean | null {
+  const exists = db.prepare('SELECT id FROM questions WHERE id = ?').get(questionId);
+  if (!exists) return null;
+  const current = db
+    .prepare('SELECT 1 FROM bookmarks WHERE user_id = ? AND question_id = ?')
+    .get(userId, questionId);
+  if (current) {
+    db.prepare('DELETE FROM bookmarks WHERE user_id = ? AND question_id = ?').run(userId, questionId);
+    return false;
+  }
+  db.prepare('INSERT INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(userId, questionId);
+  return true;
+}
+
+/** 标记存疑：同一用户对同一题只保留一条 open 记录。 */
+export function flagQuestion(
+  db: Db,
+  userId: number,
+  questionId: number,
+  reason: string,
+): boolean {
+  const exists = db.prepare('SELECT id FROM questions WHERE id = ?').get(questionId);
+  if (!exists) return false;
+  db.transaction(() => {
+    db.prepare(
+      `INSERT INTO flags (user_id, question_id, reason) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, question_id) WHERE status = 'open'
+       DO UPDATE SET reason = excluded.reason`,
+    ).run(userId, questionId, reason.slice(0, 500));
+    // 已审核题被标记存疑后立即退出组卷，待管理员复核闭环后恢复。
+    db.prepare(
+      `UPDATE questions SET review_status = 'disputed', updated_at = datetime('now')
+       WHERE id = ? AND review_status = 'approved'`,
+    ).run(questionId);
+  })();
+  return true;
+}
+
+export interface KnowledgePointView {
+  slug: string;
+  name: string;
+  abbreviation: string;
+  domainSlug: string;
+  domainName: string;
+  stage: number;
+  examFrequency: number;
+  frequencyLabel: string;
+  essence: string;
+  mastery: number | null;
+  attempts: number;
+  studied: boolean;
+  hasLesson: boolean;
+  questionCount: number;
+  prerequisites: string[];
+  ready: boolean;
+}
+
+export function knowledgePoints(db: Db, userId: number): KnowledgePointView[] {
+  const rows = db
+    .prepare(
+      `SELECT kp.*, d.slug AS domain_slug, d.name AS domain_name,
+         m.mastery AS mastery, COALESCE(m.attempts, 0) AS attempts,
+         EXISTS (SELECT 1 FROM lesson_progress lp
+                 WHERE lp.user_id = @userId AND lp.kp_id = kp.id AND lp.study_count > 0) AS studied,
+         EXISTS (SELECT 1 FROM lessons l WHERE l.kp_id = kp.id) AS has_lesson,
+         (SELECT COUNT(*) FROM questions q
+          WHERE q.kp_id = kp.id AND q.review_status = 'approved') AS question_count
+       FROM knowledge_points kp
+       JOIN knowledge_domains d ON d.id = kp.domain_id
+       LEFT JOIN kp_mastery m ON m.user_id = @userId AND m.kp_id = kp.id
+       ORDER BY kp.sort_order`,
+    )
+    .all({ userId }) as Record<string, unknown>[];
+  const prereqRows = db
+    .prepare(
+      `SELECT kp.slug AS slug, pre.slug AS prereq_slug
+       FROM kp_prerequisites e
+       JOIN knowledge_points kp ON kp.id = e.kp_id
+       JOIN knowledge_points pre ON pre.id = e.prerequisite_id`,
+    )
+    .all() as { slug: string; prereq_slug: string }[];
+  const prereqMap = new Map<string, string[]>();
+  for (const r of prereqRows) {
+    prereqMap.set(r.slug, [...(prereqMap.get(r.slug) ?? []), r.prereq_slug]);
+  }
+  const studiedSet = new Set(
+    rows.filter((r) => r.studied === 1).map((r) => r.slug as string),
+  );
+  return rows.map((r) => {
+    const prerequisites = prereqMap.get(r.slug as string) ?? [];
+    return {
+      slug: r.slug as string,
+      name: r.name as string,
+      abbreviation: r.abbreviation as string,
+      domainSlug: r.domain_slug as string,
+      domainName: r.domain_name as string,
+      stage: r.stage as number,
+      examFrequency: r.exam_frequency as number,
+      frequencyLabel: r.frequency_label as string,
+      essence: r.essence as string,
+      mastery: (r.mastery as number | null) ?? null,
+      attempts: r.attempts as number,
+      studied: r.studied === 1,
+      hasLesson: r.has_lesson === 1,
+      questionCount: r.question_count as number,
+      prerequisites,
+      ready: prerequisites.every((slug) => studiedSet.has(slug)),
+    };
+  });
+}
+
+/** 学习路径：五阶段分组（第 5 阶段为高频冲刺集）+ 推荐下一步 Top5。 */
+export function learningPath(db: Db, userId: number) {
+  const points = knowledgePoints(db, userId);
+  const stages = STAGES.map(({ stage, name }) => ({
+    stage,
+    name,
+    points:
+      stage < 5
+        ? points.filter((p) => p.stage === stage)
+        : points.filter((p) => p.examFrequency >= 5),
+  }));
+  const recommended = points
+    .filter((p) => !p.studied && p.ready)
+    .sort((a, b) => a.stage - b.stage || b.examFrequency - a.examFrequency)
+    .slice(0, 5);
+  return { stages, recommended };
+}
+
+export function lessonDetail(db: Db, userId: number, kpSlug: string) {
+  const row = db
+    .prepare(
+      `SELECT kp.slug, kp.name, kp.abbreviation, kp.essence, kp.stage, kp.exam_frequency,
+         d.name AS domain_name, l.title, l.definition, l.why_md, l.exam_focus_md,
+         l.pitfalls_md, l.mnemonic, l.diagram_ref, l.diagram_caption,
+         COALESCE(lp.study_count, 0) AS study_count, lp.last_studied_at,
+         m.mastery
+       FROM knowledge_points kp
+       JOIN knowledge_domains d ON d.id = kp.domain_id
+       LEFT JOIN lessons l ON l.kp_id = kp.id
+       LEFT JOIN lesson_progress lp ON lp.user_id = @userId AND lp.kp_id = kp.id
+       LEFT JOIN kp_mastery m ON m.user_id = @userId AND m.kp_id = kp.id
+       WHERE kp.slug = @kpSlug`,
+    )
+    .get({ userId, kpSlug }) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const prerequisites = db
+    .prepare(
+      `SELECT pre.slug, pre.name FROM kp_prerequisites e
+       JOIN knowledge_points kp ON kp.id = e.kp_id
+       JOIN knowledge_points pre ON pre.id = e.prerequisite_id
+       WHERE kp.slug = ? ORDER BY pre.sort_order`,
+    )
+    .all(kpSlug) as { slug: string; name: string }[];
+  return {
+    slug: row.slug,
+    name: row.name,
+    abbreviation: row.abbreviation,
+    essence: row.essence,
+    stage: row.stage,
+    examFrequency: row.exam_frequency,
+    domainName: row.domain_name,
+    title: row.title,
+    definition: row.definition,
+    why: row.why_md,
+    examFocus: row.exam_focus_md,
+    pitfalls: row.pitfalls_md,
+    mnemonic: row.mnemonic,
+    diagramRef: row.diagram_ref,
+    diagramCaption: row.diagram_caption,
+    studyCount: row.study_count,
+    lastStudiedAt: row.last_studied_at,
+    mastery: row.mastery,
+    prerequisites,
+  };
+}
+
+/**
+ * 「学懂了」：记录学习进度并推进该知识点记忆卡的 SM-2 排期。
+ * 同日重复点击不重复推进（防连点刷间隔）。
+ */
+export function markLessonStudied(
+  db: Db,
+  userId: number,
+  kpSlug: string,
+): { studyCount: number; advanced: boolean; nextReviewAt: string | null } | null {
+  const kp = db
+    .prepare('SELECT id, name FROM knowledge_points WHERE slug = ?')
+    .get(kpSlug) as { id: number; name: string } | undefined;
+  if (!kp) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const progress = db
+    .prepare('SELECT study_count, last_studied_at FROM lesson_progress WHERE user_id = ? AND kp_id = ?')
+    .get(userId, kp.id) as { study_count: number; last_studied_at: string | null } | undefined;
+  const alreadyToday = progress?.last_studied_at?.slice(0, 10) === today;
+
+  const run = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO lesson_progress (user_id, kp_id, study_count, last_studied_at)
+       VALUES (?, ?, 1, datetime('now'))
+       ON CONFLICT(user_id, kp_id) DO UPDATE SET
+         study_count = study_count + 1, last_studied_at = datetime('now')`,
+    ).run(userId, kp.id);
+
+    const key = `kp:${kp.id}`;
+    let card = db
+      .prepare('SELECT * FROM review_cards WHERE user_id = ? AND card_key = ?')
+      .get(userId, key) as CardRow | undefined;
+    if (!card) {
+      const lesson = db
+        .prepare('SELECT definition, mnemonic FROM lessons WHERE kp_id = ?')
+        .get(kp.id) as { definition: string; mnemonic: string } | undefined;
+      const state = scheduleSm2(SM2_INITIAL, 4);
+      const info = db
+        .prepare(
+          `INSERT INTO review_cards
+             (user_id, question_id, kp_id, front, back, ease, interval_days, repetitions, lapses,
+              next_review_at, card_key, source)
+           VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'lesson')`,
+        )
+        .run(
+          userId, kp.id,
+          `回忆「${kp.name}」的核心原理与易混点`,
+          `${lesson?.definition ?? ''}\n口诀：${lesson?.mnemonic ?? ''}`,
+          state.ease, state.intervalDays, state.repetitions, state.lapses,
+          nextReviewAt(state.intervalDays), key,
+        );
+      card = db
+        .prepare('SELECT * FROM review_cards WHERE id = ?')
+        .get(Number(info.lastInsertRowid)) as CardRow;
+      return { advanced: true, nextReviewAt: card.next_review_at };
+    }
+    if (alreadyToday) {
+      return { advanced: false, nextReviewAt: card.next_review_at };
+    }
+    const next = applySm2ToCard(db, card, 4);
+    return { advanced: true, nextReviewAt: nextReviewAt(next.intervalDays) };
+  });
+  const result = run();
+  const after = db
+    .prepare('SELECT study_count FROM lesson_progress WHERE user_id = ? AND kp_id = ?')
+    .get(userId, kp.id) as { study_count: number };
+  return { studyCount: after.study_count, ...result };
+}
+
+export interface ReviewCardView {
+  id: number;
+  front: string;
+  back: string;
+  source: string;
+  kpSlug: string | null;
+  nextReviewAt: string;
+  intervalDays: number;
+  repetitions: number;
+  lapses: number;
+}
+
+export function dueCards(db: Db, userId: number, limit = 50): ReviewCardView[] {
+  const rows = db
+    .prepare(
+      `SELECT c.*, kp.slug AS kp_slug FROM review_cards c
+       LEFT JOIN knowledge_points kp ON kp.id = c.kp_id
+       WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+       ORDER BY c.next_review_at LIMIT ?`,
+    )
+    .all(userId, Math.max(1, Math.min(200, limit))) as Record<string, unknown>[];
+  return rows.map((r) => ({
+    id: r.id as number,
+    front: r.front as string,
+    back: r.back as string,
+    source: r.source as string,
+    kpSlug: (r.kp_slug as string | null) ?? null,
+    nextReviewAt: r.next_review_at as string,
+    intervalDays: r.interval_days as number,
+    repetitions: r.repetitions as number,
+    lapses: r.lapses as number,
+  }));
+}
+
+export function createManualCard(
+  db: Db,
+  userId: number,
+  input: { front: string; back: string; kpSlug?: string },
+): ReviewCardView {
+  const kp = input.kpSlug
+    ? (db.prepare('SELECT id FROM knowledge_points WHERE slug = ?').get(input.kpSlug) as
+        | { id: number }
+        | undefined)
+    : undefined;
+  const info = db
+    .prepare(
+      `INSERT INTO review_cards (user_id, kp_id, front, back, source)
+       VALUES (?, ?, ?, ?, 'manual')`,
+    )
+    .run(userId, kp?.id ?? null, input.front.slice(0, 2000), input.back.slice(0, 4000));
+  const row = db
+    .prepare(
+      `SELECT c.*, kp.slug AS kp_slug FROM review_cards c
+       LEFT JOIN knowledge_points kp ON kp.id = c.kp_id WHERE c.id = ?`,
+    )
+    .get(Number(info.lastInsertRowid)) as Record<string, unknown>;
+  return {
+    id: row.id as number,
+    front: row.front as string,
+    back: row.back as string,
+    source: row.source as string,
+    kpSlug: (row.kp_slug as string | null) ?? null,
+    nextReviewAt: row.next_review_at as string,
+    intervalDays: row.interval_days as number,
+    repetitions: row.repetitions as number,
+    lapses: row.lapses as number,
+  };
+}
+
+/** 复习评分：只能评自己的卡（数据隔离）。 */
+export function reviewCard(
+  db: Db,
+  userId: number,
+  cardId: number,
+  grade: number,
+): { intervalDays: number; nextReviewAt: string } | null {
+  const card = db
+    .prepare('SELECT * FROM review_cards WHERE id = ? AND user_id = ?')
+    .get(cardId, userId) as CardRow | undefined;
+  if (!card) return null;
+  const next = applySm2ToCard(db, card, grade);
+  return { intervalDays: next.intervalDays, nextReviewAt: nextReviewAt(next.intervalDays) };
+}
+
+/** 完整仪表盘：倒计时、每日任务、薄弱点、掌握度与趋势（按用户隔离）。 */
+export function dashboard(db: Db, userId: number) {
+  const setting = db
+    .prepare("SELECT value_json FROM settings WHERE user_id = ? AND key = 'examDate'")
+    .get(userId) as { value_json: string } | undefined;
+  const examDate = setting ? (JSON.parse(setting.value_json) as string) : null;
+  const daysToExam = examDate
+    ? Math.max(
+        0,
+        Math.ceil((new Date(`${examDate}T00:00:00`).getTime() - Date.now()) / 86400000),
+      )
+    : null;
+
+  const totals = db
+    .prepare(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(correct), 0) AS correct,
+         SUM(CASE WHEN date(created_at) = date('now') THEN 1 ELSE 0 END) AS today_total,
+         SUM(CASE WHEN date(created_at) = date('now') THEN correct ELSE 0 END) AS today_correct
+       FROM attempts WHERE user_id = ?`,
+    )
+    .get(userId) as Record<string, number>;
+  const due = db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')",
+    )
+    .get(userId) as { n: number };
+  const approved = db
+    .prepare("SELECT COUNT(*) AS n FROM questions WHERE review_status = 'approved'")
+    .get() as { n: number };
+  const studied = db
+    .prepare(
+      'SELECT COUNT(*) AS n FROM lesson_progress WHERE user_id = ? AND study_count > 0',
+    )
+    .get(userId) as { n: number };
+  const totalLessons = db.prepare('SELECT COUNT(*) AS n FROM lessons').get() as { n: number };
+  const trend = db
+    .prepare(
+      `SELECT date(created_at) AS day, COUNT(*) AS total, SUM(correct) AS correct
+       FROM attempts WHERE user_id = ? AND created_at >= datetime('now', '-14 days')
+       GROUP BY day ORDER BY day`,
+    )
+    .all(userId) as { day: string; total: number; correct: number }[];
+
+  const points = knowledgePoints(db, userId);
+  const weakPoints = points
+    .filter((p) => p.attempts > 0)
+    .sort((a, b) => (a.mastery ?? 0) - (b.mastery ?? 0))
+    .slice(0, 5);
+  const { recommended } = learningPath(db, userId);
+  const masteryValues = points.filter((p) => p.mastery !== null).map((p) => p.mastery!);
+  const averageMastery = masteryValues.length
+    ? masteryValues.reduce((s, v) => s + v, 0) / masteryValues.length
+    : null;
+
+  const dailyTasks = [
+    { key: 'review', title: '到期记忆卡复习', target: due.n, done: due.n === 0 },
+    {
+      key: 'lesson',
+      title: recommended[0] ? `精讲：${recommended[0].name}` : '精讲卡学习',
+      target: 1,
+      done: recommended.length === 0,
+      kpSlug: recommended[0]?.slug ?? null,
+    },
+    {
+      key: 'quiz',
+      title: '变式/混合刷题 10 道',
+      target: 10,
+      done: (totals.today_total ?? 0) >= 10,
+      progress: Math.min(10, totals.today_total ?? 0),
+    },
+  ];
+
+  return {
+    examDate,
+    daysToExam,
+    attemptsTotal: totals.total,
+    attemptsCorrect: totals.correct,
+    accuracy: totals.total ? totals.correct / totals.total : null,
+    todayAttempts: totals.today_total ?? 0,
+    todayCorrect: totals.today_correct ?? 0,
+    reviewDue: due.n,
+    approvedQuestions: approved.n,
+    lessonsStudied: studied.n,
+    totalLessons: totalLessons.n,
+    averageMastery,
+    weakPoints,
+    recommended,
+    dailyTasks,
+    trend,
+  };
+}

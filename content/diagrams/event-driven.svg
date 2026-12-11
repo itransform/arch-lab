@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">事件驱动架构</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">生产者只管发事件 · 消费者各自订阅</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="40" y="120" width="160" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="120.0" y="151.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">订单服务</text>
+<text x="120.0" y="175.0" font-size="13" text-anchor="middle" fill="#5b6b63">发布 OrderCreated</text>
+<rect x="40" y="260" width="160" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="120.0" y="291.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">支付服务</text>
+<text x="120.0" y="315.0" font-size="13" text-anchor="middle" fill="#5b6b63">发布 PaymentDone</text>
+<rect x="300" y="185" width="200" height="80" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">事件总线 / MQ</text>
+<text x="400.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">主题广播 · 持久化</text>
+<rect x="590" y="105" width="170" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="675.0" y="136.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">库存服务</text>
+<text x="675.0" y="160.0" font-size="13" text-anchor="middle" fill="#5b6b63">订阅消费</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="500" y1="225" x2="590" y2="140" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="210" width="170" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="675.0" y="241.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">通知服务</text>
+<text x="675.0" y="265.0" font-size="13" text-anchor="middle" fill="#5b6b63">订阅消费</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="500" y1="225" x2="590" y2="245" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="315" width="170" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="675.0" y="346.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">数据分析</text>
+<text x="675.0" y="370.0" font-size="13" text-anchor="middle" fill="#5b6b63">订阅消费</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="500" y1="225" x2="590" y2="350" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="200" y1="155" x2="300" y2="210" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="200" y1="295" x2="300" y2="240" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+</svg>

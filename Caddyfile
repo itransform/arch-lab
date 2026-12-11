@@ -1,0 +1,14 @@
+# ArchLab — 系统架构设计师备考工作台
+# Copyright (c) 2026 lutao. All rights reserved.
+# ARCHLAB_DOMAIN 为域名时自动 HTTPS（Let's Encrypt）；为 :80 时仅 HTTP（IP 先行阶段）。
+{$ARCHLAB_DOMAIN} {
+	reverse_proxy app:8080
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	request_body {
+		max_size 20MB
+	}
+}

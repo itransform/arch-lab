@@ -1,0 +1,374 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import { describe, expect, it } from 'vitest';
+import { seedContent } from '../src/content/seed.js';
+import { openDatabase } from '../src/db/database.js';
+import {
+  addEssaySelfReview,
+  allocateQuota,
+  caseDrillSummary,
+  createEssay,
+  createProjectCard,
+  essayAiReviewPlaceholder,
+  essayWordCheck,
+  getSimulation,
+  listCases,
+  listEssays,
+  listPapers,
+  listProjectCards,
+  paperDetail,
+  saveSimulationAnswers,
+  startSimulation,
+  submitCaseDrill,
+  submitSimulation,
+  updateEssay,
+} from '../src/domain/exam.js';
+import { createUser } from '../src/domain/users.js';
+import { createApp } from '../src/server/app.js';
+import type { AppConfig } from '../src/server/config.js';
+
+function setup() {
+  const db = openDatabase(':memory:');
+  seedContent(db);
+  const admin = createUser(db, { username: 'lutao', password: 'password-1', role: 'admin' });
+  const member = createUser(db, { username: 'colleague', password: 'password-2', role: 'member' });
+  return { db, admin, member };
+}
+
+describe('组卷配额纯函数', () => {
+  it('按权重分配且不超可用量，余量补足到 75', () => {
+    const quota = allocateQuota(
+      [
+        { slug: 'architecture', available: 60, weight: 22 },
+        { slug: 'databases', available: 30, weight: 10 },
+        { slug: 'networks', available: 3, weight: 6 },
+        { slug: 'security', available: 30, weight: 6 },
+      ],
+      75,
+    );
+    const total = [...quota.values()].reduce((s, v) => s + v, 0);
+    expect(total).toBe(75);
+    expect(quota.get('networks')).toBeLessThanOrEqual(3);
+    expect(quota.get('architecture')!).toBeGreaterThan(quota.get('databases')!);
+  });
+
+  it('可用总量不足时降级为实际题量', () => {
+    const quota = allocateQuota([{ slug: 'a', available: 10, weight: 1 }], 75);
+    expect(quota.get('a')).toBe(10);
+  });
+});
+
+describe('全真模拟：综合知识', () => {
+  it('组满 75 题仅用 approved 题，交卷前不揭示答案', () => {
+    const { db, admin } = setup();
+    db.prepare(
+      "INSERT INTO questions (stem, review_status, provenance) VALUES ('待审核题', 'pending', 'ai')",
+    ).run();
+    const sim = startSimulation(db, admin.id, 'comprehensive');
+    expect(sim.questionCount).toBe(75);
+    expect(sim.maxScore).toBe(75);
+    expect(sim.degradedReason).toBeNull();
+    expect(sim.items).toHaveLength(75);
+    expect(sim.items.every((i) => !('answer' in i))).toBe(true);
+    const bound = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM simulation_items si
+         JOIN questions q ON q.id = si.question_id
+         WHERE si.simulation_id = ? AND q.review_status != 'approved'`,
+      )
+      .get(sim.id) as { n: number };
+    expect(bound.n).toBe(0);
+    // 试卷内题目不重复
+    const ids = sim.items.map((i) => i.questionId);
+    expect(new Set(ids).size).toBe(75);
+  });
+
+  it('题量不足时明确降级提示', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const user = createUser(db, { username: 'lutao', password: 'password-1', role: 'admin' });
+    db.prepare("UPDATE questions SET review_status = 'pending' WHERE id > 20").run();
+    const sim = startSimulation(db, user.id, 'comprehensive');
+    expect(sim.questionCount).toBe(20);
+    expect(sim.maxScore).toBe(20);
+    expect(sim.degradedReason).toContain('降级');
+  });
+
+  it('分段保存草稿、交卷判分封顶、重复交卷拒绝、复盘揭示', () => {
+    const { db, admin } = setup();
+    const sim = startSimulation(db, admin.id, 'comprehensive');
+    const first = sim.items[0];
+    const answerRow = db
+      .prepare('SELECT answer_json FROM simulation_items WHERE id = ?')
+      .get(first.id) as { answer_json: string };
+    const answer = JSON.parse(answerRow.answer_json) as string[];
+
+    const saved = saveSimulationAnswers(db, admin.id, sim.id, [
+      { itemId: first.id, selected: answer },
+    ]);
+    expect('ok' in saved && saved.ok).toBe(true);
+    // 草稿阶段仍不揭示答案
+    expect(getSimulation(db, admin.id, sim.id)!.items[0]).not.toHaveProperty('answer');
+
+    const submitted = submitSimulation(db, admin.id, sim.id);
+    expect('ok' in submitted && submitted.ok).toBe(true);
+    if ('ok' in submitted) {
+      expect(submitted.view.score).toBe(1);
+      expect(submitted.view.correctCount).toBe(1);
+      expect(submitted.view.items[0]).toHaveProperty('answer');
+      expect(submitted.view.items[0].explanation).toBeTruthy();
+    }
+    const again = submitSimulation(db, admin.id, sim.id);
+    expect(again).toEqual({ error: 'already_submitted', status: 409 });
+    const saveAfter = saveSimulationAnswers(db, admin.id, sim.id, [
+      { itemId: first.id, selected: ['A'] },
+    ]);
+    expect(saveAfter).toEqual({ error: 'already_submitted', status: 409 });
+  });
+
+  it('防刷分：重复题、越权题、非法选项、题型不匹配全部拒绝', () => {
+    const { db, admin, member } = setup();
+    const sim = startSimulation(db, admin.id, 'comprehensive');
+    const item = sim.items[0];
+    expect(
+      submitSimulation(db, admin.id, sim.id, [
+        { itemId: item.id, selected: ['A'] },
+        { itemId: item.id, selected: ['A'] },
+      ]),
+    ).toEqual({ error: 'duplicate_item', status: 400 });
+    expect(
+      submitSimulation(db, admin.id, sim.id, [{ itemId: 999999, selected: ['A'] }]),
+    ).toEqual({ error: 'item_not_in_paper', status: 400 });
+    expect(
+      submitSimulation(db, admin.id, sim.id, [{ itemId: item.id, selected: ['Z'] }]),
+    ).toEqual({ error: 'invalid_option', status: 400 });
+    expect(
+      submitSimulation(db, admin.id, sim.id, [{ itemId: item.id, answerText: '抄答案' }]),
+    ).toEqual({ error: 'kind_mismatch', status: 400 });
+    // 拒绝后试卷仍可正常交卷（事务回滚）
+    expect(getSimulation(db, admin.id, sim.id)!.status).toBe('in_progress');
+    // 他人试卷不可见、不可交
+    expect(getSimulation(db, member.id, sim.id)).toBeNull();
+    expect(submitSimulation(db, member.id, sim.id)).toEqual({
+      error: 'not_found',
+      status: 404,
+    });
+  });
+});
+
+describe('全真模拟：案例与论文', () => {
+  it('案例卷绑定 3 道材料，自评分逐题封顶', () => {
+    const { db, admin } = setup();
+    const sim = startSimulation(db, admin.id, 'case');
+    expect(sim.questionCount).toBe(3);
+    expect(sim.items.every((i) => i.kind === 'case' && i.maxScore === 25)).toBe(true);
+    expect(sim.items[0].prompt).toContain('问题1');
+    // 自评分超上限拒绝
+    expect(
+      submitSimulation(db, admin.id, sim.id, [
+        { itemId: sim.items[0].id, answerText: '方案', selfScore: 26 },
+      ]),
+    ).toEqual({ error: 'self_score_out_of_range', status: 400 });
+    const submitted = submitSimulation(
+      db,
+      admin.id,
+      sim.id,
+      sim.items.map((i) => ({ itemId: i.id, answerText: '作答', selfScore: 20 })),
+    );
+    expect('ok' in submitted && submitted.view.score).toBe(60);
+    if ('ok' in submitted) {
+      expect(submitted.view.items[0].explanation).toContain('参考要点');
+    }
+  });
+
+  it('论文卷绑定题目，自评分封顶 75', () => {
+    const { db, admin } = setup();
+    const sim = startSimulation(db, admin.id, 'essay', {
+      essayTopic: '论分布式系统的一致性设计',
+    });
+    expect(sim.questionCount).toBe(1);
+    expect(sim.items[0].prompt).toContain('一致性');
+    expect(
+      submitSimulation(db, admin.id, sim.id, [
+        { itemId: sim.items[0].id, answerText: '正文', selfScore: 76 },
+      ]),
+    ).toEqual({ error: 'self_score_out_of_range', status: 400 });
+    const submitted = submitSimulation(db, admin.id, sim.id, [
+      { itemId: sim.items[0].id, answerText: '正文', selfScore: 75 },
+    ]);
+    expect('ok' in submitted && submitted.view.score).toBe(75);
+  });
+});
+
+describe('案例专项演练', () => {
+  it('材料不下发参考要点，提交自评后揭示，汇总按用户隔离', () => {
+    const { db, admin, member } = setup();
+    const cases = listCases(db, admin.id);
+    expect(cases).toHaveLength(6);
+    expect(cases[0].questions[0]).not.toHaveProperty('reference');
+    expect(cases[0].maxScore).toBe(25);
+
+    const drill = submitCaseDrill(db, admin.id, {
+      caseId: cases[0].id,
+      answers: ['方案一', '方案二', '方案三'],
+      selfScore: 18,
+      errorTags: ['缺少量化', '方案不完整'],
+      note: '下次补容量估算',
+    });
+    expect('ok' in drill && drill.ok).toBe(true);
+    if ('ok' in drill) expect(drill.reference).toHaveLength(3);
+
+    expect(
+      submitCaseDrill(db, admin.id, {
+        caseId: cases[0].id, answers: [], selfScore: 26, errorTags: [],
+      }),
+    ).toEqual({ error: 'self_score_out_of_range', status: 400 });
+    expect(
+      submitCaseDrill(db, admin.id, {
+        caseId: cases[0].id, answers: [], selfScore: 10, errorTags: ['不存在的标签'],
+      }),
+    ).toEqual({ error: 'invalid_error_tag', status: 400 });
+
+    const summary = caseDrillSummary(db, admin.id);
+    expect(summary.totalDrills).toBe(1);
+    expect(summary.averageScoreRate).toBeCloseTo(18 / 25);
+    expect(summary.errorTags).toContainEqual({ tag: '缺少量化', count: 1 });
+    expect(caseDrillSummary(db, member.id).totalDrills).toBe(0);
+  });
+});
+
+describe('论文与项目卡', () => {
+  it('字数检测：摘要 300 / 正文 2500，按非空白字符计', () => {
+    expect(essayWordCheck('摘 要 测 试', '正 文')).toMatchObject({
+      abstractCount: 4,
+      bodyCount: 2,
+      abstractOver: false,
+      bodyOver: false,
+    });
+    expect(essayWordCheck('字'.repeat(301), '字'.repeat(2501))).toMatchObject({
+      abstractOver: true,
+      bodyOver: true,
+    });
+  });
+
+  it('项目卡与论文 CRUD、自评、AI 占位透明且不落库、数据隔离', () => {
+    const { db, admin, member } = setup();
+    const card = createProjectCard(db, admin.id, {
+      title: '订单平台重构', industry: '零售', role: '架构师', techStack: 'Java/Redis',
+    });
+    expect(listProjectCards(db, member.id)).toHaveLength(0);
+
+    const created = createEssay(db, admin.id, {
+      title: '论高可用', topic: '论系统架构设计中的高可用保障',
+      abstract: '摘要内容', body: '正文内容', projectCardId: card.id,
+    });
+    expect('ok' in created && created.ok).toBe(true);
+    const essayId = 'ok' in created ? (created.essay.id as number) : 0;
+
+    // 越权引用他人项目卡拒绝
+    expect(
+      createEssay(db, member.id, { title: 'x', projectCardId: card.id }),
+    ).toEqual({ error: 'project_card_not_found', status: 400 });
+    // 他人改不了我的论文
+    expect(updateEssay(db, member.id, essayId, { title: '篡改' })).toEqual({
+      error: 'not_found',
+      status: 404,
+    });
+
+    expect(addEssaySelfReview(db, admin.id, essayId, { score: 52, comment: '量化不足' }))
+      .toEqual({ ok: true });
+    expect(addEssaySelfReview(db, admin.id, essayId, { score: 80 })).toEqual({
+      error: 'score_out_of_range',
+      status: 400,
+    });
+
+    const ai = essayAiReviewPlaceholder(db, admin.id, essayId);
+    expect(ai).toMatchObject({ available: false, mock: true });
+    const reviews = db
+      .prepare("SELECT COUNT(*) AS n FROM essay_reviews WHERE kind = 'ai'")
+      .get() as { n: number };
+    expect(reviews.n).toBe(0);
+
+    expect(listEssays(db, admin.id)).toHaveLength(1);
+    expect(listEssays(db, member.id)).toHaveLength(0);
+    expect(listEssays(db, admin.id)[0].reviews).toHaveLength(1);
+  });
+});
+
+describe('真题卷', () => {
+  it('无真题时空列表；导入真题后按年份自动组卷且不下发答案', () => {
+    const { db, admin } = setup();
+    expect(listPapers(db)).toEqual([]);
+    const insert = db.prepare(
+      `INSERT INTO questions
+         (stem, options_json, answer_json, explanation, provenance, review_status,
+          exam_year, exam_session, subject)
+       VALUES (?, '["甲","乙"]', '["A"]', '解析', 'past_exam', 'approved', 2023, 'autumn', 'comprehensive')`,
+    );
+    insert.run('真题一');
+    insert.run('真题二');
+    db.prepare(
+      `INSERT INTO questions (stem, provenance, review_status, exam_year, exam_session)
+       VALUES ('待审核真题', 'past_exam', 'pending', 2023, 'autumn')`,
+    ).run();
+
+    const papers = listPapers(db);
+    expect(papers).toHaveLength(1);
+    expect(papers[0]).toMatchObject({
+      id: 'virtual-2023-autumn-comprehensive',
+      questionCount: 2,
+      virtual: true,
+    });
+    const detail = paperDetail(db, admin.id, papers[0].id);
+    expect(detail?.questions).toHaveLength(2);
+    expect(detail?.questions[0]).not.toHaveProperty('answer');
+    expect(paperDetail(db, admin.id, 'virtual-2020-spring-comprehensive')).toBeNull();
+  });
+});
+
+describe('M3 API 冒烟', () => {
+  it('开考→保存→交卷→复盘，重复交卷 409', async () => {
+    const config: AppConfig = {
+      mode: 'local', host: '127.0.0.1', port: 8080,
+      dbPath: ':memory:', cookieSecure: false,
+    };
+    const db = openDatabase(':memory:');
+    const app = createApp({ db, config });
+    const call = (method: string, path: string, body?: unknown, cookie?: string) =>
+      app.request(path, {
+        method,
+        headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    const bootstrap = await call('POST', '/api/auth/bootstrap', {
+      username: 'lutao', password: 'password-1',
+    });
+    const cookie = (bootstrap.headers.get('set-cookie') ?? '').match(/archlab_session=[^;]+/)![0];
+
+    const started = await call('POST', '/api/simulations', { subject: 'comprehensive' }, cookie);
+    expect(started.status).toBe(201);
+    const { simulation } = (await started.json()) as {
+      simulation: { id: number; items: { id: number }[]; questionCount: number };
+    };
+    expect(simulation.questionCount).toBe(75);
+
+    const saved = await call(
+      'PUT', `/api/simulations/${simulation.id}/answers`,
+      { answers: [{ itemId: simulation.items[0].id, selected: ['A'] }] }, cookie,
+    );
+    expect(saved.status).toBe(200);
+
+    const submitted = await call('POST', `/api/simulations/${simulation.id}/submit`, {}, cookie);
+    expect(submitted.status).toBe(200);
+    const again = await call('POST', `/api/simulations/${simulation.id}/submit`, {}, cookie);
+    expect(again.status).toBe(409);
+
+    const cases = await call('GET', '/api/cases', undefined, cookie);
+    expect(cases.status).toBe(200);
+    const papers = await call('GET', '/api/papers', undefined, cookie);
+    expect(((await papers.json()) as { papers: unknown[] }).papers).toEqual([]);
+    const meta = await call('GET', '/api/essays/meta', undefined, cookie);
+    expect(meta.status).toBe(200);
+  });
+});

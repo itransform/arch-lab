@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">分布式一致性：2PC 与 Saga</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">强一致的代价 vs 补偿换可用</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="60" y="120" width="300" height="56" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="210.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">2PC 准备阶段</text>
+<text x="210.0" y="168.0" font-size="13" text-anchor="middle" fill="#5b6b63">参与者锁定资源投票</text>
+<rect x="60" y="215" width="300" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="210.0" y="239.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">2PC 提交阶段</text>
+<text x="210.0" y="263.0" font-size="13" text-anchor="middle" fill="#5b6b63">协调者统一提交/回滚</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="210" y1="176" x2="210" y2="215" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="60" y="320" font-size="14" fill="#b7791f" font-weight="600">强一致 · 阻塞 · 性能差</text>
+<rect x="450" y="120" width="100" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="500.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">下单</text>
+<text x="500.0" y="168.0" font-size="13" text-anchor="middle" fill="#5b6b63">本地事务</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="550" y1="148" x2="565" y2="148" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="565" y="120" width="100" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="615.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">扣库存</text>
+<text x="615.0" y="168.0" font-size="13" text-anchor="middle" fill="#5b6b63">本地事务</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="665" y1="148" x2="680" y2="148" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="680" y="120" width="100" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="730.0" y="144.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">支付</text>
+<text x="730.0" y="168.0" font-size="13" text-anchor="middle" fill="#5b6b63">本地事务</text>
+<rect x="450" y="215" width="330" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="615.0" y="239.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">失败时逆序补偿</text>
+<text x="615.0" y="263.0" font-size="13" text-anchor="middle" fill="#5b6b63">退款 → 释放库存 → 取消订单</text>
+<text x="450" y="320" font-size="14" fill="#b7791f" font-weight="600">Saga：最终一致 · 无全局锁</text>
+</svg>

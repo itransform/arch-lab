@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">多级缓存架构</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">热点读挡在数据库之前</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="40" y="190" width="130" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="105.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">请求</text>
+<text x="105.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">读多写少</text>
+<rect x="225" y="190" width="140" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="295.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">本地缓存</text>
+<text x="295.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">进程内 · 最快</text>
+<rect x="420" y="190" width="140" height="70" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="490.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Redis</text>
+<text x="490.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">分布式缓存</text>
+<rect x="615" y="190" width="145" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="687.5" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">数据库</text>
+<text x="687.5" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">回源填充</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="170" y1="225" x2="225" y2="225" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="365" y1="225" x2="420" y2="225" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="560" y1="225" x2="615" y2="225" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="225" y="320" font-size="14" fill="#b7791f" font-weight="600">穿透→布隆/空值 · 击穿→互斥/逻辑过期 · 雪崩→随机 TTL</text>
+</svg>

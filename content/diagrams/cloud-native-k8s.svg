@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
+<rect width="800" height="450" fill="#f6f3ec"/>
+<text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">云原生与容器编排</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">容器打包 · K8s 调度自愈 · 网格治理</text>
+<text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
+<rect x="60" y="140" width="200" height="80" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="160.0" y="176.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">容器镜像</text>
+<text x="160.0" y="200.0" font-size="13" text-anchor="middle" fill="#5b6b63">环境一致 · 秒启</text>
+<rect x="320" y="140" width="200" height="80" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
+<text x="420.0" y="176.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Kubernetes</text>
+<text x="420.0" y="200.0" font-size="13" text-anchor="middle" fill="#5b6b63">调度 · 扩缩 · 自愈</text>
+<rect x="580" y="140" width="180" height="80" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="670.0" y="176.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">服务网格</text>
+<text x="670.0" y="200.0" font-size="13" text-anchor="middle" fill="#5b6b63">边车治理流量</text>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="260" y1="180" x2="320" y2="180" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
+<line x1="520" y1="180" x2="580" y2="180" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="320" y="280" width="60" height="50" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="350.0" y="311.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Pod</text>
+<rect x="390" y="280" width="60" height="50" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="420.0" y="311.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Pod</text>
+<rect x="460" y="280" width="60" height="50" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="490.0" y="311.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Pod</text>
+<text x="60" y="320" font-size="14" fill="#b7791f" font-weight="600">Pod 是最小调度单位</text>
+</svg>
