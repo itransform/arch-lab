@@ -69,7 +69,8 @@ describe('内容包种子导入', () => {
       points: 45,
       lessons: 45,
       prerequisites: 49,
-      questions: 150,
+      questions: 676,
+      pastExamQuestions: 526,
       cases: 6,
     });
     const second = seedContent(db);
@@ -93,7 +94,7 @@ describe('刷题闭环', () => {
     expect(session).toHaveLength(10);
     for (const q of session) {
       expect(q.stem).not.toBe('待审核题');
-      expect(q.badge.text).toContain('自编变式');
+      expect(q.badge.text).toMatch(/自编变式|真题·20\d\d[上下]/);
       expect(q.badge.unverified).toBe(false);
     }
     const kpSession = quizSession(db, admin.id, { mode: 'kp', kpSlug: 'kp-302', count: 10 });
@@ -225,7 +226,7 @@ describe('API 冒烟', () => {
       totalLessons: number;
     };
     expect(dash.attemptsTotal).toBe(1);
-    expect(dash.approvedQuestions).toBe(150);
+    expect(dash.approvedQuestions).toBe(662); // 150 变式 + 512 已审核真题
     expect(dash.totalLessons).toBe(45);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);
