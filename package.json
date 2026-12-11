@@ -43,7 +43,8 @@
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "cli": "tsx src/cli.ts",
     "mcp": "node dist/mcp/index.js",
-    "migrate-legacy": "tsx scripts/migrate-legacy.ts"
+    "migrate-legacy": "tsx scripts/migrate-legacy.ts",
+    "soft-copyright": "node scripts/soft-copyright-materials.mjs"
   },
   "type": "module",
   "version": "1.0.0",

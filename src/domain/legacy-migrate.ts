@@ -10,7 +10,7 @@ import type { Db } from '../db/database.js';
  * 迁移：用户导入题、已审核 AI 题（待审核保持 pending）、答题、收藏、存疑、
  * SM-2 记忆卡、模拟考、案例演练、论文与项目卡、学习计划、设置、
  * LLM provider 的名称/baseURL/模型（API Key 明文不迁，需在新系统重新录入）。
- * 不迁移：原作者种子题与变式题（变式由内容包重新种子），其答题明细
+ * 不迁移：旧版自带种子题与变式题（变式由内容包重新种子），其答题明细
  * 转为聚合统计快照存入 system_settings；Mock 演示数据跳过。
  *
  * 幂等：题目按内容指纹（content_key）去重，其余记录登记 migration_records
