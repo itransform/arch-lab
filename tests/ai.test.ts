@@ -499,3 +499,70 @@ describe('API 冒烟', () => {
     expect(createdBody).toContain('••••1234');
   });
 });
+
+describe('AI 三件套实测补齐回归', () => {
+  it('fc/fd 开头域名不误判私网；IPv6 ULA 仍拦截；query/fragment 拒绝', () => {
+    for (const url of ['https://fccloud.example.com/v1', 'https://fd-llm.example.com/v1']) {
+      const r = validateBaseUrl(url);
+      expect(r.ok, url).toBe(false);
+      if (!r.ok) expect(r.error).toBe('custom_host_unconfirmed');
+      expect(validateBaseUrl(url, { confirmCustomHost: true }).ok).toBe(true);
+    }
+    const ula = validateBaseUrl('https://[fd00::1]/v1');
+    expect(ula.ok).toBe(false);
+    if (!ula.ok) expect(ula.error).toBe('private_base_url');
+    for (const url of [
+      'https://api.deepseek.com/v1?key=abc',
+      'https://api.deepseek.com/v1#frag',
+    ]) {
+      const r = validateBaseUrl(url);
+      expect(r.ok, url).toBe(false);
+      if (!r.ok) expect(r.error).toBe('invalid_base_url');
+    }
+  });
+
+  it('限额超限返回 429 而非 502（解析入口透传）', async () => {
+    const { db, admin, member } = setup();
+    addActiveProvider(db, admin.id, 1);
+    const q = firstQuestion(db);
+    answerQuestion(db, member.id, { questionId: q.id, selected: ['A'] });
+    const opts = { secret: SECRET, fetchImpl: fakeFetch };
+    const first = await aiExplain(db, member.id, q.id, opts);
+    expect('mock' in first && first.mock).toBe(false);
+    const second = await aiExplain(db, member.id, q.id, opts);
+    expect('error' in second && second.error).toBe('quota_exceeded');
+    expect('error' in second && second.status).toBe(429);
+  });
+
+  it('无 Key 的 provider 激活时接口明示仍为 Mock 演示模式', async () => {
+    const { db, admin } = setup();
+    const config: AppConfig = {
+      mode: 'local', host: '127.0.0.1', port: 0, dbPath: ':memory:',
+      cookieSecure: false, llmSecret: SECRET,
+    };
+    const app = createApp({ db, config, llmFetch: fakeFetch });
+    const login = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: admin.username, password: 'password-1' }),
+    });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const created = await app.request('/api/admin/llm-providers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        name: '无Key厂商', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat',
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { provider } = (await created.json()) as { provider: { id: number } };
+    const activated = await app.request(
+      `/api/admin/llm-providers/${provider.id}/activate`,
+      { method: 'POST', headers: { cookie } },
+    );
+    expect(activated.status).toBe(200);
+    const body = (await activated.json()) as { message?: string };
+    expect(body.message).toContain('演示（Mock）模式');
+    expect(aiStatus(db, admin.id).mock).toBe(true);
+  });
+});
