@@ -38,6 +38,10 @@ export interface KnowledgePack {
     mnemonic: string;
     diagramRef: string | null;
     diagramCaption: string;
+    /** 来源标注（可选）：如自编方向材料、待审核；旧内容包可缺省。 */
+    sourceNote?: string;
+    /** 论文提纲素材（可选）：自编提纲，非真题范文；旧内容包可缺省。 */
+    essayOutline?: string;
   }[];
 }
 
@@ -172,14 +176,16 @@ export function seedContent(
 
     const upsertLesson = db.prepare(
       `INSERT INTO lessons
-         (kp_id, title, body_md, pitfalls_md, diagram_ref, definition, why_md, exam_focus_md, mnemonic, diagram_caption)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (kp_id, title, body_md, pitfalls_md, diagram_ref, definition, why_md, exam_focus_md, mnemonic, diagram_caption, source_note, essay_outline_md)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(kp_id) DO UPDATE SET
          title = excluded.title, body_md = excluded.body_md,
          pitfalls_md = excluded.pitfalls_md, diagram_ref = excluded.diagram_ref,
          definition = excluded.definition, why_md = excluded.why_md,
          exam_focus_md = excluded.exam_focus_md, mnemonic = excluded.mnemonic,
-         diagram_caption = excluded.diagram_caption, updated_at = datetime('now')`,
+         diagram_caption = excluded.diagram_caption,
+         source_note = excluded.source_note, essay_outline_md = excluded.essay_outline_md,
+         updated_at = datetime('now')`,
     );
     for (const l of knowledge.lessons) {
       const id = kpId.get(l.kpSlug);
@@ -195,6 +201,8 @@ export function seedContent(
         l.examFocus,
         l.mnemonic,
         l.diagramCaption,
+        l.sourceNote ?? '',
+        l.essayOutline ?? '',
       );
     }
 
