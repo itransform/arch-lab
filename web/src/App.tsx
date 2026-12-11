@@ -179,7 +179,7 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
           <button onClick={() => void load()}>再来一组</button>
         </div>
       )}
-      {!question && questions.length === 0 && !error && <p className="muted">该模式下暂无题目。</p>}
+      {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
         <article className="panel quiz-card">
           <div className="quiz-meta">
@@ -286,8 +286,10 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   return (
     <section>
       <div className="toolbar">
-        <button className={tab === 'path' ? '' : 'ghost'} onClick={() => setTab('path')}>学习路径</button>
-        <button className={tab === 'map' ? '' : 'ghost'} onClick={() => setTab('map')}>覆盖地图</button>
+        <div className="segmented" role="tablist" aria-label="知识精讲视图">
+          <button className={tab === 'path' ? 'active' : ''} onClick={() => setTab('path')}>学习路径</button>
+          <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>覆盖地图</button>
+        </div>
         {recommended.length > 0 && (
           <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>
         )}
@@ -383,7 +385,7 @@ function CardsView() {
           ) : <button onClick={() => setRevealed(true)}>显示答案</button>}
         </article>
       ) : (
-        <div className="panel"><h2>到期队列已清空</h2><p>答错的题和学过的精讲卡会按 SM-2 排期回到这里。</p></div>
+        <div className="empty-state"><h2>到期队列已清空</h2><p>答错的题和学过的精讲卡会按 SM-2 排期回到这里。</p></div>
       )}
       <form className="panel manual-card" onSubmit={create}>
         <h3>手动建卡</h3>
@@ -407,7 +409,7 @@ function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
     await api('/api/settings', { method: 'PUT', body: JSON.stringify({ examDate: examDate || null }) });
     void refresh();
   };
-  if (!data) return <p className="muted">加载中…</p>;
+  if (!data) return <div className="skeleton" aria-label="加载中" />;
   const maxTrend = Math.max(1, ...data.trend.map((t) => t.total));
   return (
     <section>
@@ -479,6 +481,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({ username: '', password: '', inviteCode: '' });
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [navOpen, setNavOpen] = useState(false);
+  const [search, setSearch] = useState('');
 
   const refresh = useCallback(async () => {
     const status = await api<{ needsBootstrap: boolean }>('/api/auth/status');
@@ -516,6 +520,8 @@ export default function App() {
   const go = (next: View, kpSlug?: string) => {
     setQuizKp(kpSlug ?? null);
     setView(next);
+    setNavOpen(false);
+    setSearch('');
   };
 
   if (!user) {
@@ -551,45 +557,129 @@ export default function App() {
     );
   }
 
-  const navItems: { view: View; label: string }[] = [
-    { view: 'dashboard', label: '今日学习' },
-    { view: 'quiz', label: '刷题' },
-    { view: 'knowledge', label: '知识精讲' },
-    { view: 'cards', label: '记忆卡' },
-    { view: 'simulation', label: '全真模拟' },
-    { view: 'case', label: '案例演练' },
-    { view: 'essay', label: '论文' },
-    { view: 'papers', label: '真题卷' },
-    { view: 'insight', label: focus ? '辅导' : 'AI 辅导' },
-    ...(!focus ? [{ view: 'growth' as View, label: '成长成就' }] : []),
-    ...(user.role === 'admin' && !focus
-      ? [
-          { view: 'bank' as View, label: '题库' },
-          { view: 'import' as View, label: '导入' },
-          { view: 'review' as View, label: '审核' },
-          { view: 'aisettings' as View, label: 'AI 设置' },
-        ]
+  interface NavItem { view: View; label: string; icon: string }
+  const navGroups: { title: string; items: NavItem[] }[] = [
+    {
+      title: '学习',
+      items: [
+        { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: '◈' },
+        { view: 'quiz', label: '刷题', icon: '✎' },
+        { view: 'knowledge', label: '知识精讲', icon: '❧' },
+        { view: 'cards', label: '记忆卡', icon: '▤' },
+      ],
+    },
+    {
+      title: '考试',
+      items: [
+        { view: 'simulation', label: '全真模拟', icon: '◷' },
+        { view: 'case', label: '案例演练', icon: '▦' },
+        { view: 'essay', label: '论文', icon: '¶' },
+        { view: 'papers', label: '真题卷', icon: '▥' },
+      ],
+    },
+    {
+      title: '分析',
+      items: [
+        { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: '✦' },
+        ...(!focus ? [{ view: 'growth' as View, label: '成长成就', icon: '❀' }] : []),
+      ],
+    },
+    ...(!focus
+      ? [{
+          title: '管理',
+          items: [
+            ...(user.role === 'admin'
+              ? [
+                  { view: 'bank' as View, label: '题库', icon: '▧' },
+                  { view: 'import' as View, label: '导入', icon: '⇥' },
+                  { view: 'review' as View, label: '审核', icon: '✓' },
+                  { view: 'aisettings' as View, label: 'AI 设置', icon: '⚙' },
+                ]
+              : []),
+            { view: 'progress' as View, label: '我的进度', icon: '↗' },
+            { view: 'about' as View, label: '关于', icon: 'ℹ' },
+          ],
+        }]
       : []),
-    ...(!focus ? [{ view: 'progress' as View, label: '我的进度' }] : []),
-    ...(!focus ? [{ view: 'about' as View, label: '关于' }] : []),
   ];
+  const allNav = navGroups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.title })));
+  const current = allNav.find((item) => item.view === view);
+  const searchHits = search.trim()
+    ? allNav.filter((item) => item.label.includes(search.trim()) || item.group.includes(search.trim()))
+    : [];
   return (
-    <main className={focus ? 'shell focus' : 'shell'}>
-      <header>
-        <h1>{focus ? '学习笔记' : '架构师学习台 · ArchLab'}</h1>
-        <div className="header-actions">
-          {!focus && <span>{user.displayName || user.username}（{user.role === 'admin' ? '管理员' : '成员'}）</span>}
-          <button onClick={() => void toggleFocus()}>{focus ? '退出专注' : '专注模式'}</button>
-          {!focus && <button onClick={() => void logout()}>退出登录</button>}
+    <main className={`${focus ? 'shell focus' : 'shell'}${navOpen ? ' nav-open' : ''}`}>
+      <button className="nav-backdrop" aria-label="关闭导航" onClick={() => setNavOpen(false)} />
+      <aside className="sidebar">
+        <div className="brand">
+          <h1>{focus ? '学习笔记' : '架构师学习台'}</h1>
+          {!focus && <div className="brand-sub">ARCHLAB</div>}
         </div>
-      </header>
-      <nav className="main-nav">
-        {navItems.map((item) => (
-          <button key={item.view} className={view === item.view ? 'nav active' : 'nav'} onClick={() => go(item.view)}>
-            {focus && item.view === 'dashboard' ? '概览' : item.label}
+        <nav aria-label="主导航">
+          {navGroups.map((group) => (
+            <div key={group.title} className="nav-group">
+              <p className="nav-group-title">{group.title}</p>
+              {group.items.map((item) => (
+                <button
+                  key={item.view}
+                  className={view === item.view ? 'nav active' : 'nav'}
+                  aria-current={view === item.view ? 'page' : undefined}
+                  onClick={() => go(item.view)}
+                >
+                  <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          {!focus && (
+            <div className="who">{user.displayName || user.username}（{user.role === 'admin' ? '管理员' : '成员'}）</div>
+          )}
+          <button className="nav" onClick={() => void toggleFocus()}>
+            <span className="nav-icon" aria-hidden="true">◎</span>
+            {focus ? '退出专注模式' : '专注模式'}
           </button>
-        ))}
-      </nav>
+          {!focus && (
+            <button className="nav" onClick={() => void logout()}>
+              <span className="nav-icon" aria-hidden="true">⇤</span>
+              退出登录
+            </button>
+          )}
+        </div>
+      </aside>
+      <div className="main-column">
+        <header className="topbar">
+          <button className="ghost small menu-button" aria-label="打开导航" onClick={() => setNavOpen(true)}>☰</button>
+          <div className="breadcrumb">
+            {current && <span className="crumb-group">{current.group} / </span>}
+            {current?.label ?? '学习笔记'}
+          </div>
+          {!focus && (
+            <div className="topbar-search">
+              <input
+                placeholder="搜索功能…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="搜索功能"
+              />
+              {searchHits.length > 0 && (
+                <div className="search-results">
+                  {searchHits.map((item) => (
+                    <button key={item.view} onClick={() => go(item.view)}>
+                      {item.group} · {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="header-actions">
+            <button onClick={() => void toggleFocus()}>{focus ? '退出专注' : '专注模式'}</button>
+          </div>
+        </header>
+        <div className="content">
       {view === 'dashboard' && <DashboardView go={go} />}
       {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
@@ -618,7 +708,9 @@ export default function App() {
           <p>使用说明见仓库 docs/manual.md；第三方组件声明见 THIRD_PARTY_NOTICES.md。</p>
         </section>
       )}
-      {!focus && <footer>© 2026 lutao · ArchLab V1.0.0</footer>}
+        </div>
+        {!focus && <footer>© 2026 lutao · ArchLab V1.0.0</footer>}
+      </div>
     </main>
   );
 }
