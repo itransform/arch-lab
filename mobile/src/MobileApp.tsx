@@ -300,6 +300,10 @@ function MobileExtra({ api, section, goQuiz }: {
   api: MobileApi; section: string; goQuiz: (mode: string, kpSlug?: string) => void;
 }) {
   const [data, setData] = useState<any>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [simPaper, setSimPaper] = useState<any>(null);
+  const [simAnswers, setSimAnswers] = useState<Record<number, string[]>>({});
+  const [notice, setNotice] = useState('');
   useEffect(() => {
     const path = section === 'simulation' ? '/api/simulations'
       : section === 'lesson' ? '/api/knowledge/map'
@@ -327,7 +331,34 @@ function MobileExtra({ api, section, goQuiz }: {
           <div key={x.id} className="m-row static"><span>{x.subjectLabel} · {x.status === 'abandoned' ? '已放弃（不计分）' : x.status}</span>
             <span className="m-muted">{x.score == null ? '' : `${x.score}/${x.maxScore}`}</span></div>
         ))}
-        <button className="m-primary m-block" onClick={() => { void api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: 'comprehensive' }) }).then(() => alert('模拟考已开考，试卷与 PC 同账号同步，可在 PC 继续作答')).catch((e: any) => alert(e?.message ?? '开考失败（可能已有进行中科目）')); }}>开始/继续模拟考（真实开考）</button>
+        {(['comprehensive', 'case', 'essay'] as const).map((key) => (
+          <button key={key} className="m-primary m-block" onClick={() => {
+            const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
+            const req = active ? api.request<any>(`/api/simulations/${active.id}`)
+              : api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: key }) });
+            void req.then((d) => { setSimPaper(d.simulation); localStorage.setItem(`archlab-sim-snapshot-${d.simulation.id}`, String(Date.now())); })
+              .catch((e: any) => setNotice(e?.message ?? '开考失败'));
+          }}>{key === 'comprehensive' ? '综合知识' : key === 'case' ? '案例分析' : '论文'} 开始/继续作答</button>
+        ))}
+        {notice && <p className="m-muted" role="status">{notice}</p>}
+        {simPaper && (
+          <div aria-label="模拟考作答区">
+            <h3>{simPaper.title}（App 内作答）</h3>
+            {(simPaper.items ?? []).slice(0, 75).map((item: any, idx: number) => (
+              <div key={item.id} className="m-panel">
+                <p>{idx + 1}. {item.stem}</p>
+                {(item.options ?? []).map((opt: any) => (
+                  <button key={opt.key} className="m-row" onClick={() => setSimAnswers({ ...simAnswers, [item.id]: [opt.key] })}>
+                    {opt.key}. {opt.text}{(simAnswers[item.id] ?? []).includes(opt.key) ? ' ✓' : ''}
+                  </button>
+                ))}
+              </div>
+            ))}
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/answers`, { method: 'PUT', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: '' })) }) }).then(() => setNotice('草稿已保存')); }}>保存草稿</button>
+            <button className="m-primary m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/submit`, { method: 'POST', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: '' })) }) }).then((d) => setNotice(`已交卷 ${d.simulation.score}/${d.simulation.maxScore}`)); }}>交卷</button>
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/abandon`, { method: 'POST' }).then(() => { setSimPaper(null); setNotice('已放弃本卷（不计分）'); }); }}>放弃本卷</button>
+          </div>
+        )}
       </section>
     );
   }
@@ -335,9 +366,20 @@ function MobileExtra({ api, section, goQuiz }: {
     const points = data.points ?? data.knowledgePoints ?? [];
     return (
       <section className="m-panel"><h2>知识精讲</h2>
-        <p className="m-muted">频率徽标、已学标记与掌握度；覆盖缺口如实标注，不冒充全覆盖。</p>
+<p className="m-muted">覆盖地图/大纲分区：频率徽标、已学标记与掌握度；覆盖缺口如实标注，不冒充全覆盖。</p>
+        {detail && (
+          <article aria-label="精讲详情页">
+            <h3>{detail.title}</h3>
+            <p className="m-muted">{detail.frequencyTier ?? ''} · 掌握度 {Math.round((detail.mastery ?? 0) * 100)}% · {detail.studied ? '已学' : '未学'}</p>
+            <p>{detail.definition}</p><h4>为什么（原理）</h4><p>{detail.why}</p>
+            <h4>考试怎么考</h4><p>{detail.examFocus}</p>
+            {detail.diagramRef && <img src={`/api/diagrams/${detail.diagramRef}`} alt={detail.diagramCaption ?? ''} style={{ maxWidth: '100%' }} />}
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/lessons/${detail.slug}/studied`, { method: 'POST' }).then(() => setDetail({ ...detail, studied: true })); }}>标记已学</button>
+            <button className="m-primary m-block" onClick={() => goQuiz('kp', detail.slug)}>定向刷题</button>
+          </article>
+        )}
         {points.slice(0, 60).map((pt: any) => (
-          <button key={pt.slug} className="m-row" onClick={() => { void api.request<any>(`/api/knowledge/lessons/${pt.slug}`).then((d) => alert(`${d.lesson?.title ?? pt.name}\n${d.lesson?.definition ?? ''}\n原理：${d.lesson?.why ?? ''}\n已学标记与配图见 PC 精讲详情`)).catch(() => goQuiz('kp', pt.slug)); }}>
+          <button key={pt.slug} className="m-row" onClick={() => { void api.request<any>(`/api/lessons/${pt.slug}`).then((d) => setDetail({ ...d.lesson, slug: pt.slug, mastery: pt.mastery, frequencyTier: pt.frequencyTier })); }}>
             <span>{pt.name} · {pt.frequencyTier ?? ''}</span>
             <span className="m-muted">掌握度 {Math.round((pt.mastery ?? 0) * 100)}%</span>
           </button>
@@ -359,7 +401,19 @@ function MobileExtra({ api, section, goQuiz }: {
         {(data.trend ?? []).map((t: any) => <div key={t.day ?? t.date} className="m-row static"><span>{t.day ?? t.date}</span><span className="m-muted">{t.attempts ?? t.count ?? 0} 题</span></div>)}
         <h3>成就画像</h3>
         <p className="m-muted">精讲覆盖 {data.lessonsStudied ?? 0}/{data.totalLessons ?? 0} · 平均掌握度 {data.averageMastery == null ? '—' : `${Math.round(data.averageMastery * 100)}%`}</p>
-        <button className="m-ghost m-block" onClick={() => { void api.request<any>('/api/progress/export').then((d) => { sessionStorage.setItem('archlab-backup', JSON.stringify(d)); alert('备份已导出到本机缓存，可在 PC 学习报告导入'); }); }}>导出备份（真实入口）</button>
+        <button className="m-ghost m-block" onClick={() => { void api.request<any>('/api/progress/export').then((d) => {
+          const blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          a.download = 'archlab-backup.json'; a.click(); setNotice('备份文件已导出');
+        }); }}>导出备份文件</button>
+        <label className="m-ghost m-block">导入备份文件
+          <input type="file" accept="application/json" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return;
+            void f.text().then(async (t) => { const payload = JSON.parse(t);
+              await api.request<any>('/api/progress/import/preview', { method: 'POST', body: JSON.stringify(payload) });
+              await api.request<any>('/api/progress/import/apply', { method: 'POST', body: JSON.stringify(payload) });
+              setNotice('备份已导入（经完整性校验）'); }).catch(() => setNotice('导入失败：文件不完整或校验未通过')); }} />
+        </label>
+        {notice && <p className="m-muted" role="status">{notice}</p>}
       </div>
     );
   }
