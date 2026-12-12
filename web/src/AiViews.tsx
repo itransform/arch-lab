@@ -42,6 +42,7 @@ export interface Prediction {
     suggestions: string[];
   }[];
   weakestSubject: string | null;
+  basis?: { updatedAt: string; distinctAnswered: number; domainsCovered: number; recentAccuracy: number | null; latestSimScore: number | null };
   note: string;
 }
 
@@ -84,6 +85,11 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
           </article>
         ))}
       </div>
+      {prediction.basis && (
+        <p className="muted">依据：更新 {prediction.basis.updatedAt} · 已答 {prediction.basis.distinctAnswered} 题 · 覆盖 {prediction.basis.domainsCovered} 域
+          {prediction.basis.recentAccuracy !== null ? ` · 近期准确率 ${prediction.basis.recentAccuracy}%` : ''}
+          {prediction.basis.latestSimScore !== null ? ` · 最近模拟 ${prediction.basis.latestSimScore} 分` : ''}</p>
+      )}
       <p className="muted">{prediction.note}</p>
     </div>
   );
