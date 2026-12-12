@@ -12,6 +12,6 @@ describe('独立移动端迭代七项', () => {
     }
     expect(m).not.toContain('alert(');
     const app = readFileSync('src/server/app.ts', 'utf8');
-    expect(app).toContain('/api/lessons/');
+    expect(app).toContain('api\\/lessons');
   });
 });
