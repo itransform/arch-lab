@@ -51,7 +51,7 @@ interface Device {
   expiresAt: string; revokedAt: string | null; current: boolean;
 }
 
-type View = 'today' | 'quiz' | 'cards' | 'settings';
+type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more';
 type ThemePref = 'light' | 'dark' | 'system';
 
 const MODES = [
@@ -72,6 +72,7 @@ export default function MobileApp() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>('today');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [lowKey, setLowKey] = useState(false);
   const [theme, setTheme] = useState<ThemePref>('system');
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -226,6 +227,14 @@ export default function MobileApp() {
           <QuizView api={api} serverUrl={serverUrl} user={user} onUnauthorized={onUnauthorized} />
         )}
         {view === 'cards' && <CardsView api={api} onUnauthorized={onUnauthorized} />}
+        {view === 'report' && (
+          <section className="m-panel">
+            <h2>学习报告</h2>
+            <p className="m-muted">三科预估、成就、画像与趋势在 PC 学习报告查看完整版；App 今日页显示倒计时与预估摘要，数据同账号同步。</p>
+            <button className="m-primary m-block" onClick={() => setView('today')}>看今日摘要</button>
+            <button className="m-ghost m-block" onClick={() => setView('settings')}>账号与改密码</button>
+          </section>
+        )}
         {view === 'settings' && (
           <SettingsView
             api={api} serverUrl={serverUrl} user={user}
@@ -247,16 +256,29 @@ export default function MobileApp() {
       </main>
       <nav className="m-tabbar">
         {([
-          ['today', lowKey ? '概览' : '今日'],
+          ['today', lowKey ? '概览' : '今日学习'],
           ['quiz', '刷题'],
-          ['cards', '记忆卡'],
-          ['settings', '我的'],
+          ['cards', '错题复习'],
+          ['report', '学习报告'],
         ] as [View, string][]).map(([v, label]) => (
           <button key={v} className={view === v ? 'm-tab active' : 'm-tab'} onClick={() => setView(v)}>
             {label}
           </button>
         ))}
+        <button className="m-tab" onClick={() => setMoreOpen(true)}>更多</button>
       </nav>
+      {moreOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="m-drawer" role="dialog" aria-modal="true" aria-label="更多"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="m-row"><strong>更多</strong>
+              <button className="m-ghost" onClick={() => setMoreOpen(false)}>关闭</button></div>
+            <p className="m-muted">知识精讲、全真模拟、三科备考、真题与考点在 PC 端完整使用（App 二期补齐）；AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('settings'); }}>设置（只读状态/改密码）</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); void onLogout(); }}>退出登录</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -432,9 +454,22 @@ function MobileSelect({ value, options, onChange, ariaLabel }: {
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: Event) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('touchstart', onDoc);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('touchstart', onDoc);
+    };
+  }, [open ]);
   return (
-    <div className="m-select-wrap">
+    <div className="m-select-wrap" ref={wrapRef}>
       <button type="button" className="m-select-btn" aria-haspopup="listbox" aria-expanded={open}
         aria-label={ariaLabel} onClick={() => setOpen((v) => !v)}>
         <span>{selected?.label ?? value}</span><span aria-hidden="true">▾</span>

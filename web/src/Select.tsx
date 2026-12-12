@@ -20,10 +20,13 @@ export function Select({ value, options, onChange, disabled, ariaLabel, placehol
   const [highlight, setHighlight] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const selected = options.find((o) => o.value === value);
 
   useEffect(() => {
     if (!open) return;
+    listRef.current?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
     setHighlight(Math.max(0, options.findIndex((o) => o.value === value)));
     const onDoc = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
@@ -43,6 +46,7 @@ export function Select({ value, options, onChange, disabled, ariaLabel, placehol
       e.preventDefault(); setOpen(true); return;
     }
     if (!open) return;
+    if (e.key === 'Tab') { setOpen(false); return; }
     if (e.key === 'Escape') { e.preventDefault(); setOpen(false); buttonRef.current?.focus(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, options.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); }
@@ -52,7 +56,8 @@ export function Select({ value, options, onChange, disabled, ariaLabel, placehol
     }
   };
   return (
-    <div className="arch-select" ref={rootRef}>
+    <div className="arch-select" ref={rootRef}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <button
         ref={buttonRef} type="button" className="arch-select-btn" disabled={disabled}
         aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
@@ -62,11 +67,11 @@ export function Select({ value, options, onChange, disabled, ariaLabel, placehol
         <span className="arch-select-arrow" aria-hidden="true">▾</span>
       </button>
       {open && (
-        <ul className="arch-select-list" role="listbox" aria-label={ariaLabel}>
+        <ul className="arch-select-list" role="listbox" aria-label={ariaLabel} ref={listRef}>
           {options.map((o, i) => (
             <li key={o.value}>
               <button
-                type="button" role="option" aria-selected={o.value === value}
+                type="button" role="option" tabIndex={-1} aria-selected={o.value === value}
                 className={`arch-select-item${o.value === value ? ' selected' : ''}${i === highlight ? ' highlight' : ''}`}
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => choose(o.value)}
