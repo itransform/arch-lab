@@ -7,6 +7,7 @@ import { BankView, ImportView, ProgressView, ReviewView, UsersView } from './Adm
 import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Prediction } from './AiViews.js';
 import { NavIcon, type IconName } from './icons.js';
 import { useConfirm } from './ConfirmDialog.js';
+import { Select } from './Select.js';
 
 type ThemePref = 'light' | 'dark' | 'system';
 const THEME_KEY = 'archlab-theme';
@@ -26,7 +27,7 @@ interface QuizQuestion {
   badge: { text: string; unverified: boolean };
 }
 interface Structured { point: string; principle: string; correctWhy: string; wrongWhy: string[]; confusion: string; variantHint: string }
-interface AnswerResult { correct: boolean; answer: string[]; explanation: string; structured?: Structured; queuedForReview: boolean }
+interface AnswerResult { correct: boolean; answer: string[]; explanation: string; structured?: Structured; sourceNote?: string; queuedForReview: boolean }
 function StructuredExplanation({ result }: { result: AnswerResult }) {
   const st = result.structured;
   if (!st) return <StructuredExplanation result={result} />;
@@ -38,6 +39,12 @@ function StructuredExplanation({ result }: { result: AnswerResult }) {
       {st.wrongWhy.length > 0 && <p><strong>逐项错因：</strong>{st.wrongWhy.join('；')}</p>}
       {st.confusion && <p><strong>易混点：</strong>{st.confusion}</p>}
       {st.variantHint && <p><strong>变式提示：</strong>{st.variantHint}</p>}
+      {result.sourceNote && (
+        <p className="muted">
+          {result.sourceNote.includes('AI 辅助待审核') && <span className="badge warn">解析 AI 辅助待审核</span>}{' '}
+          来源：{result.sourceNote}
+        </p>
+      )}
     </div>
   );
 }
@@ -276,19 +283,17 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       {dialog}
       {!focus && (
         <div className="toolbar">
-          <select value={mode} onChange={(e) => { setMode(e.target.value); void load(e.target.value); }}>
-            <option value="mixed">混合刷题</option>
-            <option value="domain">按知识域</option>
-            <option value="wrong">错题重做</option>
-            <option value="bookmark">我的收藏</option>
-            <option value="retest">混合复测（7/14/30天前）</option>
-            {initialKp && <option value="kp">本知识点变式</option>}
-          </select>
+          <Select value={mode} ariaLabel="刷题来源" onChange={(v) => { setMode(v); void load(v); }}
+            options={[
+              { value: 'mixed', label: '混合刷题' }, { value: 'domain', label: '按知识域' },
+              { value: 'wrong', label: '错题重做' }, { value: 'bookmark', label: '我的收藏' },
+              { value: 'retest', label: '混合复测（7/14/30天前）' },
+              ...(initialKp ? [{ value: 'kp', label: '本知识点变式' }] : []),
+            ]} />
           {mode === 'domain' && (
-            <select value={domainSlug} onChange={(e) => { setDomainSlug(e.target.value); void load('domain', e.target.value); }}>
-              <option value="">全部知识域</option>
-              {domains.map((d) => <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>)}
-            </select>
+            <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
+              options={[{ value: '', label: '全部知识域' },
+                ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
           )}
           <button className="ghost" onClick={() => void load()}>换一组</button>
           <div className="segmented" role="group" aria-label="刷题模式">
@@ -466,10 +471,12 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
           <button className={tab === 'map' ? 'active' : ''} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
           <button className={tab === 'outline' ? 'active' : ''} onClick={() => { setTab('outline'); setLesson(null); }}>大纲视图</button>
         </div>
-        <select value={freqFilter} onChange={(e) => setFreqFilter(e.target.value)} aria-label="按频率筛选">
-          <option value="all">全部频率</option><option value="high">高频</option>
-          <option value="medium">中频</option><option value="low">低频</option><option value="hotspot">热点</option>
-        </select>
+        <Select value={freqFilter} ariaLabel="按频率筛选" onChange={setFreqFilter}
+          options={[
+            { value: 'all', label: '全部频率' }, { value: 'high', label: '高频' },
+            { value: 'medium', label: '中频' }, { value: 'low', label: '低频' },
+            { value: 'hotspot', label: '热点' },
+          ]} />
         <span className="muted">图例：<span className="freq freq-high">高频</span> <span className="freq freq-medium">中频</span> <span className="freq freq-low">低频</span> <span className="freq freq-hotspot">热点</span></span>
         {recommended.length > 0 && (
           <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>

@@ -7,6 +7,7 @@ import {
   sanitizeDurationMinutes, timerLevel, type ExamSubject,
 } from './examTimer.js';
 import { useConfirm } from './ConfirmDialog.js';
+import { Select } from './Select.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -247,11 +248,13 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {dialog}
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
-          <option value="comprehensive">综合知识（75 题）</option>
-          <option value="case">案例分析（3 题）</option>
-          <option value="essay">论文（1 题）</option>
-        </select>
+        <Select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} ariaLabel="模拟考科目"
+          onChange={(v) => { setSubject(v as ExamSubject); setDurationText(null); }}
+          options={[
+            { value: 'comprehensive', label: '综合知识（75 题）' },
+            { value: 'case', label: '案例分析（3 题）' },
+            { value: 'essay', label: '论文（1 题）' },
+          ]} />
         <label className="self-score">
           时长（分钟）
           <input
@@ -639,14 +642,13 @@ export function EssayView({ focus }: { focus: boolean }) {
       <div className="panel">
         <h3>写作</h3>
         <div className="toolbar">
-          <select value={essayForm.topic} onChange={(e) => setEssayForm({ ...essayForm, topic: e.target.value })}>
-            <option value="">选择论文题目</option>
-            {topics.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select value={essayForm.projectCardId} onChange={(e) => setEssayForm({ ...essayForm, projectCardId: e.target.value })}>
-            <option value="">关联项目卡（可选）</option>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
+          <Select value={essayForm.topic} ariaLabel="论文题目" placeholder="选择论文题目"
+            onChange={(v) => setEssayForm({ ...essayForm, topic: v })}
+            options={[{ value: '', label: '选择论文题目' }, ...topics.map((t) => ({ value: t, label: t }))]} />
+          <Select value={essayForm.projectCardId} ariaLabel="关联项目卡" placeholder="关联项目卡（可选）"
+            onChange={(v) => setEssayForm({ ...essayForm, projectCardId: v })}
+            options={[{ value: '', label: '关联项目卡（可选）' },
+              ...cards.map((c) => ({ value: String(c.id), label: c.title }))]} />
           <input
             placeholder="论文标题" value={essayForm.title}
             onChange={(e) => setEssayForm({ ...essayForm, title: e.target.value })}

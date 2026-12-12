@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useConfirm } from './ConfirmDialog.js';
+import { Select } from './Select.js';
 
 /** M4 管理视图：题库管理、导入、审核（仅管理员可见）与个人进度导入导出。 */
 
@@ -18,6 +19,7 @@ interface BankQuestion {
   examYear: number | null;
   examSession: string | null;
   badgeText: string;
+  sourceNote?: string;
   unverified: boolean;
   openFlags: number;
 }
@@ -64,6 +66,7 @@ function QuestionRow({
       <p className="muted">
         答案：{question.answer.join('')} {question.explanation && `· ${question.explanation}`}
       </p>
+      {question.sourceNote && <p className="muted">来源标注：{question.sourceNote}</p>}
       <div className="toolbar">
         {actions}
         {onEdit && (
@@ -134,11 +137,9 @@ function EditForm({
         </label>
         <label>
           上下半年
-          <select value={examSession} onChange={(e) => setExamSession(e.target.value)}>
-            <option value="">未标注</option>
-            <option value="spring">上半年</option>
-            <option value="autumn">下半年</option>
-          </select>
+          <Select value={examSession} ariaLabel="考试场次" onChange={setExamSession}
+            options={[{ value: '', label: '未标注' }, { value: 'spring', label: '上半年' },
+              { value: 'autumn', label: '下半年' }]} />
         </label>
         <label>
           考点 slug
@@ -247,22 +248,15 @@ export function BankView() {
       )}
       <div className="toolbar">
         <input placeholder="搜索题干" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">全部状态</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select value={provenance} onChange={(e) => setProvenance(e.target.value)}>
-          <option value="">全部来源</option>
-          <option value="past_exam">真题</option>
-          <option value="import">导入</option>
-          <option value="ai">AI 生成</option>
-          <option value="manual">手动录入</option>
-          <option value="variant">自编变式</option>
-        </select>
+        <Select value={status} ariaLabel="审核状态" onChange={setStatus}
+          options={[{ value: '', label: '全部状态' },
+            ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))]} />
+        <Select value={provenance} ariaLabel="题目来源" onChange={setProvenance}
+          options={[
+            { value: '', label: '全部来源' }, { value: 'past_exam', label: '真题' },
+            { value: 'import', label: '导入' }, { value: 'ai', label: 'AI 生成' },
+            { value: 'manual', label: '手动录入' }, { value: 'variant', label: '自编变式' },
+          ]} />
         <span className="muted">共 {total} 题</span>
       </div>
       {error && <p className="error">{error}</p>}
@@ -317,13 +311,10 @@ export function BankView() {
           </label>
           <label>
             来源
-            <select
-              value={form.provenance}
-              onChange={(e) => setForm({ ...form, provenance: e.target.value })}
-            >
-              <option value="manual">手动录入</option>
-              <option value="ai">AI 生成（待审核）</option>
-            </select>
+            <Select value={form.provenance} ariaLabel="来源"
+              onChange={(v) => setForm({ ...form, provenance: v })}
+              options={[{ value: 'manual', label: '手动录入' },
+                { value: 'ai', label: 'AI 生成（待审核）' }]} />
           </label>
         </div>
         <label>
@@ -396,18 +387,16 @@ export function ImportView() {
         导入题先进入待审核，审核通过后才进组卷。文件名含年份与上下半年（如「2023年下半年真题.pdf」）会自动标注。
       </p>
       <div className="toolbar">
-        <select value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
-          <option value="markdown">Markdown</option>
-          <option value="json">JSON</option>
-          <option value="batch">批量文本</option>
-          <option value="pdf">PDF</option>
-        </select>
-        <select value={provenance} onChange={(e) => setProvenance(e.target.value)}>
-          <option value="past_exam">真题</option>
-          <option value="import">导入未验证</option>
-          <option value="ai">AI 生成（待审核）</option>
-          <option value="manual">手动整理</option>
-        </select>
+        <Select value={channel} ariaLabel="导入通道" onChange={(v) => setChannel(v as typeof channel)}
+          options={[
+            { value: 'markdown', label: 'Markdown' }, { value: 'json', label: 'JSON' },
+            { value: 'batch', label: '批量文本' }, { value: 'pdf', label: 'PDF' },
+          ]} />
+        <Select value={provenance} ariaLabel="导入来源" onChange={setProvenance}
+          options={[
+            { value: 'past_exam', label: '真题' }, { value: 'import', label: '导入未验证' },
+            { value: 'ai', label: 'AI 生成（待审核）' }, { value: 'manual', label: '手动整理' },
+          ]} />
         <input
           type="file"
           accept={channel === 'pdf' ? '.pdf' : '.md,.json,.txt,.pdf'}
@@ -681,9 +670,8 @@ export function UsersView() {
             <span>{u.displayName || u.username} @{u.username} · {u.role === 'admin' ? '管理员' : '成员'} · {u.status === 'active' ? '启用' : '停用'}
               {u.mustChangePassword ? ' · 待改临时密码' : ''} · 最近登录 {u.lastLoginAt ?? '从未'}</span>
             <span className="toolbar">
-              <select value={u.role} onChange={(e) => void patch(u.id, { role: e.target.value })} aria-label="角色">
-                <option value="member">成员</option><option value="admin">管理员</option>
-              </select>
+              <Select value={u.role} ariaLabel="角色" onChange={(v) => void patch(u.id, { role: v })}
+                options={[{ value: 'member', label: '成员' }, { value: 'admin', label: '管理员' }]} />
               <button className="ghost small" onClick={() => void patch(u.id, { status: u.status === 'active' ? 'disabled' : 'active' })}>
                 {u.status === 'active' ? '停用' : '启用'}
               </button>

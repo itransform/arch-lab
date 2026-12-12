@@ -424,6 +424,7 @@ export interface BankQuestion {
   examYear: number | null;
   examSession: string | null;
   badgeText: string;
+  sourceNote: string;
   unverified: boolean;
   openFlags: number;
   createdAt: string;
@@ -465,6 +466,7 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
     examYear,
     examSession,
     badgeText: parts.join('·'),
+    sourceNote: String(row.source_note ?? ''),
     unverified,
     openFlags: Number(row.open_flags ?? 0),
     createdAt: String(row.created_at),
