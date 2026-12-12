@@ -450,7 +450,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
             </div>
           )}
           <h2 className="stem">{question.stem}</h2>
-          {question.imageRef && <img className="diagram" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" />}
+          {question.imageRef && <img className="diagram question-image" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" title="点击放大/缩小" onClick={(e) => e.currentTarget.classList.toggle('zoomed')} />}
           <div className="options">
             {question.options.map((option, i) => {
               const letter = String.fromCharCode(65 + i);
@@ -628,7 +628,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
           <p className="definition">{lesson.definition}</p>
           {lesson.diagramRef && (
             <figure>
-              <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} />
+              <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} title="点击放大/缩小" onClick={(e) => e.currentTarget.classList.toggle('zoomed')} />
               <figcaption className="muted">{lesson.diagramCaption}</figcaption>
             </figure>
           )}
@@ -800,7 +800,7 @@ function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: 
 function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: string) => void }) {
   const [groups, setGroups] = useState<{ slug: string; name: string; wrongCount: number; lastWrongAt: string }[]>([]);
   const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const [pageSize, setPageSize] = useState(20);
   useEffect(() => {
     api<{ wrongGroups: typeof groups }>('/api/quiz/overview').then((d) => setGroups(d.wrongGroups ?? [])).catch(() => setGroups([]));
   }, []);
@@ -817,7 +817,9 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
         ))}
       </ul>
       <div className="toolbar">
-        <span className="muted">共 {groups.length} 组 · 第 {page}/{Math.max(1, Math.ceil(groups.length / pageSize))} 页（每页 20）</span>
+        <span className="muted">共 {groups.length} 组 · 第 {page}/{Math.max(1, Math.ceil(groups.length / pageSize))} 页</span>
+        <Select value={String(pageSize)} ariaLabel="每页条数" onChange={(v) => { setPageSize(Number(v)); setPage(1); }}
+          options={[{ value: '10', label: '每页 10 条' }, { value: '20', label: '每页 20 条' }, { value: '50', label: '每页 50 条' }]} />
         <button className="ghost small" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</button>
         <button className="ghost small" disabled={page * pageSize >= groups.length} onClick={() => setPage(page + 1)}>下一页</button>
       </div>

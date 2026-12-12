@@ -51,6 +51,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   const { confirm, dialog } = useConfirm();
   const itemsRef = useRef<HTMLDivElement>(null);
   const [currentItem, setCurrentItem] = useState(0);
+  const [simPage, setSimPage] = useState(0);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
@@ -359,7 +360,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
             {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
             {submitted && ` · 得分 ${sim.score}${sim.correctCount !== null ? ` · 答对 ${sim.correctCount} 题` : ''}`}
           </p>
-          {sim.items.map((item) => {
+          {sim.items.slice(simPage * 25, simPage * 25 + 25).map((item) => {
             const a = answers[item.id] ?? { selected: [], answerText: '', selfScore: '' };
             return (
               <article key={item.id} id={`sim-item-${item.position}`} className="panel quiz-card">
@@ -425,19 +426,27 @@ export function SimulationView({ focus }: { focus: boolean }) {
               </article>
             );
           })}
+          {sim.items.length > 25 && (
+            <div className="toolbar">
+              <span className="muted">分段 {simPage + 1}/{Math.ceil(sim.items.length / 25)}（每段 25 题）</span>
+              <button className="ghost" disabled={simPage === 0} onClick={() => setSimPage(simPage - 1)}>上一段</button>
+              <button className="ghost" disabled={(simPage + 1) * 25 >= sim.items.length} onClick={() => setSimPage(simPage + 1)}>下一段</button>
+            </div>
+          )}
         </div>
         <AnswerCard
           items={sim.items.map((item) => {
             const a = answers[item.id];
             const done = !!a && (a.selected.length > 0 || a.answerText.trim() !== '');
             if (submitted && item.kind === 'choice') {
-              return { state: item.correct ? 'correct' as const : done ? 'wrong' as const : 'unanswered' as const };
+              return { state: item.correct ? 'correct' as const : 'wrong' as const };
             }
             return { state: done ? 'answered' as const : 'unanswered' as const };
           })}
           current={currentItem}
           onJump={(i) => {
             setCurrentItem(i);
+            setSimPage(Math.floor(i / 25));
             document.getElementById(`sim-item-${sim.items[i].position}`)
               ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}

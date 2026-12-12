@@ -578,3 +578,6 @@ figure figcaption { font-size: 13px; color: var(--muted); text-align: center; ma
 .lesson h2 { font-size: 26px; } .lesson h3 { font-size: 19px; } .lesson h4 { font-size: 16px; }
 .explain-memory { background: rgba(26,127,75,.12); padding: 8px 12px; border-radius: 8px; }
 .diagram { cursor: zoom-in; }
+
+.diagram.zoomed { max-width: 100%; max-height: none; cursor: zoom-out; }
+.domain-progress { max-height: 60vh; overflow-y: auto; position: sticky; top: 16px; }
