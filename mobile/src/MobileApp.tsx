@@ -51,7 +51,7 @@ interface Device {
   expiresAt: string; revokedAt: string | null; current: boolean;
 }
 
-type View = 'today' | 'quiz' | 'cards' | 'settings';
+type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more';
 type ThemePref = 'light' | 'dark' | 'system';
 
 const MODES = [
@@ -72,6 +72,7 @@ export default function MobileApp() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>('today');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [lowKey, setLowKey] = useState(false);
   const [theme, setTheme] = useState<ThemePref>('system');
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -147,6 +148,8 @@ export default function MobileApp() {
   useEffect(() => {
     if (!isNative()) return;
     const handle = CapacitorApp.addListener('backButton', () => {
+      const closeDrawer = (window as unknown as { __archlabCloseDrawer?: () => boolean }).__archlabCloseDrawer;
+      if (closeDrawer?.()) return;
       if (viewRef.current !== 'today') setView('today');
       else void CapacitorApp.exitApp();
     });
@@ -224,6 +227,14 @@ export default function MobileApp() {
           <QuizView api={api} serverUrl={serverUrl} user={user} onUnauthorized={onUnauthorized} />
         )}
         {view === 'cards' && <CardsView api={api} onUnauthorized={onUnauthorized} />}
+        {view === 'report' && (
+          <section className="m-panel">
+            <h2>学习报告</h2>
+            <p className="m-muted">三科预估、成就、画像与趋势在 PC 学习报告查看完整版；App 今日页显示倒计时与预估摘要，数据同账号同步。</p>
+            <button className="m-primary m-block" onClick={() => setView('today')}>看今日摘要</button>
+            <button className="m-ghost m-block" onClick={() => setView('settings')}>账号与改密码</button>
+          </section>
+        )}
         {view === 'settings' && (
           <SettingsView
             api={api} serverUrl={serverUrl} user={user}
@@ -245,16 +256,29 @@ export default function MobileApp() {
       </main>
       <nav className="m-tabbar">
         {([
-          ['today', lowKey ? '概览' : '今日'],
+          ['today', lowKey ? '概览' : '今日学习'],
           ['quiz', '刷题'],
-          ['cards', '记忆卡'],
-          ['settings', '我的'],
+          ['cards', '错题复习'],
+          ['report', '学习报告'],
         ] as [View, string][]).map(([v, label]) => (
           <button key={v} className={view === v ? 'm-tab active' : 'm-tab'} onClick={() => setView(v)}>
             {label}
           </button>
         ))}
+        <button className="m-tab" onClick={() => setMoreOpen(true)}>更多</button>
       </nav>
+      {moreOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="m-drawer" role="dialog" aria-modal="true" aria-label="更多"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="m-row"><strong>更多</strong>
+              <button className="m-ghost" onClick={() => setMoreOpen(false)}>关闭</button></div>
+            <p className="m-muted">知识精讲、全真模拟、三科备考、真题与考点在 PC 端完整使用（App 二期补齐）；AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('settings'); }}>设置（只读状态/改密码）</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); void onLogout(); }}>退出登录</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -430,9 +454,22 @@ function MobileSelect({ value, options, onChange, ariaLabel }: {
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: Event) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('touchstart', onDoc);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('touchstart', onDoc);
+    };
+  }, [open ]);
   return (
-    <div className="m-select-wrap">
+    <div className="m-select-wrap" ref={wrapRef}>
       <button type="button" className="m-select-btn" aria-haspopup="listbox" aria-expanded={open}
         aria-label={ariaLabel} onClick={() => setOpen((v) => !v)}>
         <span>{selected?.label ?? value}</span><span aria-hidden="true">▾</span>
@@ -474,6 +511,7 @@ function QuizView({
   const [flagReason, setFlagReason] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState<number | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
@@ -513,6 +551,14 @@ function QuizView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const w = window as unknown as { __archlabCloseDrawer?: () => boolean };
+    w.__archlabCloseDrawer = () => {
+      if (cardOpen) { setCardOpen(false); return true; }
+      return false;
+    };
+    return () => { w.__archlabCloseDrawer = undefined; };
+  }, [cardOpen]);
   const question = session?.questions[session.index];
   const result = question ? session?.results[question.id] : undefined;
   const selected = question ? (session?.selected[question.id] ?? []) : [];
@@ -876,6 +922,52 @@ function QuizView({
               {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
             </button>
           )}
+        </div>
+      )}
+      <div className="m-answer-bar">
+        <span>已答 {answeredCount}/{session.questions.length}</span>
+        <div className="m-answer-progress"><span style={{ width: `${(answeredCount / session.questions.length) * 100}%` }} /></div>
+        <button className="m-ghost" onClick={() => setCardOpen(true)}>答题卡</button>
+      </div>
+      {cardOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setCardOpen(false)}>
+          <div className="m-drawer" role="dialog" aria-modal="true" aria-label="答题卡"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="m-row">
+              <strong>答题卡</strong>
+              <span className="m-muted">已答 {answeredCount}/{session.questions.length}</span>
+              <button className="m-ghost" onClick={() => setCardOpen(false)}>关闭</button>
+            </div>
+            <div className="m-answer-grid">
+              {session.questions.map((q, i) => {
+                const r = session.results[q.id];
+                const done = (session.selected[q.id]?.length ?? 0) > 0;
+                const state = examMode && !session.submitted
+                  ? (done ? 'answered' : 'unanswered')
+                  : r ? (r.correct ? 'correct' : 'wrong') : done && session.submitted ? 'wrong' : 'unanswered';
+                const label = state === 'answered' ? '已答' : state === 'correct' ? '答对' : state === 'wrong' ? '答错' : '未答';
+                return (
+                  <button key={q.id} type="button"
+                    className={`m-answer-cell ${state}${i === session.index ? ' current' : ''}`}
+                    aria-label={`第 ${i + 1} 题，${label}${q.bookmarked ? '，已收藏' : ''}`}
+                    aria-current={i === session.index ? 'true' : undefined}
+                    onClick={() => { void persist({ ...session, index: i }); setCardOpen(false); }}>
+                    {i + 1}
+                    {(state === 'answered' || state === 'correct') && <span className="m-answer-mark">✓</span>}
+                    {state === 'wrong' && <span className="m-answer-mark">✗</span>}
+                    {q.bookmarked && <span className="m-answer-bookmark">★</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="m-muted">未答 · 已答✓ · 答对 · 答错✗ · ★收藏</p>
+            {examMode && !session.submitted && (
+              <button className="m-primary m-block" disabled={busy}
+                onClick={() => { setCardOpen(false); void submitBatch(); }}>
+                交卷（已答 {answeredCount}/{session.questions.length}）
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>
