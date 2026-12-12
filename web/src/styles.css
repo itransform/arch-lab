@@ -565,3 +565,10 @@ input, textarea { max-width: 720px; }
 .question-image, .quiz-card img { max-width: 640px; max-height: 420px; object-fit: contain; display: block; margin: 12px auto; }
 .explain-correct { color: #1a7f4b; } .explain-point { color: #2563eb; }
 .explain-wrong { color: #c2410c; } .explain-contrast { color: #7c3aed; }
+
+/* 密度与原语模板 */
+.layout-three { display: grid; grid-template-columns: 280px minmax(560px, 1fr) 300px; gap: 20px; }
+.layout-two { display: grid; grid-template-columns: minmax(560px, 1fr) 300px; gap: 20px; }
+.layout-reading { max-width: 840px; margin: 0 auto; }
+.layout-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
+.domain-progress { max-height: 70vh; overflow: auto; }
