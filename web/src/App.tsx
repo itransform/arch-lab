@@ -92,6 +92,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
+  const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -131,7 +132,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
       setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
-      setAnswers({}); setBatch(null); setPracticeResults({});
+      setAnswers({}); setBatch(null); setPracticeResults({}); setPracticeSelected({});
       batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       localStorage.removeItem(draftKey);
       startedAt.current = Date.now();
@@ -176,7 +177,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   }, [question, selected, result, mode]);
 
   const next = useCallback(() => {
-    setIndex((i) => i + 1); setSelected([]); setResult(null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
+    setSelected(practiceSelected[questions[index + 1]?.id] ?? []); setIndex((i) => i + 1); setResult(practiceResults[questions[index + 1]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
   }, []);
   const aiExplain = async () => {
@@ -225,7 +226,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       }
       if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
         const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
-        if (letters.indexOf(letter) < question.options.length) setSelected([letter]);
+        if (letters.indexOf(letter) < question.options.length) { setSelected([letter]); setPracticeSelected((prev) => ({ ...prev, [question.id]: [letter] })); }
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (result) next(); else void submit();
@@ -289,7 +290,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
     } else {
       const r = practiceResults[questions[i]?.id];
       setResult(r ?? null);
-      setSelected([]);
+      setSelected(practiceSelected[questions[i]?.id] ?? []);
     }
     startedAt.current = Date.now();
   };
@@ -302,7 +303,8 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       return { state: (answers[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
     }
     const r = practiceResults[q.id];
-    return { state: r ? (r.correct ? 'correct' as const : 'wrong' as const) : 'unanswered' as const, bookmarked: q.bookmarked };
+    if (r) return { state: r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
+    return { state: (practiceSelected[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
   });
   return (
     <section>
@@ -382,7 +384,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
                 ? isAnswer ? 'option correct' : isSelected ? 'option wrong' : 'option'
                 : isSelected ? 'option selected' : 'option';
               return (
-                <button key={letter} className={cls} disabled={quizMode === 'exam' ? !!batch : !!result} onClick={() => quizMode === 'exam' ? chooseExam(letter) : setSelected([letter])}>
+                <button key={letter} className={cls} disabled={quizMode === 'exam' ? !!batch : !!result} onClick={() => quizMode === 'exam' ? chooseExam(letter) : (setSelected([letter]), setPracticeSelected((prev) => ({ ...prev, [question.id]: [letter] })))}>
                   <strong>{letter}.</strong> {option}
                 </button>
               );

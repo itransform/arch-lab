@@ -12,6 +12,7 @@ describe('答题卡', () => {
     const app = readFileSync('web/src/App.tsx', 'utf8');
     expect(app).toContain('<AnswerCard');
     expect(app).toContain('practiceResults');
+    expect(app).toContain('practiceSelected'); // P3-1 未判分已选跳题保留
     const exam = readFileSync('web/src/ExamViews.tsx', 'utf8');
     expect(exam).toContain('<AnswerCard');
     expect(exam).toContain('剩余');
