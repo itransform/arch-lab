@@ -78,7 +78,14 @@ interface Dashboard {
 }
 type View =
   | 'dashboard' | 'quiz' | 'knowledge' | 'cards' | 'simulation' | 'case' | 'essay' | 'papers'
-  | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about' | 'users';
+  | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about' | 'users'
+  | 'wrongreview' | 'comprehensive' | 'casesubject' | 'essaysubject' | 'report' | 'settings';
+/** 旧路由兼容：旧入口自动落到新位置对应分区。 */
+const LEGACY_VIEW: Partial<Record<View, View>> = {
+  cards: 'wrongreview', progress: 'report', growth: 'report',
+  bank: 'settings', import: 'settings', review: 'settings',
+  aisettings: 'settings', users: 'settings', about: 'settings',
+};
 
 
 function QuizView({ initialKp, focus, username }: { initialKp: string | null; focus: boolean; username: string }) {
@@ -179,7 +186,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const next = useCallback(() => {
     setSelected(practiceSelected[questions[index + 1]?.id] ?? []); setIndex((i) => i + 1); setResult(practiceResults[questions[index + 1]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
-  }, []);
+  }, [index, practiceResults, practiceSelected, questions]);
   const aiExplain = async () => {
     if (!question) return;
     setAiBusy(true);
@@ -753,6 +760,13 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
         </ul>
       </div>
       {data.prediction && !focus && <PredictionCard prediction={data.prediction} />}
+      {!focus && (
+        <div className="panel">
+          <h3>AI 辅导</h3>
+          <p className="muted">按薄弱点生成学习建议与变式练习。</p>
+          <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导</button>
+        </div>
+      )}
       {data.weakPoints.length > 0 && (
         <div className="panel">
           <h3>薄弱知识点</h3>
@@ -779,6 +793,39 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+function SettingsHome({ user }: { user: User }) {
+  const [section, setSection] = useState<'home' | 'bank' | 'ai' | 'users'>('home');
+  const [bankTab, setBankTab] = useState<'bank' | 'import' | 'review'>('bank');
+  const admin = user.role === 'admin';
+  if (!admin) return <section className="panel"><h2>设置</h2><p className="muted">题库、AI 设置与用户管理仅管理员可用；改密码在学习报告账号信息区。</p></section>;
+  if (section === 'ai') return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><AiSettingsView /></>;
+  if (section === 'users') return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><UsersView /></>;
+  if (section === 'bank') return (
+    <>
+      <button className="ghost small" onClick={() => setSection('home')}>← 设置</button>
+      <div className="toolbar" role="group" aria-label="题库分区">
+        <button className={bankTab === 'bank' ? '' : 'ghost'} onClick={() => setBankTab('bank')}>题库管理</button>
+        <button className={bankTab === 'import' ? '' : 'ghost'} onClick={() => setBankTab('import')}>导入</button>
+        <button className={bankTab === 'review' ? '' : 'ghost'} onClick={() => setBankTab('review')}>审核</button>
+      </div>
+      {bankTab === 'bank' && <BankView />}
+      {bankTab === 'import' && <ImportView />}
+      {bankTab === 'review' && <ReviewView />}
+    </>
+  );
+  return (
+    <section className="panel">
+      <h2>设置</h2>
+      <div className="toolbar">
+        <button className="ghost" onClick={() => setSection('bank')}>题库</button>
+        <button className="ghost" onClick={() => setSection('ai')}>AI 设置</button>
+        <button className="ghost" onClick={() => setSection('users')}>用户管理</button>
+      </div>
+      <p className="muted">导入与审核在题库页内分区；改密码、备份导入与关于许可在学习报告内；深色与专注开关在顶栏。</p>
     </section>
   );
 }
@@ -840,7 +887,7 @@ export default function App() {
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
   const go = (next: View, kpSlug?: string) => {
     setQuizKp(kpSlug ?? null);
-    setView(next);
+    setView(LEGACY_VIEW[next] ?? next);
     setNavOpen(false);
     setSearch('');
   };
@@ -880,32 +927,44 @@ export default function App() {
 
   interface NavItem { view: View; label: string; icon: IconName }
   const navGroups: { title: string; items: NavItem[] }[] = [
-    { title: '学习', items: [
-      { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: 'dashboard' },
-      { view: 'quiz', label: '刷题', icon: 'quiz' },
-      { view: 'knowledge', label: '知识精讲', icon: 'knowledge' },
-      { view: 'cards', label: '记忆卡', icon: 'cards' },
-    ]},
-    { title: '考试', items: [
-      { view: 'simulation', label: '全真模拟', icon: 'simulation' },
-      { view: 'case', label: '案例演练', icon: 'case' },
-      { view: 'essay', label: '论文', icon: 'essay' },
-      { view: 'papers', label: '真题卷', icon: 'papers' },
-    ]},
-    { title: '分析', items: [
-      { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
-      { view: 'progress', label: '我的', icon: 'progress' },
-    ]},
-    ...(!focus ? [{ title: '管理', items: [
-      ...(user.role === 'admin' ? [
-        { view: 'bank' as View, label: '题库', icon: 'bank' as IconName },
-        { view: 'import' as View, label: '导入', icon: 'import' as IconName },
-        { view: 'review' as View, label: '审核', icon: 'review' as IconName },
-        { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
-        { view: 'users' as View, label: '用户管理', icon: 'about' as IconName },
-      ] : []),
-      { view: 'about' as View, label: '关于', icon: 'about' as IconName },
-    ]}] : []),
+    {
+      title: '学习',
+      items: [
+        { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: 'dashboard' },
+      ],
+    },
+    {
+      title: '练习',
+      items: [
+        { view: 'quiz', label: '刷题', icon: 'quiz' },
+        { view: 'knowledge', label: '知识精讲', icon: 'knowledge' },
+        { view: 'wrongreview', label: '错题复习', icon: 'cards' },
+        { view: 'simulation', label: '全真模拟', icon: 'simulation' },
+      ],
+    },
+    {
+      title: '三科备考',
+      items: [
+        { view: 'comprehensive', label: '综合知识', icon: 'papers' },
+        { view: 'casesubject', label: '案例分析', icon: 'case' },
+        { view: 'essaysubject', label: '论文', icon: 'essay' },
+      ],
+    },
+    {
+      title: '资料与进度',
+      items: [
+        { view: 'papers', label: '真题与考点', icon: 'papers' },
+        { view: 'report', label: '学习报告', icon: 'progress' },
+      ],
+    },
+    ...(!focus
+      ? [{
+          title: '系统',
+          items: [
+            { view: 'settings' as View, label: '设置', icon: 'aisettings' as IconName },
+          ],
+        }]
+      : []),
   ];
   const allNav = navGroups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.title })));
   const current = allNav.find((item) => item.view === view);
@@ -1003,9 +1062,9 @@ export default function App() {
           </div>
         </header>
         <div className="content">
-      {user.mustChangePassword && view !== 'progress' && (
+      {user.mustChangePassword && view !== 'report' && (
         <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
-        <button onClick={() => go('progress')}>去改密码</button></div>
+        <button onClick={() => go('report')}>去改密码</button></div>
       )}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
       {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} username={user.username} />}
@@ -1015,6 +1074,77 @@ export default function App() {
       {view === 'case' && <CaseView focus={focus} />}
       {view === 'essay' && <EssayView focus={focus} />}
       {view === 'papers' && <PapersView focus={focus} />}
+      {view === 'wrongreview' && (
+        <section>
+          <div className="panel">
+            <h2>错题复习</h2>
+            <p className="muted">错题重做、记忆卡到期与薄弱回炉集中在这里，记忆卡不再单独占菜单。</p>
+            <div className="toolbar">
+              <button className="ghost" onClick={() => go('quiz')}>错题重做 / 混合复测（刷题页选模式）</button>
+              <button className="ghost" onClick={() => go('knowledge')}>薄弱知识点精讲</button>
+            </div>
+          </div>
+          <CardsView />
+        </section>
+      )}
+      {view === 'comprehensive' && (
+        <section className="panel">
+          <h2>综合知识</h2>
+          <p className="muted">掌握概览看学习报告；定向刷题、真题卷与综合模拟从这里聚合进入。</p>
+          <div className="toolbar">
+            <button onClick={() => go('quiz')}>定向刷题</button>
+            <button className="ghost" onClick={() => go('papers')}>真题卷</button>
+            <button className="ghost" onClick={() => go('simulation')}>综合模拟</button>
+            <button className="ghost" onClick={() => go('knowledge')}>考点精讲</button>
+            <button className="ghost" onClick={() => go('report')}>掌握概览</button>
+          </div>
+        </section>
+      )}
+      {view === 'casesubject' && (
+        <section>
+          <div className="panel">
+            <h2>案例分析</h2>
+            <div className="toolbar">
+              <button className="ghost" onClick={() => go('simulation')}>案例模拟</button>
+            </div>
+          </div>
+          <CaseView focus={focus} />
+        </section>
+      )}
+      {view === 'essaysubject' && (
+        <section>
+          <div className="panel">
+            <h2>论文</h2>
+            <p className="muted">论文训练、模板、项目卡、热点提纲与 AI 批改。</p>
+            <div className="toolbar">
+              <button className="ghost" onClick={() => go('simulation')}>论文模拟</button>
+              <button className="ghost" onClick={() => go('knowledge')}>热点提纲（精讲）</button>
+            </div>
+          </div>
+          <EssayView focus={focus} />
+        </section>
+      )}
+      {view === 'report' && (
+        <section>
+          {!focus && (
+            <div className="panel">
+              <h3>AI 辅导</h3>
+              <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导</button>
+            </div>
+          )}
+          <ProfileView user={user} focus={focus} go={go} />
+          {!focus && <GrowthView />}
+          {!focus && (
+            <section className="card">
+              <h3>关于与许可</h3>
+              <p>架构师学习台 · ArchLab V1.0.0，作者 lutao © 2026。第三方声明见 THIRD_PARTY_NOTICES.md。</p>
+            </section>
+          )}
+        </section>
+      )}
+      {view === 'settings' && !focus && (
+        <SettingsHome user={user} />
+      )}
       {view === 'bank' && user.role === 'admin' && <BankView />}
       {view === 'import' && user.role === 'admin' && <ImportView />}
       {view === 'review' && user.role === 'admin' && <ReviewView />}
