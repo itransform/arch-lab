@@ -542,7 +542,7 @@ export function AiSettingsView() {
           <button onClick={() => void save()} disabled={!form.name || !form.baseUrl || !form.model}>
             保存
           </button>
-          {form.id && <button className="ghost" onClick={() => void act(`/api/admin/llm-providers/${form.id}/test`)}>保存前测连通</button>}
+          {form.id && <button className="ghost" onClick={() => void act(`/api/admin/llm-providers/${form.id}/test`)}>测连通（测的是已保存配置）</button>}
           {form.id && <button className="ghost" onClick={() => void act(`/api/admin/llm-providers/${form.id}/models`, 'GET')}>拉模型列表</button>}
           {form.id && (
             <button className="ghost" onClick={() => setForm({

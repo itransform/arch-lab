@@ -219,8 +219,8 @@ function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
     .get(userId, key) as CardRow | undefined;
   const options = JSON.parse(row.options_json) as string[];
   const answer = JSON.parse(row.answer_json) as string[];
-  const front = `${row.stem}\n${options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}`;
-  const back = `答案：${answer.join('、')}\n${row.explanation}`;
+  const front = `${row.stem}\n\n先回忆原理，再展开看选项与答案。`;
+  const back = `${options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}\n\n答案：${answer.join('、')}\n${row.explanation}`;
   if (!existing) {
     const state = scheduleSm2(SM2_INITIAL, 1);
     db.prepare(
@@ -287,7 +287,7 @@ export function answerQuestion(
   const row = db
     .prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
     .get({ userId, questionId: input.questionId }) as unknown as QuestionRow | undefined;
-  if (!row) return null;
+  if (!row || row.review_status !== 'approved') return null;
   const answer = JSON.parse(row.answer_json) as string[];
   const correct = gradeAnswer(input.selected, answer);
   const run = db.transaction(() => {
@@ -369,7 +369,7 @@ export function submitQuizBatch(
       if (r) results.push({ ...r, questionId: a.questionId, selected: a.selected });
     }
     const out: BatchAnswerResult = {
-      total: input.answers.length,
+      total: results.length + unanswered,
       correctCount: results.filter((r) => r.correct).length,
       unanswered, results,
     };
@@ -538,6 +538,9 @@ export function knowledgePoints(db: Db, userId: number): KnowledgePointView[] {
       prerequisites,
       ready: prerequisites.every((slug) => studiedSet.has(slug)),
       frequencyTier: /热点|前沿/.test(r.frequency_label as string) ? 'hotspot'
+        : (r.frequency_label as string).includes('高频') ? 'high'
+        : (r.frequency_label as string).includes('中频') ? 'medium'
+        : (r.frequency_label as string).includes('低频') ? 'low'
         : (r.exam_frequency as number) >= 5 ? 'high'
         : (r.exam_frequency as number) >= 3 ? 'medium' : 'low',
       lastVerifiedAt: (r.last_verified_at as string | null) ?? null,

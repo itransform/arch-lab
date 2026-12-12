@@ -96,6 +96,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (path === '/api/quiz/session' || path === '/api/quiz/answer' || path === '/api/quiz/batch') return true;
     if (path === '/api/preferences/quiz-mode') return true;
     if (path === '/api/ai/status' || path === '/api/knowledge/path' || path === '/api/knowledge/map') return true;
+    if (path === '/api/auth/change-password') return true;
     if (/^\/api\/questions\/\d+\/(bookmark|flag)$/.test(path)) return true;
     if (path === '/api/cards/due') return true;
     if (/^\/api\/cards\/\d+\/review$/.test(path)) return true;
@@ -243,6 +244,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
     const user = adminUpdateUser(db, c.get('user').id, Number(c.req.param('id')), parsed.data);
     if (!user) return c.json({ error: 'not_found' }, 404);
+    if (user === 'last_admin') return c.json({ error: 'last_admin' }, 409);
     return c.json({ user });
   });
 
@@ -255,7 +257,6 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
   app.get('/api/admin/audit', requireAdmin, (c) => c.json({ logs: listAudit(db) }));
 
   app.post('/api/auth/change-password', requireUser, async (c) => {
-    if (c.get('authKind') === 'mobile') return c.json({ error: 'mobile_scope_forbidden' }, 403);
     const parsed = z.object({
       oldPassword: z.string().min(1).max(128),
       newPassword: z.string().min(8).max(128),

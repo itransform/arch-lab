@@ -72,7 +72,8 @@ type View =
   | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about' | 'users';
 
 
-function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boolean }) {
+function QuizView({ initialKp, focus, username }: { initialKp: string | null; focus: boolean; username: string }) {
+  const draftKey = `archlab-quiz-draft:${username}`;
   const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
   const [domainSlug, setDomainSlug] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
@@ -96,12 +97,16 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
   useEffect(() => {
     void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => setQuizMode(d.quizMode)).catch(() => {});
     void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
-    const saved = localStorage.getItem('archlab-quiz-draft');
+    const saved = localStorage.getItem(draftKey);
     if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
   }, []);
   const switchQuizMode = async (m: 'exam' | 'practice') => {
+    if (m === quizMode) return;
     setQuizMode(m);
     try { await api('/api/preferences/quiz-mode', { method: 'PUT', body: JSON.stringify({ quizMode: m }) }); } catch { /* ignore */ }
+    // 切换模式换新一组，避免同一组题在两种模式下重复计数。
+    setResult(null); setBatch(null); setAnswers({}); setScore({ right: 0, done: 0 });
+    void load();
   };
 
   const load = useCallback(async () => {
@@ -115,13 +120,31 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
       setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
       setAnswers({}); setBatch(null);
       batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.removeItem('archlab-quiz-draft');
+      localStorage.removeItem(draftKey);
       startedAt.current = Date.now();
     } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
   }, [mode, domainSlug, initialKp]);
 
   useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
-  useEffect(() => { void load(); }, [load]);
+  const restoredDraft = useRef(false);
+  useEffect(() => {
+    if (restoredDraft.current) return;
+    restoredDraft.current = true;
+    const saved = localStorage.getItem(draftKey);
+    if (saved) {
+      try {
+        const d = JSON.parse(saved);
+        if (d.questions?.length) {
+          setQuestions(d.questions); setAnswers(d.answers ?? {});
+          setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? '';
+          setQuizMode('exam');
+          return;
+        }
+      } catch { /* 草稿损坏则正常组卷 */ }
+    }
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const question = questions[index];
   const submit = useCallback(async () => {
@@ -175,6 +198,17 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
       const key = e.key.toUpperCase();
+      if (quizMode === 'exam') {
+        if (!batch && (letters.includes(key) || /^[1-6]$/.test(key))) {
+          const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
+          if (letters.indexOf(letter) < question.options.length) chooseExam(letter);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (batch) next();
+          else if (index < questions.length - 1) setIndex(index + 1);
+        }
+        return;
+      }
       if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
         const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
         if (letters.indexOf(letter) < question.options.length) setSelected([letter]);
@@ -187,14 +221,15 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [question, result, submit, next]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question, result, submit, next, quizMode, batch, index, questions, answers]);
 
   const answeredCount = questions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
   const chooseExam = (letter: string) => {
     if (!question || batch) return;
     const nextAnswers = { ...answers, [question.id]: [letter] };
     setAnswers(nextAnswers); setSelected([letter]);
-    localStorage.setItem('archlab-quiz-draft', JSON.stringify({
+    localStorage.setItem(draftKey, JSON.stringify({
       questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
       clientId: batchClientId.current,
     }));
@@ -203,13 +238,18 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
   const submitBatch = async () => {
     const unanswered = questions.length - answeredCount;
     if (unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未答，确认交卷？未答不计分。`)) return;
-    const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
-      '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
-        clientId: batchClientId.current || `batch-${Date.now()}`,
-        answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
-      }) });
-    setBatch(res); setScore({ right: res.correctCount, done: res.total });
-    localStorage.removeItem('archlab-quiz-draft');
+    if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
+        '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
+          clientId: batchClientId.current,
+          answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
+        }) });
+      setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
+      localStorage.removeItem(draftKey);
+    } catch (err) {
+      setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
+    }
   };
   const toggleBookmark = async () => {
     if (!question) return;
@@ -316,7 +356,7 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
               <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
               <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
               <span className="muted">交卷前不显示对错，可翻回改答案；AI 解析交卷后可用。</span>
-              <button onClick={() => void submitBatch()}>交卷（已答 {answeredCount}/{questions.length}）</button>
+              <button onClick={() => void submitBatch()}>{error ? '重试交卷' : `交卷（已答 ${answeredCount}/${questions.length}）`}</button>
             </div>
           ) : quizMode === 'exam' && batch ? (
             <div className="result">
@@ -585,7 +625,7 @@ function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: 
   );
 }
 
-function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
+function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
   const refresh = useCallback(async () => {
@@ -645,7 +685,7 @@ function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
           ))}
         </ul>
       </div>
-      {data.prediction && <PredictionCard prediction={data.prediction} />}
+      {data.prediction && !focus && <PredictionCard prediction={data.prediction} />}
       {data.weakPoints.length > 0 && (
         <div className="panel">
           <h3>薄弱知识点</h3>
@@ -795,6 +835,7 @@ export default function App() {
       title: '分析',
       items: [
         { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
+        { view: 'progress', label: '我的', icon: 'progress' },
       ],
     },
     ...(!focus
@@ -809,7 +850,6 @@ export default function App() {
                   { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
                 ]
               : []),
-            { view: 'progress' as View, label: '我的', icon: 'progress' as IconName },
             ...(user.role === 'admin' ? [{ view: 'users' as View, label: '用户管理', icon: 'about' as IconName }] : []),
             { view: 'about' as View, label: '关于', icon: 'about' as IconName },
           ],
@@ -912,8 +952,12 @@ export default function App() {
           </div>
         </header>
         <div className="content">
-      {view === 'dashboard' && <DashboardView go={go} />}
-      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} />}
+      {user.mustChangePassword && view !== 'progress' && (
+        <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
+        <button onClick={() => go('progress')}>去改密码</button></div>
+      )}
+      {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
+      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} username={user.username} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
       {view === 'cards' && <CardsView />}
       {view === 'simulation' && <SimulationView focus={focus} />}

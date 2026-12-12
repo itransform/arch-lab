@@ -12,7 +12,7 @@ import { isNative, prefGet, prefRemove, prefSet, secureGet, secureRemove, secure
  */
 export const APP_VERSION = '1.0.0';
 
-interface User { id: number; username: string; displayName: string; role: string }
+interface User { id: number; username: string; displayName: string; role: string; mustChangePassword?: boolean }
 interface WeakPoint { slug: string; name: string; mastery: number | null; decayedMastery?: number | null; attempts: number; frequencyTier?: string; needsRetest?: boolean }
 interface PredictionSubject {
   subject: string; label: string; score: number | null; low: number; high: number;
@@ -205,6 +205,7 @@ export default function MobileApp() {
         <strong>{lowKey ? '学习笔记' : 'ArchLab'}</strong>
         <span className="m-muted">{user.displayName || user.username}</span>
       </header>
+      {user.mustChangePassword && view !== 'settings' && <div className="m-offline">当前为临时密码，请到「我的」修改密码后继续使用。</div>}
       {offline && <div className="m-offline">当前离线：可看缓存与本轮题目，组卷/判分/AI 需联网。</div>}
       <main className="m-main">
         {view === 'today' && (
@@ -924,6 +925,27 @@ function CardsView({ api, onUnauthorized }: { api: MobileApi; onUnauthorized: ()
   );
 }
 
+function ChangePassword({ api, must }: { api: MobileApi; must: boolean }) {
+  const [form, setForm] = useState({ oldPassword: '', newPassword: '' });
+  const [msg, setMsg] = useState('');
+  const submit = async () => {
+    try {
+      await api.request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(form) });
+      setMsg('密码已修改，其他设备会话与移动令牌已失效（本机需重新登录时按提示操作）。');
+      setForm({ oldPassword: '', newPassword: '' });
+    } catch (err) { setMsg(err instanceof Error ? err.message : '修改失败'); }
+  };
+  return (
+    <div className="m-panel">
+      <strong>改密码</strong>
+      {must && <p className="m-error">当前为临时密码，必须先修改密码后继续使用。</p>}
+      <label>旧密码<input type="password" value={form.oldPassword} onChange={(e) => setForm({ ...form, oldPassword: e.target.value })} /></label>
+      <label>新密码（至少 8 位）<input type="password" value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} /></label>
+      <button className="m-primary m-block" disabled={form.newPassword.length < 8} onClick={() => void submit()}>修改密码</button>
+      {msg && <p className="m-muted">{msg}</p>}
+    </div>
+  );
+}
 function ProfileSummary({ api, user, lowKey }: { api: MobileApi; user: User; lowKey: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [ai, setAi] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
@@ -976,6 +998,7 @@ function SettingsView({
     <section>
       <h2>我的</h2>
       <ProfileSummary api={api} user={user} lowKey={lowKey} />
+      <ChangePassword api={api} must={!!user.mustChangePassword} />
       <h2>设置</h2>
       <div className="m-row static"><span>账号</span><span className="m-muted">{user.username}</span></div>
       <div className="m-row static"><span>服务器</span><span className="m-muted">{serverUrl}</span></div>

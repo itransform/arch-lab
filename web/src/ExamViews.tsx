@@ -362,10 +362,10 @@ export function SimulationView({ focus }: { focus: boolean }) {
               <li key={h.id}>
                 <span>
                   {h.subjectLabel} · {h.questionCount} 题 ·{' '}
-                  {h.status === 'submitted' ? `${h.score}/${h.maxScore} 分` : '进行中'} · {h.startedAt}
+                  {h.status === 'submitted' ? `${h.score}/${h.maxScore} 分` : h.status === 'abandoned' ? '已放弃（不计分）' : '进行中'} · {h.startedAt}
                 </span>
                 <button className="ghost small" onClick={() => void open(h.id)}>
-                  {h.status === 'submitted' ? '复盘' : '继续作答'}
+                  {h.status === 'submitted' ? '复盘' : h.status === 'abandoned' ? '查看' : '继续作答'}
                 </button>
               </li>
             ))}

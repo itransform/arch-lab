@@ -605,4 +605,15 @@ UPDATE simulations SET status = 'abandoned'
 CREATE UNIQUE INDEX idx_simulations_one_active ON simulations(user_id) WHERE status = 'in_progress';
 `,
   },
+  {
+    version: 10,
+    name: 'wrong-card-front-principle-first',
+    sql: `
+UPDATE review_cards
+SET back = substr(front, instr(front, char(10) || 'A. ') + 1) || char(10) || char(10) || back,
+    front = substr(front, 1, instr(front, char(10) || 'A. ') - 1)
+      || char(10) || char(10) || '先回忆原理，再展开看选项与答案。'
+WHERE source = 'wrong' AND instr(front, char(10) || 'A. ') > 0;
+`,
+  },
 ];

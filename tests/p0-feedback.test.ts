@@ -113,3 +113,60 @@ describe('P0 反馈批次', () => {
     expect(predictScores(db, member.id)).toEqual(predictScores(db, member.id));
   });
 });
+
+describe('PR#11 测试退回修复', () => {
+  it('非 approved 题拒绝判分（单题与整组），整组 total 与结果一致', async () => {
+    const { db, member } = setup();
+    const { answerQuestion } = await import('../src/domain/learning.js');
+    const pending = db.prepare(
+      "SELECT id FROM questions WHERE review_status != 'approved' LIMIT 1",
+    ).get() as { id: number };
+    expect(answerQuestion(db, member.id, { questionId: pending.id, selected: ['A'] })).toBeNull();
+    const qs = quizSession(db, member.id, { mode: 'mixed', count: 2 });
+    const batch = submitQuizBatch(db, member.id, {
+      clientId: 'batch-fix-1',
+      answers: [
+        { questionId: qs[0].id, selected: ['A'] },
+        { questionId: qs[0].id, selected: ['B'] },
+        { questionId: pending.id, selected: ['A'] },
+        { questionId: 999999, selected: ['A'] },
+        { questionId: qs[1].id, selected: [] },
+      ],
+    });
+    expect(batch.total).toBe(batch.results.length + batch.unanswered);
+    expect(batch.results).toHaveLength(1);
+    expect(batch.unanswered).toBe(1);
+  });
+
+  it('频率徽标与标签口径一致（高频 26）', () => {
+    const { db, member } = setup();
+    const points = knowledgePoints(db, member.id);
+    expect(points.filter((p) => p.frequencyTier === 'high')).toHaveLength(26);
+    expect(points.filter((p) => p.frequencyTier === 'hotspot')).toHaveLength(4);
+    for (const p of points) {
+      if (p.frequencyLabel.includes('高频')) expect(p.frequencyTier).toBe('high');
+      if (p.frequencyLabel.includes('中频')) expect(p.frequencyTier).toBe('medium');
+    }
+  });
+
+  it('错题卡正面只有题干+原理提示，选项在背面', async () => {
+    const { db, member } = setup();
+    const { answerQuestion, dueCards } = await import('../src/domain/learning.js');
+    const qs = quizSession(db, member.id, { mode: 'mixed', count: 10 });
+    for (const q of qs) answerQuestion(db, member.id, { questionId: q.id, selected: ['F'] });
+    db.prepare("UPDATE review_cards SET next_review_at = datetime('now', '-1 day')").run();
+    const cards = dueCards(db, member.id).filter((c) => c.source === 'wrong');
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) {
+      expect(c.front).toContain('先回忆原理');
+      expect(c.front).not.toMatch(/\nA\. /);
+      expect(c.back).toContain('答案：');
+    }
+  });
+
+  it('唯一管理员不可自停用/降级自锁', () => {
+    const { db, admin } = setup();
+    expect(adminUpdateUser(db, admin.id, admin.id, { status: 'disabled' })).toBe('last_admin');
+    expect(adminUpdateUser(db, admin.id, admin.id, { role: 'member' })).toBe('last_admin');
+  });
+});

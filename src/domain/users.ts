@@ -255,9 +255,17 @@ export function changePassword(db: Db, userId: number,
   return { ok: true };
 }
 export function adminUpdateUser(db: Db, actorId: number, targetId: number,
-  input: { role?: Role; status?: 'active' | 'disabled' }): User | null {
+  input: { role?: Role; status?: 'active' | 'disabled' }): User | 'last_admin' | null {
   const target = getUserById(db, targetId);
   if (!target) return null;
+  const demoting = target.role === 'admin' && input.role === 'member';
+  const disabling = target.status === 'active' && input.status === 'disabled';
+  if (target.role === 'admin' && (demoting || disabling)) {
+    const admins = db.prepare(
+      "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND status = 'active'",
+    ).get() as { n: number };
+    if (admins.n <= 1) return 'last_admin';
+  }
   db.transaction(() => {
     if (input.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(input.role, targetId);
     if (input.status) {
