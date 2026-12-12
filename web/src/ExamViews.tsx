@@ -28,8 +28,8 @@ interface Simulation {
   questionCount: number; degradedReason: string | null; items: SimItem[];
 }
 interface SimSummary {
-  id: number; subjectLabel: string; status: string; score: number | null;
-  maxScore: number; questionCount: number; startedAt: string;
+  id: number; subject: ExamSubject; subjectLabel: string; status: string; score: number | null; startedAt: string;
+  maxScore: number; questionCount: number;
 }
 
 const DURATIONS_KEY = 'archlab-exam-durations';
@@ -249,6 +249,51 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {dialog}
       {!focus && <h2>全真模拟</h2>}
+      {!focus && (
+        <div className="sim-cards" aria-label="三科联考">
+          {([
+            ['comprehensive', '综合知识', '75 题'],
+            ['case', '案例分析', '3 题'],
+            ['essay', '论文', '1 题'],
+          ] as [ExamSubject, string, string][]).map(([key, label, count]) => {
+            const active = history.find((h) => h.subject === key && h.status === 'in_progress');
+            const last = history.find((h) => h.subject === key && h.status === 'submitted');
+            const locked = inProgress && sim?.subject !== key;
+            return (
+              <article key={key} className="sim-card">
+                <h3>{label}</h3>
+                <p className="muted">{count} · 时长 {durations[key]} 分钟</p>
+                <p className="muted">
+                  {active ? '进行中，可继续作答' : last ? `上次成绩 ${last.score}/${last.maxScore}` : '暂无成绩'}
+                  {active && (() => {
+                    const snapshot = Number(localStorage.getItem(timerKey(active.id)));
+                    const minutes = Number.isFinite(snapshot) && snapshot > 0 ? snapshot : durations[key];
+                    const left = remainingMs(parseStartedAt(active.startedAt), minutes, now);
+                    return Number.isFinite(left) ? ` · 剩余 ${formatRemaining(Math.max(0, left))}` : '';
+                  })()}
+                </p>
+                {active
+                  ? <button onClick={() => void open(active.id)}>继续作答</button>
+                  : (
+                    <button disabled={locked} title={locked ? '已有其他科目进行中，交卷或放弃后才能换科' : undefined}
+                      onClick={() => { setSubject(key); void (async () => {
+                        try {
+                          const data = await api<{ simulation: Simulation }>('/api/simulations', {
+                            method: 'POST', body: JSON.stringify({ subject: key }),
+                          });
+                          localStorage.setItem(timerKey(data.simulation.id), String(durations[key]));
+                          adopt(data.simulation, durations);
+                        } catch (err) { setError(err instanceof Error ? err.message : '开考失败'); }
+                      })(); }}>
+                      开始{label}
+                    </button>
+                  )}
+                {locked && <p className="muted">已有其他科目进行中，交卷或放弃后才能换科。</p>}
+              </article>
+            );
+          })}
+        </div>
+      )}
       <div className="toolbar">
         <Select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} ariaLabel="模拟考科目"
           onChange={(v) => { setSubject(v as ExamSubject); setDurationText(null); }}
