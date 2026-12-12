@@ -88,13 +88,14 @@ const LEGACY_VIEW: Partial<Record<View, View>> = {
 };
 
 
-function QuizView({ initialKp, focus, username }: { initialKp: string | null; focus: boolean; username: string }) {
+function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
-  const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
+  const [mode, setMode] = useState(initialMode ?? (initialKp ? 'kp' : 'mixed'));
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [quizCount, setQuizCount] = useState('10');
+  const [expandedDomain, setExpandedDomain] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [index, setIndex] = useState(0);
@@ -105,6 +106,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [overview, setOverview] = useState<{
     domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
     weakTop5: { slug: string; name: string; mastery: number }[];
+    points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
   } | null>(null);
   useEffect(() => {
@@ -392,11 +394,21 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
           <aside className="domain-progress" aria-label="领域进度">
             <strong>领域进度</strong>
             {overview.domains.map((d) => (
-              <button key={d.slug} className="domain-row" onClick={() => { if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
-                <span>{d.name}</span>
-                <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
-                <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
-              </button>
+              <div key={d.slug}>
+                <button className="domain-row" aria-expanded={expandedDomain === d.slug}
+                  onClick={() => { setExpandedDomain(expandedDomain === d.slug ? '' : d.slug); if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
+                  <span>{expandedDomain === d.slug ? '▾ ' : '▸ '}{d.name}</span>
+                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                  <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
+                </button>
+                {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
+                  <button key={pt.slug} className="domain-row kp-row"
+                    onClick={() => { setMode('kp'); void load('kp', undefined, pt.slug); }}>
+                    <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
+                    <span className="muted">{pt.done}/{pt.total} · 掌握度 {Math.round(pt.mastery * 100)}%</span>
+                  </button>
+                ))}
+              </div>
             ))}
           </aside>
         )}
@@ -767,6 +779,27 @@ function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: 
   );
 }
 
+function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: string) => void }) {
+  const [groups, setGroups] = useState<{ slug: string; name: string; wrongCount: number; lastWrongAt: string }[]>([]);
+  useEffect(() => {
+    api<{ wrongGroups: typeof groups }>('/api/quiz/overview').then((d) => setGroups(d.wrongGroups ?? [])).catch(() => setGroups([]));
+  }, []);
+  if (groups.length === 0) return null;
+  return (
+    <div className="panel">
+      <h3>错题本（按知识点分组，最近答错优先）</h3>
+      <ul className="tasks">
+        {groups.map((g) => (
+          <li key={g.slug}>
+            <span>{g.name} · 错题 {g.wrongCount} 道 · 最近答错 {g.lastWrongAt}</span>
+            <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>定向攻坚</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
@@ -959,7 +992,8 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : '操作失败'); }
   };
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
-  const go = (next: View, kpSlug?: string) => {
+  const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
+  const go = (next: View, kpSlug?: string, modePreset?: string) => { setQuizModePreset(modePreset);
     setQuizKp(kpSlug ?? null);
     setView(LEGACY_VIEW[next] ?? next);
     setNavOpen(false);
@@ -1141,7 +1175,7 @@ export default function App() {
         <button onClick={() => go('report')}>去改密码</button></div>
       )}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
-      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} username={user.username} />}
+      {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
       {view === 'cards' && <CardsView />}
       {view === 'simulation' && <SimulationView focus={focus} />}
@@ -1152,12 +1186,15 @@ export default function App() {
         <section>
           <div className="panel">
             <h2>错题复习</h2>
-            <p className="muted">错题重做、记忆卡到期与薄弱回炉集中在这里，记忆卡不再单独占菜单。</p>
-            <div className="toolbar">
-              <button className="ghost" onClick={() => go('quiz')}>错题重做 / 混合复测（刷题页选模式）</button>
+            <p className="muted">错题本（最近答错优先）、记忆卡（到期队列，四档评分，先回忆原理后看选项）、薄弱回炉（变式验证）三区集中在这里。</p>
+            <div className="toolbar" aria-label="错题复习三区">
+              <button className="ghost" onClick={() => go('quiz', undefined, 'wrong')}>错题本：错题攻坚</button>
+              <button className="ghost" onClick={() => go('quiz', undefined, 'variant')}>薄弱回炉：变式验证</button>
               <button className="ghost" onClick={() => go('knowledge')}>薄弱知识点精讲</button>
             </div>
+            <p className="muted">复习完成率与遗忘率以到期卡清零情况为准，样本不足时不编造指标。</p>
           </div>
+          <WrongGroups go={go} />
           <CardsView />
         </section>
       )}

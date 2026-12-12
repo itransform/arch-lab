@@ -215,7 +215,27 @@ export function quizOverview(db: Db, userId: number) {
     `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a WHERE a.user_id = ? AND a.correct = 0
      AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)`,
   ).get(userId) as { n: number };
+  const points = db.prepare(
+    `SELECT kp.slug, kp.name, d.slug AS domainSlug,
+       (SELECT COUNT(*) FROM questions q WHERE q.kp_id = kp.id AND q.review_status = 'approved') AS total,
+       (SELECT COUNT(DISTINCT a.question_id) FROM attempts a JOIN questions q ON q.id = a.question_id
+        WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND a.user_id = ?) AS done,
+       COALESCE((SELECT m.mastery FROM kp_mastery m WHERE m.kp_id = kp.id AND m.user_id = ?), 0) AS mastery,
+       EXISTS (SELECT 1 FROM review_cards rc WHERE rc.user_id = ? AND rc.kp_id = kp.id
+         AND rc.next_review_at <= datetime('now')) AS retestDue
+     FROM knowledge_points kp JOIN knowledge_domains d ON d.id = kp.domain_id
+     ORDER BY d.sort_order, kp.sort_order`,
+  ).all(userId, userId, userId);
+  const wrongGroups = db.prepare(
+    `SELECT kp.slug, kp.name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
+     FROM attempts a JOIN questions q ON q.id = a.question_id JOIN knowledge_points kp ON kp.id = q.kp_id
+     WHERE a.user_id = ? AND a.correct = 0
+       AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
+     GROUP BY kp.id ORDER BY lastWrongAt DESC`,
+  ).all(userId);
   return {
+    wrongGroups,
+    points,
     domains: domains.map((d) => ({
       ...d,
       accuracy: d.attempts > 0 ? d.correct / d.attempts : null,
