@@ -518,6 +518,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           )}
           <p className="muted hint-keys">键盘：1-4 或 A-D 选答 · Enter 提交/下一题</p>
         </article>
+        <div className="quiz-right-col">
         {!focus && overview && (
           <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
             <strong>复习优先级</strong>
@@ -546,6 +547,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           extra={batch ? <p className="muted"><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total}</p> : undefined}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
           submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        </div>
         </div>
       )}
     </section>
