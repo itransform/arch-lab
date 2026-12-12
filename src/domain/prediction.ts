@@ -40,7 +40,7 @@ export interface SubjectPrediction {
 }
 
 const clampScore = (v: number) => Math.max(0, Math.min(FULL_SCORE, v));
-const round1 = (v: number) => Math.round(v * 10) / 10;
+const round1 = (v: number) => Math.round(v);
 
 /**
  * 纯函数：由加权分量合成区间预测。
@@ -91,6 +91,11 @@ export function predictFromComponents(
     components: usable.map((c) => ({ ...c, score: round1(clampScore(c.score)) })),
     suggestions,
   };
+}
+
+function insufficient(subject: SubjectPrediction['subject'], label: string, sampleSize: number, message: string): SubjectPrediction {
+  return { subject, label, score: null, low: 0, high: FULL_SCORE, confidence: 'insufficient',
+    confidenceLabel: '样本不足，暂不预测', sampleSize, passOutlook: message, components: [], suggestions: [message] };
 }
 
 /** 近期加权正确率：半衰期 14 天，返回折算分与有效样本。 */
@@ -181,7 +186,17 @@ export function predictScores(db: Db, userId: number) {
   }
   const compSim = simComponent(db, userId, 'comprehensive', 0.3);
   if (compSim) comprehensiveComponents.push(compSim);
-  const comprehensive = predictFromComponents(
+  const distinct = db.prepare(
+    `SELECT COUNT(DISTINCT a.question_id) AS n, COUNT(DISTINCT kp.domain_id) AS domains
+     FROM attempts a JOIN questions q ON q.id = a.question_id
+     LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
+     WHERE a.user_id = ? AND q.review_status = 'approved'`,
+  ).get(userId) as { n: number; domains: number };
+  const compUnlocked = (distinct.n >= 30 && distinct.domains >= 5) || !!compSim;
+  const comprehensive = !compUnlocked
+    ? insufficient('comprehensive', '综合知识', distinct.n,
+        `样本不足，暂不预测。已答 ${distinct.n}/30 题，还差 ${Math.max(0, 30 - distinct.n)} 题，需覆盖至少 5 个知识域，当前 ${distinct.domains} 个，或完成 1 次综合模拟后解锁。`)
+    : predictFromComponents(
     'comprehensive', '综合知识', comprehensiveComponents,
     [
       ...(weak.length
@@ -217,7 +232,10 @@ export function predictScores(db: Db, userId: number) {
       score: avgMastery * FULL_SCORE, weight: 0.15, sampleSize: masteryValues.length * 2,
     });
   }
-  const casePrediction = predictFromComponents(
+  const casePrediction = !(drills.length >= 3 || caseSim)
+    ? insufficient('case', '案例分析', drills.length,
+        `样本不足，暂不预测。已完成 ${drills.length}/3 道案例题，还差 ${Math.max(0, 3 - drills.length)} 道，或完成 1 次案例模拟后解锁。`)
+    : predictFromComponents(
     'case', '案例分析', caseComponents,
     drills.length
       ? ['对照参考要点复盘遗漏子问题，案例分主要丢在要点不全与缺少量化。']
@@ -248,7 +266,10 @@ export function predictScores(db: Db, userId: number) {
   }
   const essaySim = simComponent(db, userId, 'essay', 0.4);
   if (essaySim) essayComponents.push(essaySim);
-  const essay = predictFromComponents(
+  const essay = !(reviews.length >= 1 || essaySim)
+    ? insufficient('essay', '论文', reviews.length,
+        '样本不足，暂不预测。完成至少 1 篇完整论文并评分后解锁。')
+    : predictFromComponents(
     'essay', '论文', essayComponents,
     reviews.length
       ? ['准备 2-3 个可复用的项目素材，摘要与量化效果提前打磨成模板。']

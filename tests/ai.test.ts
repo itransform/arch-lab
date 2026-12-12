@@ -395,8 +395,8 @@ describe('三科分数预测', () => {
     }
     const prediction = predictScores(db, member.id);
     const comprehensive = prediction.subjects[0];
-    expect(comprehensive.score).not.toBeNull();
-    expect(comprehensive.score!).toBeGreaterThan(45);
+    expect(comprehensive.score).toBeNull();
+    expect(comprehensive.confidence).toBe('insufficient');
     expect(prediction.subjects[1].confidence).toBe('insufficient');
     expect(prediction.subjects[2].score).toBeNull();
     // 其他用户不受影响。
