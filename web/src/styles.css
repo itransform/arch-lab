@@ -457,6 +457,14 @@ select:disabled { opacity: .5; cursor: not-allowed; }
 .flow-step { padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); font-size:13px; }
 .flow-step.done { color:var(--accent-hover); border-color:var(--badge-border); background:var(--accent-soft); }
 
+/* 自有模态确认（替代原生 confirm） */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(18, 28, 23, .45); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+.modal-card { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); max-width: 420px; width: 100%; padding: 20px 22px; }
+.modal-card h3 { margin: 0 0 8px; }
+.modal-card p { color: var(--ink-2); line-height: 1.65; }
+.modal-actions { justify-content: flex-end; margin-top: 16px; }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
 
 /* 自有下拉（替代原生 select 展开列表） */
 .arch-select { position: relative; display: inline-block; min-width: 160px; }

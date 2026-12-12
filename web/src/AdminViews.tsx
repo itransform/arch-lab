@@ -2,6 +2,7 @@
 // Copyright (c) 2026 lutao. All rights reserved.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 
 /** M4 管理视图：题库管理、导入、审核（仅管理员可见）与个人进度导入导出。 */
@@ -157,6 +158,7 @@ function EditForm({
 }
 
 export function BankView() {
+  const { confirm, dialog } = useConfirm();
   const [questions, setQuestions] = useState<BankQuestion[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<{
@@ -209,13 +211,14 @@ export function BankView() {
   };
 
   const remove = async (id: number) => {
-    if (!window.confirm(`确定删除题目 #${id}？相关答题记录将一并删除。`)) return;
+    if (!(await confirm({ title: '删除题目', message: `确定删除题目 #${id}？相关答题记录将一并删除，不可恢复。`, confirmLabel: '删除', danger: true }))) return;
     await api(`/api/admin/bank/questions/${id}`, { method: 'DELETE' });
     await load();
   };
 
   return (
     <section>
+      {dialog}
       <h2>题库管理</h2>
       {stats && (
         <div className="cards">
@@ -628,6 +631,7 @@ export function ProgressView() {
 
 interface ManagedUser { id:number; username:string; displayName:string; role:string; status:string; lastLoginAt:string|null; mustChangePassword?:boolean }
 export function UsersView() {
+  const { confirm, dialog } = useConfirm();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [logs, setLogs] = useState<{id:number;action:string;actor:string|null;detail:string;createdAt:string}[]>([]);
   const [msg, setMsg] = useState('');
@@ -644,7 +648,7 @@ export function UsersView() {
     setMsg('已更新。'); void refresh();
   };
   const reset = async (id: number, name: string) => {
-    if (!window.confirm(`重置 ${name} 的密码？其全部会话与令牌将失效。`)) return;
+    if (!(await confirm({ title: '重置密码', message: `重置 ${name} 的密码？将生成临时密码，其全部会话与移动令牌立即失效，首登强制改密。`, confirmLabel: '重置', danger: true }))) return;
     const r = await api<{ temporaryPassword: string }>(`/api/admin/users/${id}/reset-password`, { method: 'POST' });
     setMsg(`临时密码（只显示一次，请线下转交）：${r.temporaryPassword}，首登强制改密。`);
     void refresh();
@@ -656,6 +660,7 @@ export function UsersView() {
   };
   return (
     <section>
+      {dialog}
       <h2>用户管理（管理员）</h2>
       {msg && <p className="hint">{msg}</p>}
       <div className="toolbar"><button onClick={() => void invite()}>生成邀请码</button></div>
