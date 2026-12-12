@@ -440,6 +440,7 @@ function QuizView({
   const [flagOpen, setFlagOpen] = useState(false);
   const [flagReason, setFlagReason] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
+  const [confirmSubmit, setConfirmSubmit] = useState<number | null>(null);
   const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
@@ -543,11 +544,12 @@ function QuizView({
         ? Math.min(session.index + 1, session.questions.length - 1) : session.index,
     });
   };
-  const submitBatch = async () => {
+  const submitBatch = async (confirmed = false) => {
     if (!session) return;
     const answered = session.questions.filter((q) => (session.selected[q.id]?.length ?? 0) > 0).length;
     const unanswered = session.questions.length - answered;
-    if (unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未答，确认交卷？`)) return;
+    if (unanswered > 0 && !confirmed) { setConfirmSubmit(unanswered); return; }
+    setConfirmSubmit(null);
     setBusy(true); setError('');
     try {
       const res = await api.request<{ results: (AnswerResult & { questionId: number })[] }>(
@@ -714,6 +716,18 @@ function QuizView({
   const shownResult = examMode && !session.submitted ? undefined : result;
   return (
     <section>
+      {confirmSubmit !== null && (
+        <div className="m-modal-backdrop" onClick={() => setConfirmSubmit(null)}>
+          <div className="m-modal-card" role="alertdialog" aria-modal="true" aria-label="确认交卷" onClick={(e) => e.stopPropagation()}>
+            <h3>确认交卷</h3>
+            <p>还有 {confirmSubmit} 题未答。交卷后不可修改，未答题目不计分，将揭示全部解析。</p>
+            <div className="m-row">
+              <button className="m-ghost" onClick={() => setConfirmSubmit(null)}>取消</button>
+              <button className="m-primary" onClick={() => void submitBatch(true)}>交卷</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="m-meta">
         <span className={question.badge.unverified ? 'm-badge warn' : 'm-badge'}>{question.badge.text}</span>
         <span className="m-muted">{session.index + 1} / {session.questions.length} · 已答 {doneCount}</span>

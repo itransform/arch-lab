@@ -6,6 +6,7 @@ import { CaseView, EssayView, PapersView, SimulationView } from './ExamViews.js'
 import { BankView, ImportView, ProgressView, ReviewView, UsersView } from './AdminViews.js';
 import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Prediction } from './AiViews.js';
 import { NavIcon, type IconName } from './icons.js';
+import { useConfirm } from './ConfirmDialog.js';
 
 type ThemePref = 'light' | 'dark' | 'system';
 const THEME_KEY = 'archlab-theme';
@@ -73,6 +74,7 @@ type View =
 
 
 function QuizView({ initialKp, focus, username }: { initialKp: string | null; focus: boolean; username: string }) {
+  const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
   const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
   const [domainSlug, setDomainSlug] = useState('');
@@ -239,7 +241,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   };
   const submitBatch = async () => {
     const unanswered = questions.length - answeredCount;
-    if (unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未答，确认交卷？未答不计分。`)) return;
+    if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答。交卷后不可修改，未答题目不计分，将揭示全部解析。`, confirmLabel: '交卷' }))) return;
     if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
@@ -271,6 +273,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
 
   return (
     <section>
+      {dialog}
       {!focus && (
         <div className="toolbar">
           <select value={mode} onChange={(e) => { setMode(e.target.value); void load(e.target.value); }}>
