@@ -616,4 +616,21 @@ SET back = substr(front, instr(front, char(10) || 'A. ') + 1) || char(10) || cha
 WHERE source = 'wrong' AND instr(front, char(10) || 'A. ') > 0;
 `,
   },
+  {
+    version: 11,
+    name: 'content-batch1-disputed-and-explanation-notes',
+    sql: `
+-- 内容批次第一批定向同步：4 道答案存疑题转 disputed（不进组卷），
+-- 61 道补写解析补 source_note 标注。只动这批题，不回滚用户其他审核变更。
+UPDATE questions
+SET review_status = 'disputed',
+    source_note = CASE WHEN source_note LIKE '%答案存疑%' THEN source_note
+      ELSE source_note || '；答案存疑（解析补写时发现口径冲突），待审核确认' END
+WHERE content_key IN ('past-2024-spring-24','past-2024-spring-26','past-2024-spring-38','past-2024-spring-62');
+UPDATE questions
+SET source_note = source_note || '；解析为自编补写（AI 辅助待审核）'
+WHERE content_key IN ('past-2024-spring-1','past-2024-spring-10','past-2024-spring-11','past-2024-spring-12','past-2024-spring-14','past-2024-spring-15','past-2024-spring-16','past-2024-spring-17','past-2024-spring-18','past-2024-spring-19','past-2024-spring-2','past-2024-spring-20','past-2024-spring-21','past-2024-spring-22','past-2024-spring-23','past-2024-spring-24','past-2024-spring-25','past-2024-spring-26','past-2024-spring-27','past-2024-spring-28','past-2024-spring-29','past-2024-spring-3','past-2024-spring-30','past-2024-spring-31','past-2024-spring-32','past-2024-spring-33','past-2024-spring-34','past-2024-spring-35','past-2024-spring-36','past-2024-spring-37','past-2024-spring-38','past-2024-spring-39','past-2024-spring-4','past-2024-spring-40','past-2024-spring-41','past-2024-spring-42','past-2024-spring-43','past-2024-spring-44','past-2024-spring-45','past-2024-spring-46','past-2024-spring-47','past-2024-spring-48','past-2024-spring-49','past-2024-spring-5','past-2024-spring-50','past-2024-spring-51','past-2024-spring-52','past-2024-spring-53','past-2024-spring-54','past-2024-spring-55','past-2024-spring-56','past-2024-spring-57','past-2024-spring-58','past-2024-spring-59','past-2024-spring-6','past-2024-spring-60','past-2024-spring-61','past-2024-spring-62','past-2024-spring-7','past-2024-spring-8','past-2024-spring-9')
+  AND source_note NOT LIKE '%AI 辅助待审核%';
+`,
+  },
 ];
