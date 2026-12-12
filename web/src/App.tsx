@@ -126,7 +126,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [overview, setOverview] = useState<{
-    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
+    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null; attempts?: number }[];
     weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
@@ -377,7 +377,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         </div>
       )}
       {!focus && (
-        <div className="mode-cards" role="group" aria-label="刷题模式选择">
+        <div className="mode-cards layout-cards" role="group" aria-label="刷题模式选择">
           {([
             ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
             ['sequence', '顺序刷题', '按知识点顺序，未做优先'],
@@ -413,7 +413,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 <button className="domain-row" aria-expanded={expandedDomain === d.slug}
                   onClick={() => { setExpandedDomain(expandedDomain === d.slug ? '' : d.slug); if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
                   <span>{expandedDomain === d.slug ? '▾ ' : '▸ '}{d.name}</span>
-                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : (d.attempts ?? d.done) < 5 ? '样本少' : `${Math.round(d.accuracy * 100)}%`}</span>
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
                 </button>
                 {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
