@@ -203,7 +203,7 @@ describe('导入与审核流转', () => {
     if (!created.ok) throw new Error('create failed');
     const qid = created.question.id;
     flagQuestion(db, member.id, qid, '答案可能有误');
-    expect(listBankQuestions(db, { status: 'disputed' }).total).toBe(15); // 14 道导入审计存疑 + 本题
+    expect(listBankQuestions(db, { status: 'disputed' }).total).toBe(19); // 18 道存疑（14 导入审计+4 解析补写）+ 本题
     expect(
       quizSession(db, member.id, { mode: 'mixed', count: 50 }).some((q) => q.id === qid),
     ).toBe(false);
