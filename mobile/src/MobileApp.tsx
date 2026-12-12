@@ -230,7 +230,7 @@ export default function MobileApp() {
         {view === 'report' && (
           <section className="m-panel">
             <h2>学习报告</h2>
-            <p className="m-muted">三科预估、成就、画像与趋势在 PC 学习报告查看完整版；App 今日页显示倒计时与预估摘要，数据同账号同步。</p>
+            <p className="m-muted">三科预估区间与置信、薄弱知识点与倒计时在今日页同源呈现（样本不足不预测）；完整趋势与成就在 PC 学习报告，数据同账号同步。</p>
             <button className="m-primary m-block" onClick={() => setView('today')}>看今日摘要</button>
             <button className="m-ghost m-block" onClick={() => setView('settings')}>账号与改密码</button>
           </section>
@@ -405,6 +405,10 @@ function TodayView({
         <div className="m-panel">
           <strong>今日防遗忘流程</strong>
           <p className="m-muted">{data.todayFlow.map((f) => `${f.done ? '✓' : '○'} ${f.title}（${f.count}）`).join(' → ')}</p>
+          <button className="m-ghost m-block" onClick={goCards}>1 到期复习</button>
+          <button className="m-ghost m-block" onClick={goContinue}>2 错题/薄弱回炉</button>
+          <button className="m-ghost m-block" onClick={goContinue}>3 新精讲（刷题页知识点）</button>
+          <button className="m-ghost m-block" onClick={goContinue}>4 混合复测</button>
           {data.reviewDue > 0 && <p className="m-muted">到期复习未清零，建议先复习再学新内容（不硬锁）。</p>}
         </div>
       )}
