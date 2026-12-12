@@ -91,7 +91,7 @@ const LEGACY_VIEW: Partial<Record<View, View>> = {
 const VIEW_ROUTE: Partial<Record<View, string>> = {
   dashboard: '#/today', quiz: '#/practice', knowledge: '#/lessons', wrongreview: '#/review',
   simulation: '#/exam', comprehensive: '#/subjects/general', casesubject: '#/subjects/case',
-  essaysubject: '#/subjects/essay', papers: '#/papers', report: '#/report', settings: '#/settings/bank',
+  essaysubject: '#/subjects/essay', papers: '#/past-exam', report: '#/report', settings: '#/settings/bank',
 };
 const ROUTE_VIEW: Record<string, View> = Object.fromEntries(
   Object.entries(VIEW_ROUTE).map(([v, r]) => [r, v as View]),
@@ -99,7 +99,9 @@ const ROUTE_VIEW: Record<string, View> = Object.fromEntries(
 ROUTE_VIEW['#/settings/ai'] = 'settings';
 ROUTE_VIEW['#/settings/users'] = 'settings';
 function viewFromHash(): View {
-  return ROUTE_VIEW[window.location.hash] ?? 'dashboard';
+  const hash = window.location.hash.split('?')[0];
+  const legacy: Record<string, View> = { '#dashboard': 'dashboard', '#quiz': 'quiz', '#knowledge': 'knowledge' };
+  return ROUTE_VIEW[hash] ?? legacy[hash] ?? 'dashboard';
 }
 
 function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
