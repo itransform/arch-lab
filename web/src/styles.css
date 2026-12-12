@@ -556,3 +556,7 @@ input, textarea { max-width: 720px; }
 @media (max-width: 1400px) { .sim-layout { grid-template-columns: minmax(540px, 1fr) 280px; } }
 .cards, .prediction-grid { align-items: start; }
 .panel { padding: 18px; }
+
+/* 精讲详情字体配图与阅读限宽 */
+.diagram { max-width: 720px; display: block; margin: 12px auto; height: auto; }
+.lesson-body, .reading { max-width: 840px; margin: 0 auto; font-size: 16px; line-height: 1.75; }
