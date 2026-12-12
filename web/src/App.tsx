@@ -801,6 +801,7 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
   const [groups, setGroups] = useState<{ slug: string; name: string; wrongCount: number; lastWrongAt: string }[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => {
     api<{ wrongGroups: typeof groups }>('/api/quiz/overview').then((d) => setGroups(d.wrongGroups ?? [])).catch(() => setGroups([]));
   }, []);
@@ -811,7 +812,8 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
       <ul className="tasks">
         {groups.slice((page - 1) * pageSize, page * pageSize).map((g) => (
           <li key={g.slug}>
-            <span>{g.name} · 错题 {g.wrongCount} 道 · 最近答错 {g.lastWrongAt}</span>
+            <button className="ghost small" aria-expanded={!collapsed.has(g.slug)} onClick={() => setCollapsed((prev) => { const n = new Set(prev); if (n.has(g.slug)) n.delete(g.slug); else n.add(g.slug); return n; })}>{collapsed.has(g.slug) ? '展开' : '折叠'}</button>
+            <span>{g.name} · 错题 {g.wrongCount} 道{collapsed.has(g.slug) ? '' : ` · 最近答错 ${g.lastWrongAt}`}</span>
             <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>定向攻坚</button>
           </li>
         ))}

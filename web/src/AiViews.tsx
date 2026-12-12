@@ -164,7 +164,7 @@ export function InsightView() {
       <h2>AI 辅导与诊断</h2>
       {status?.mock && (
         <p className="hint">
-          当前未配置模型，以下功能返回演示数据且不会保存。管理员可在「AI 设置」中添加 provider 并激活。
+          当前未配置模型，以下功能返回演示数据且不会保存。管理员可在 <a href="#/settings/ai">AI 设置</a> 中添加 provider 并激活。
         </p>
       )}
       {status && !status.mock && (
