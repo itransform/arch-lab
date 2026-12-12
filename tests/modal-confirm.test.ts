@@ -39,3 +39,16 @@ describe('自有模态确认与继续作答', () => {
     expect(active.startedAt).toBeTruthy();
   });
 });
+
+describe('模态焦点与深色变量（PR #13 复测修复）', () => {
+  it('默认聚焦取消、Tab 焦点陷阱、移动端弹窗用 --surface/--ink', () => {
+    const dialog = readFileSync('web/src/ConfirmDialog.tsx', 'utf8');
+    expect(dialog).toContain('cancelRef.current?.focus()');
+    expect(dialog).not.toContain('confirmRef.current?.focus()');
+    expect(dialog).toContain("e.key === 'Tab'");
+    expect(dialog).toContain('shiftKey');
+    const css = readFileSync('mobile/src/mobile.css', 'utf8');
+    expect(css).toContain('.m-modal-card { background: var(--surface); color: var(--ink);');
+    expect(css).not.toContain('--m-surface');
+  });
+});
