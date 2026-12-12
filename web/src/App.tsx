@@ -807,10 +807,11 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
             ))}
           </div>
           {data.reviewDue > 0 && <p className="hint">到期复习还没清零，建议先复习再学新内容（不硬锁）。</p>}
-          <div className="toolbar">
-            <button className="ghost small" onClick={() => go('cards')}>到期复习</button>
-            <button className="ghost small" onClick={() => go('quiz')}>错题回炉/混合复测</button>
-            <button className="ghost small" onClick={() => go('knowledge')}>新精讲</button>
+          <div className="toolbar" aria-label="今日任务流直达">
+            <button className="ghost small" onClick={() => go('wrongreview')}>1 到期复习</button>
+            <button className="ghost small" onClick={() => go('quiz')}>2 错题/薄弱回炉</button>
+            <button className="ghost small" onClick={() => go('knowledge')}>3 新精讲</button>
+            <button className="ghost small" onClick={() => go('quiz')}>4 混合复测</button>
           </div>
         </div>
       )}
@@ -827,7 +828,12 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
           ))}
         </ul>
       </div>
-      {data.prediction && !focus && <PredictionCard prediction={data.prediction} />}
+      {data.prediction && !focus && (
+        <div onClick={() => go('report')} role="button" tabIndex={0} aria-label="三科预估摘要，查看学习报告"
+          onKeyDown={(e) => { if (e.key === 'Enter') go('report'); }}>
+          <PredictionCard prediction={data.prediction} />
+        </div>
+      )}
       {!focus && (
         <div className="panel">
           <h3>AI 辅导</h3>
