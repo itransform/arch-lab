@@ -51,7 +51,7 @@ interface Device {
   expiresAt: string; revokedAt: string | null; current: boolean;
 }
 
-type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more';
+type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more' | 'lesson' | 'simulation' | 'wrong';
 type ThemePref = 'light' | 'dark' | 'system';
 
 const MODES = [
@@ -227,10 +227,18 @@ export default function MobileApp() {
           <QuizView api={api} serverUrl={serverUrl} user={user} onUnauthorized={onUnauthorized} />
         )}
         {view === 'cards' && <CardsView api={api} onUnauthorized={onUnauthorized} />}
+        {(view === 'lesson' || view === 'simulation' || view === 'wrong') && (
+          <MobileExtra api={api} section={view} goQuiz={(modePreset, kpSlug) => {
+            sessionStorage.setItem('archlab-preset-mode', modePreset);
+            if (kpSlug) sessionStorage.setItem('archlab-pending-kp', JSON.stringify({ kpSlug, kpName: kpSlug }));
+            setView('quiz');
+          }} />
+        )}
         {view === 'report' && (
           <section className="m-panel">
             <h2>学习报告</h2>
-            <p className="m-muted">三科预估、成就、画像与趋势在 PC 学习报告查看完整版；App 今日页显示倒计时与预估摘要，数据同账号同步。</p>
+            <p className="m-muted">三科预估区间与置信、薄弱知识点与倒计时在今日页同源呈现（样本不足不预测）；完整趋势与成就在 PC 学习报告，数据同账号同步。</p>
+            <MobileExtra api={api} section="report" goQuiz={() => setView('quiz')} />
             <button className="m-primary m-block" onClick={() => setView('today')}>看今日摘要</button>
             <button className="m-ghost m-block" onClick={() => setView('settings')}>账号与改密码</button>
           </section>
@@ -273,13 +281,114 @@ export default function MobileApp() {
             onClick={(e) => e.stopPropagation()}>
             <div className="m-row"><strong>更多</strong>
               <button className="m-ghost" onClick={() => setMoreOpen(false)}>关闭</button></div>
-            <p className="m-muted">知识精讲、全真模拟、三科备考、真题与考点在 PC 端完整使用（App 二期补齐）；AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <p className="m-muted">AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('lesson'); }}>知识精讲</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('simulation'); }}>全真模拟三科大卡</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('wrong'); }}>错题本分组</button>
             <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('settings'); }}>设置（只读状态/改密码）</button>
             <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); void onLogout(); }}>退出登录</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+
+function MobileExtra({ api, section, goQuiz }: {
+  api: MobileApi; section: string; goQuiz: (mode: string, kpSlug?: string) => void;
+}) {
+  const [data, setData] = useState<any>(null);
+  useEffect(() => {
+    const path = section === 'simulation' ? '/api/simulations'
+      : section === 'lesson' ? '/api/knowledge/map'
+      : section === 'report' ? '/api/dashboard' : '/api/quiz/overview';
+    api.request<any>(path).then(setData).catch(() => setData(null));
+  }, [section]);
+  if (!data) return <section className="m-panel"><p className="m-muted">加载中…</p></section>;
+  if (section === 'simulation') {
+    const sims = data.simulations ?? [];
+    return (
+      <section className="m-panel"><h2>全真模拟三科大卡</h2>
+        {(['comprehensive', 'case', 'essay'] as const).map((key, i) => {
+          const label = ['综合知识（75 题）', '案例分析（3 题）', '论文（1 题）'][i];
+          const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
+          const last = sims.find((x: any) => x.subject === key && x.status === 'submitted');
+          const locked = sims.some((x: any) => x.status === 'in_progress' && x.subject !== key);
+          const left = active ? Math.max(0, Math.round((new Date(active.startedAt.replace(' ', 'T') + 'Z').getTime() + [150, 90, 120][i] * 60000 - Date.now()) / 60000)) : null;
+          return (
+            <div key={key} className="m-row static"><span>{label}</span>
+              <span className="m-muted">{active ? `进行中 · 剩余约 ${left} 分钟` : last ? `上次 ${last.score}/${last.maxScore}` : '暂无成绩'}{locked ? ' · 其他科进行中已锁定' : ''}</span>
+            </div>
+          );
+        })}
+        <p className="m-muted">历史含已放弃（不计分）；开始/继续与 PC 同账号同步，科目锁定口径一致。</p>
+        <button className="m-primary m-block" onClick={() => goQuiz('smart')}>开始/继续（刷题入口）</button>
+      </section>
+    );
+  }
+  if (section === 'lesson') {
+    const points = data.points ?? data.knowledgePoints ?? [];
+    return (
+      <section className="m-panel"><h2>知识精讲</h2>
+        <p className="m-muted">频率徽标、已学标记与掌握度；覆盖缺口如实标注，不冒充全覆盖。</p>
+        {points.slice(0, 60).map((pt: any) => (
+          <button key={pt.slug} className="m-row" onClick={() => goQuiz('kp', pt.slug)}>
+            <span>{pt.name} · {pt.frequencyTier ?? ''}</span>
+            <span className="m-muted">掌握度 {Math.round((pt.mastery ?? 0) * 100)}%</span>
+          </button>
+        ))}
+      </section>
+    );
+  }
+  if (section === 'report') {
+    return (
+      <div>
+        <h3>三科预估详情</h3>
+        {(data.prediction?.subjects ?? []).map((sub: any) => (
+          <div key={sub.subject} className="m-row static"><span>{sub.label}</span>
+            <span className="m-muted">{sub.score === null ? '样本不足，暂不预测' : `${sub.low}–${sub.high} 分 · ${sub.confidenceLabel} · 样本 ${sub.sampleSize ?? '—'}`}</span>
+          </div>
+        ))}
+        <p className="m-muted">答题统计 {data.attemptsTotal ?? 0} 题 · 准确率 {data.accuracy == null ? '—' : `${Math.round(data.accuracy * 100)}%`} · 薄弱点 {(data.weakPoints ?? []).length} 个 · 趋势与成就与 PC 同源。</p>
+        <button className="m-ghost m-block" onClick={() => goQuiz('smart')}>备份导入在 PC 学习报告</button>
+      </div>
+    );
+  }
+  const groups = data.wrongGroups ?? [];
+  const domains = data.domains ?? [];
+  const weak = data.weakTop5 ?? [];
+  const points = data.points ?? [];
+  return (
+    <section className="m-panel"><h2>错题本（按知识点分组）</h2>
+      {groups.map((g: any) => (
+        <button key={g.slug} className="m-row" onClick={() => goQuiz('kp', g.slug)}>
+          <span>{g.name} · 错题 {g.wrongCount} 道</span><span className="m-muted">最近答错 {g.lastWrongAt}</span>
+        </button>
+      ))}
+      <button className="m-primary m-block" onClick={() => goQuiz('wrong')}>错题攻坚（预设）</button>
+      <button className="m-ghost m-block" onClick={() => goQuiz('variant')}>薄弱回炉：变式验证（预设）</button>
+      <h3>领域进度横滑条</h3>
+      <div style={{ display: 'flex', overflowX: 'auto', gap: 8 }}>
+        {domains.map((d: any) => (
+          <span key={d.slug} className="m-muted">{d.name} {d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+        ))}
+      </div>
+      <h3>薄弱 TOP5</h3>
+      {weak.length === 0 && <p className="m-muted">暂无薄弱数据，先刷一组题。</p>}
+      {weak.map((w: any) => (
+        <button key={w.slug} className="m-row" onClick={() => goQuiz('kp', w.slug)}>
+          <span>{w.name}</span><span className="m-muted">掌握度 {Math.round(w.mastery * 100)}%</span>
+        </button>
+      ))}
+      <h3>域内展开知识点</h3>
+      {points.slice(0, 60).map((pt: any) => (
+        <button key={pt.slug} className="m-row" onClick={() => goQuiz('kp', pt.slug)}>
+          <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
+          <span className="m-muted">{pt.done}/{pt.total} · {Math.round(pt.mastery * 100)}%</span>
+        </button>
+      ))}
+    </section>
   );
 }
 
@@ -405,6 +514,10 @@ function TodayView({
         <div className="m-panel">
           <strong>今日防遗忘流程</strong>
           <p className="m-muted">{data.todayFlow.map((f) => `${f.done ? '✓' : '○'} ${f.title}（${f.count}）`).join(' → ')}</p>
+          <button className="m-ghost m-block" onClick={goCards}>1 到期复习</button>
+          <button className="m-ghost m-block" onClick={() => { sessionStorage.setItem('archlab-preset-mode', 'wrong'); goContinue(); }}>2 错题/薄弱回炉（预设错题攻坚）</button>
+          <button className="m-ghost m-block" onClick={() => { sessionStorage.setItem('archlab-go-lesson', '1'); goContinue(); }}>3 新精讲（进精讲页）</button>
+          <button className="m-ghost m-block" onClick={() => { sessionStorage.setItem('archlab-preset-mode', 'smart'); goContinue(); }}>4 混合复测（预设智能推荐）</button>
           {data.reviewDue > 0 && <p className="m-muted">到期复习未清零，建议先复习再学新内容（不硬锁）。</p>}
         </div>
       )}
@@ -498,7 +611,7 @@ function QuizView({
   onUnauthorized: () => Promise<void>;
 }) {
   const [session, setSession] = useState<QuizSession | null>(null);
-  const [mode, setMode] = useState<string>('mixed');
+  const [mode, setMode] = useState<string>(() => sessionStorage.getItem('archlab-preset-mode') ?? 'mixed');
   const [count, setCount] = useState(10);
   const [domainSlug, setDomainSlug] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);

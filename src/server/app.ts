@@ -103,6 +103,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (/^\/api\/diagrams\/[a-z0-9-]+\.svg$/.test(path)) return true;
     if (path === '/api/ai/explain' || path === '/api/ai/error-tags') return true;
     if (path === '/api/prediction') return true;
+    if (path === '/api/simulations' || path === '/api/simulations/active') return true;
+    if (/^\/api\/simulations\/\d+$/.test(path)) return method === 'GET';
+    if (/^\/api\/knowledge\/lessons\/[a-z0-9-]+$/.test(path)) return true;
     return false;
   };
 
