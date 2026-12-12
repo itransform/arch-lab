@@ -572,3 +572,9 @@ input, textarea { max-width: 720px; }
 .layout-reading { max-width: 840px; margin: 0 auto; }
 .layout-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
 .domain-progress { max-height: 70vh; overflow: auto; }
+
+/* 精讲图注与标题层级、解析六层 */
+figure figcaption { font-size: 13px; color: var(--muted); text-align: center; margin-top: 6px; }
+.lesson h2 { font-size: 26px; } .lesson h3 { font-size: 19px; } .lesson h4 { font-size: 16px; }
+.explain-memory { background: rgba(26,127,75,.12); padding: 8px 12px; border-radius: 8px; }
+.diagram { cursor: zoom-in; }
