@@ -612,7 +612,7 @@ export function ProgressView() {
 
   return (
     <section>
-      <h2>我的进度</h2>
+      <h2>进度备份与导入</h2>
       <div className="panel manual-card">
         <p className="muted">导出答题、收藏、记忆卡、掌握度与设置；导入时先预览、自动备份、只合并不清空。</p>
         <div className="toolbar">
@@ -633,6 +633,63 @@ export function ProgressView() {
         {message && <p className="hint">{message}</p>}
         {error && <p className="error">{error}</p>}
       </div>
+    </section>
+  );
+}
+
+interface ManagedUser { id:number; username:string; displayName:string; role:string; status:string; lastLoginAt:string|null; mustChangePassword?:boolean }
+export function UsersView() {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [logs, setLogs] = useState<{id:number;action:string;actor:string|null;detail:string;createdAt:string}[]>([]);
+  const [msg, setMsg] = useState('');
+  const refresh = useCallback(async () => {
+    const [u, a] = await Promise.all([
+      api<{ users: ManagedUser[] }>('/api/admin/users'),
+      api<{ logs: typeof logs }>('/api/admin/audit'),
+    ]);
+    setUsers(u.users); setLogs(a.logs);
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const patch = async (id: number, body: object) => {
+    await api(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    setMsg('已更新。'); void refresh();
+  };
+  const reset = async (id: number, name: string) => {
+    if (!window.confirm(`重置 ${name} 的密码？其全部会话与令牌将失效。`)) return;
+    const r = await api<{ temporaryPassword: string }>(`/api/admin/users/${id}/reset-password`, { method: 'POST' });
+    setMsg(`临时密码（只显示一次，请线下转交）：${r.temporaryPassword}，首登强制改密。`);
+    void refresh();
+  };
+  const invite = async () => {
+    const r = await api<{ code: string; expiresAt: string }>('/api/admin/invites', { method: 'POST', body: '{}' });
+    setMsg(`邀请码（只显示一次）：${r.code}，有效期至 ${r.expiresAt}。`);
+    void refresh();
+  };
+  return (
+    <section>
+      <h2>用户管理（管理员）</h2>
+      {msg && <p className="hint">{msg}</p>}
+      <div className="toolbar"><button onClick={() => void invite()}>生成邀请码</button></div>
+      <div className="panel"><ul className="tasks">
+        {users.map((u) => (
+          <li key={u.id}>
+            <span>{u.displayName || u.username} @{u.username} · {u.role === 'admin' ? '管理员' : '成员'} · {u.status === 'active' ? '启用' : '停用'}
+              {u.mustChangePassword ? ' · 待改临时密码' : ''} · 最近登录 {u.lastLoginAt ?? '从未'}</span>
+            <span className="toolbar">
+              <select value={u.role} onChange={(e) => void patch(u.id, { role: e.target.value })} aria-label="角色">
+                <option value="member">成员</option><option value="admin">管理员</option>
+              </select>
+              <button className="ghost small" onClick={() => void patch(u.id, { status: u.status === 'active' ? 'disabled' : 'active' })}>
+                {u.status === 'active' ? '停用' : '启用'}
+              </button>
+              <button className="ghost small" onClick={() => void reset(u.id, u.username)}>重置密码</button>
+            </span>
+          </li>
+        ))}
+      </ul></div>
+      <div className="panel"><h3>审计记录</h3><ul className="tasks">
+        {logs.slice(0, 50).map((l) => <li key={l.id}><span>{l.createdAt} · {l.actor ?? '系统'} · {l.action} {l.detail}</span></li>)}
+      </ul></div>
     </section>
   );
 }

@@ -131,3 +131,10 @@ h2 { font-size: 19px; margin: 22px 0 10px; font-weight: 600; line-height: 1.4; }
   border-radius: 10px; padding: 12px 4px; font-weight: 700;
 }
 .m-grade-row button:disabled { opacity: .45; }
+
+.m-select { appearance:none; -webkit-appearance:none; width:100%; min-height:48px; font:inherit; font-weight:500;
+  color:var(--ink); background:var(--surface); border:1px solid var(--border-strong, var(--border));
+  border-radius:10px; padding:10px 36px 10px 12px; }
+.m-freq { padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid; }
+.m-freq-high { color:#8a2f1d; background:#fbe9e2; } .m-freq-medium { color:#8a5a12; background:var(--warn-soft); }
+.m-freq-low { color:var(--accent); background:var(--accent-soft); } .m-freq-hotspot { color:#5b2a86; background:#efe6fb; }

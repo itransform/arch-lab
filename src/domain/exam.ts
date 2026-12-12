@@ -241,12 +241,29 @@ return row?? null;
 * 综合知识 75 题按知识域配额抽 approved 题，题量不足明确降级；
 * 案例抽 3 道 approved 案例材料；论文绑定 1 个题目。
 */
+export function activeSimulation(db: Db, userId: number) {
+  const row = db.prepare(
+    "SELECT * FROM simulations WHERE user_id = ? AND status = 'in_progress' ORDER BY id DESC LIMIT 1",
+  ).get(userId) as unknown as SimRow | undefined;
+  return row ? simView(db, row) : null;
+}
+export function abandonSimulation(db: Db, userId: number, simId: number):
+  { ok: true } | ExamError {
+  const sim = getOwnedSimulation(db, userId, simId);
+  if (!sim) return { error: 'not_found', status: 404 };
+  if (sim.status !== 'in_progress') return { error: 'already_submitted', status: 409 };
+  db.prepare("UPDATE simulations SET status = 'abandoned' WHERE id = ? AND user_id = ?")
+    .run(simId, userId);
+  return { ok: true };
+}
 export function startSimulation(
 db: Db,
 userId: number,
 subject: Subject,
 options: { essayTopic?: string} = {},
 ) {
+  const active = activeSimulation(db, userId);
+  if (active) return { error: 'simulation_in_progress', status: 409, simulation: active } as never;
 const run = db.transaction(() => {
 let degradedReason: string | null = null;
 const info = db

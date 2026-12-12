@@ -12,14 +12,17 @@ import { isNative, prefGet, prefRemove, prefSet, secureGet, secureRemove, secure
  */
 export const APP_VERSION = '1.0.0';
 
-interface User { id: number; username: string; displayName: string; role: string }
-interface WeakPoint { slug: string; name: string; mastery: number | null; attempts: number }
+interface User { id: number; username: string; displayName: string; role: string; mustChangePassword?: boolean }
+interface WeakPoint { slug: string; name: string; mastery: number | null; decayedMastery?: number | null; attempts: number; frequencyTier?: string; needsRetest?: boolean }
 interface PredictionSubject {
   subject: string; label: string; score: number | null; low: number; high: number;
   confidenceLabel: string;
 }
 interface Dashboard {
   todayAttempts: number; todayCorrect: number; reviewDue: number;
+  attemptsTotal?: number; accuracy?: number | null; lessonsStudied?: number; totalLessons?: number;
+  averageMastery?: number | null; daysToExam?: number | null;
+  todayFlow?: { key: string; title: string; count: number; done: boolean }[];
   weakPoints: WeakPoint[];
   prediction: { subjects: PredictionSubject[]; passScore: number };
 }
@@ -31,6 +34,7 @@ interface QuizQuestion {
 }
 interface AnswerResult {
   correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean;
+  structured?: { point: string; principle: string; correctWhy: string; wrongWhy: string[]; confusion: string; variantHint: string };
 }
 interface QuizSession {
   mode: string; count: number; domainSlug: string; kpSlug: string | null; kpName: string | null;
@@ -39,6 +43,7 @@ interface QuizSession {
   results: Record<number, AnswerResult>;
   clientIds: Record<number, string>;
   finished: boolean;
+  quizMode?: 'exam' | 'practice'; batchClientId?: string; submitted?: boolean;
 }
 interface ReviewCard { id: number; front: string; back: string; source: string; repetitions: number; lapses: number }
 interface Device {
@@ -55,6 +60,7 @@ const MODES = [
   { value: 'wrong', label: '错题重做' },
   { value: 'bookmark', label: '我的收藏' },
   { value: 'variant', label: '知识点变式' },
+  { value: 'retest', label: '混合复测' },
 ] as const;
 
 const sessionKey = (server: string, username: string) => `quiz:${server}:${username}`;
@@ -199,6 +205,7 @@ export default function MobileApp() {
         <strong>{lowKey ? '学习笔记' : 'ArchLab'}</strong>
         <span className="m-muted">{user.displayName || user.username}</span>
       </header>
+      {user.mustChangePassword && view !== 'settings' && <div className="m-offline">当前为临时密码，请到「我的」修改密码后继续使用。</div>}
       {offline && <div className="m-offline">当前离线：可看缓存与本轮题目，组卷/判分/AI 需联网。</div>}
       <main className="m-main">
         {view === 'today' && (
@@ -241,7 +248,7 @@ export default function MobileApp() {
           ['today', lowKey ? '概览' : '今日'],
           ['quiz', '刷题'],
           ['cards', '记忆卡'],
-          ['settings', '设置'],
+          ['settings', '我的'],
         ] as [View, string][]).map(([v, label]) => (
           <button key={v} className={view === v ? 'm-tab active' : 'm-tab'} onClick={() => setView(v)}>
             {label}
@@ -370,6 +377,13 @@ function TodayView({
       {hasSession && (
         <button className="m-primary m-block" onClick={goContinue}>继续未完成的一轮</button>
       )}
+      {data.todayFlow && (
+        <div className="m-panel">
+          <strong>今日防遗忘流程</strong>
+          <p className="m-muted">{data.todayFlow.map((f) => `${f.done ? '✓' : '○'} ${f.title}（${f.count}）`).join(' → ')}</p>
+          {data.reviewDue > 0 && <p className="m-muted">到期复习未清零，建议先复习再学新内容（不硬锁）。</p>}
+        </div>
+      )}
       <button className="m-ghost m-block" onClick={goCards}>
         复习到期记忆卡（{data.reviewDue} 张）
       </button>
@@ -377,9 +391,13 @@ function TodayView({
       {data.weakPoints.length === 0 && <p className="m-muted">暂无数据，先刷一组题。</p>}
       {data.weakPoints.map((p) => (
         <button key={p.slug} className="m-row" onClick={() => goQuiz(p.slug, p.name)}>
-          <span>{p.name}</span>
+          <span>{p.name}{' '}
+            <span className={`m-freq m-freq-${p.frequencyTier ?? 'low'}`}>
+              {p.frequencyTier === 'high' ? '高频' : p.frequencyTier === 'medium' ? '中频' : p.frequencyTier === 'hotspot' ? '热点' : '低频'}
+            </span>{p.needsRetest ? ' 待复测' : ''}
+          </span>
           <span className="m-muted">
-            掌握度 {p.mastery === null ? '—' : `${Math.round(p.mastery * 100)}%`} · 已答 {p.attempts}
+            掌握度 {(p.decayedMastery ?? p.mastery) === null ? '—' : `${Math.round((p.decayedMastery ?? p.mastery)! * 100)}%`} · 已答 {p.attempts}
           </span>
         </button>
       ))}
@@ -424,6 +442,17 @@ function QuizView({
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
+  const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
+  const [aiStatus, setAiStatus] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
+  useEffect(() => {
+    void api.request<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode')
+      .then((d) => setQuizMode(d.quizMode)).catch(() => {});
+    void api.request<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
+  }, [api]);
+  const switchQuizMode = async (m: 'exam' | 'practice') => {
+    setQuizMode(m);
+    try { await api.request('/api/preferences/quiz-mode', { method: 'PUT', body: JSON.stringify({ quizMode: m }) }); } catch { /* 离线保留本地选择 */ }
+  };
 
   const persist = useCallback(async (s: QuizSession | null) => {
     setSession(s);
@@ -488,7 +517,7 @@ function QuizView({
         mode, count, domainSlug,
         kpSlug: kp?.kpSlug ?? null, kpName: kp?.kpName ?? null,
         questions: data.questions, index: 0, selected: {}, results: {}, clientIds: {},
-        finished: false,
+        finished: false, quizMode, batchClientId: newClientId(), submitted: false,
       });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) await onUnauthorized();
@@ -501,15 +530,39 @@ function QuizView({
   };
 
   const choose = async (letter: string) => {
-    if (!session || !question || result) return;
+    if (!session || !question || (result && (session.quizMode ?? quizMode) !== 'exam') || session.submitted) return;
     const multi = question.qtype === 'multiple';
     const nextSelected = multi
       ? (selected.includes(letter) ? selected.filter((x) => x !== letter) : [...selected, letter])
       : [letter];
+    const exam = (session.quizMode ?? quizMode) === 'exam' && !session.submitted;
     await persist({
       ...session,
       selected: { ...session.selected, [question.id]: nextSelected },
+      index: exam && question.qtype !== 'multiple'
+        ? Math.min(session.index + 1, session.questions.length - 1) : session.index,
     });
+  };
+  const submitBatch = async () => {
+    if (!session) return;
+    const answered = session.questions.filter((q) => (session.selected[q.id]?.length ?? 0) > 0).length;
+    const unanswered = session.questions.length - answered;
+    if (unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未答，确认交卷？`)) return;
+    setBusy(true); setError('');
+    try {
+      const res = await api.request<{ results: (AnswerResult & { questionId: number })[] }>(
+        '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
+          clientId: session.batchClientId ?? newClientId(),
+          answers: session.questions.map((q) => ({ questionId: q.id, selected: session.selected[q.id] ?? [] })),
+        }) });
+      await persist({
+        ...session, submitted: true, index: 0,
+        results: Object.fromEntries(res.results.map((r) => [r.questionId, r])),
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+      else setError('交卷失败，答案已保存在本机；联网后重试交卷，不会重复计数。');
+    } finally { setBusy(false); }
   };
 
   const submit = async () => {
@@ -635,6 +688,11 @@ function QuizView({
           <p className="m-muted">从今日页点击薄弱知识点进入该知识点变式；未选择时出全部变式题。</p>
         )}
         <div className="m-chiprow">
+          <button className={quizMode === 'exam' ? 'm-chip active' : 'm-chip'} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
+          <button className={quizMode === 'practice' ? 'm-chip active' : 'm-chip'} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
+        </div>
+        <p className="m-muted">AI：{aiStatus?.configured ? `已接入 ${aiStatus.model ?? ''}（今日剩余 ${aiStatus.remainingToday ?? '不限'}）` : '演示模式 · 未接入模型，请在桌面端 AI 设置配置'}</p>
+        <div className="m-chiprow">
           {[5, 10, 20].map((n) => (
             <button key={n} className={count === n ? 'm-chip active' : 'm-chip'} onClick={() => setCount(n)}>
               {n} 题
@@ -651,6 +709,9 @@ function QuizView({
 
   if (!question) return <p className="m-muted">加载中…</p>;
   const doneCount = Object.keys(session.results).length;
+  const examMode = (session.quizMode ?? quizMode) === 'exam';
+  const answeredCount = session.questions.filter((q) => (session.selected[q.id]?.length ?? 0) > 0).length;
+  const shownResult = examMode && !session.submitted ? undefined : result;
   return (
     <section>
       <div className="m-meta">
@@ -691,19 +752,40 @@ function QuizView({
         {question.options.map((option, i) => {
           const letter = String.fromCharCode(65 + i);
           const isSelected = selected.includes(letter);
-          const isAnswer = result?.answer.includes(letter);
-          const cls = result
+          const isAnswer = shownResult?.answer.includes(letter);
+          const cls = shownResult
             ? isAnswer ? 'm-option correct' : isSelected ? 'm-option wrong' : 'm-option'
             : isSelected ? 'm-option selected' : 'm-option';
           return (
-            <button key={letter} className={cls} disabled={!!result} onClick={() => void choose(letter)}>
+            <button key={letter} className={cls} disabled={examMode ? !!session.submitted : !!result} onClick={() => void choose(letter)}>
               <strong>{letter}.</strong> {option}
             </button>
           );
         })}
       </div>
       {error && <p className="m-error">{error}</p>}
-      {!result ? (
+      {examMode && !session.submitted ? (
+        <div>
+          <p className="m-muted">已答 {answeredCount} · 未答 {session.questions.length - answeredCount}。交卷前不显示对错，可翻回改答案，AI 解析交卷后可用。</p>
+          <div className="m-actions">
+            <button className="m-ghost" disabled={session.index === 0}
+              onClick={() => void persist({ ...session, index: session.index - 1 })}>上一题</button>
+            <button className="m-ghost" disabled={session.index >= session.questions.length - 1}
+              onClick={() => void persist({ ...session, index: session.index + 1 })}>下一题</button>
+          </div>
+          <button className="m-primary m-block" disabled={busy} onClick={() => void submitBatch()}>
+            {busy ? '交卷中…' : error ? '重试交卷' : `交卷（已答 ${answeredCount}/${session.questions.length}）`}
+          </button>
+        </div>
+      ) : examMode && session.submitted && !result ? (
+        <div className="m-result"><p>本题未答。</p>
+          <div className="m-actions">
+            <button className="m-ghost" disabled={session.index === 0} onClick={() => void persist({ ...session, index: session.index - 1 })}>上一题</button>
+            <button className="m-ghost" disabled={session.index >= session.questions.length - 1} onClick={() => void persist({ ...session, index: session.index + 1 })}>下一题</button>
+            <button className="m-primary" onClick={() => void persist({ ...session, finished: true })}>查看小结</button>
+          </div>
+        </div>
+      ) : !result ? (
         <button className="m-primary m-block" disabled={busy || selected.length === 0} onClick={() => void submit()}>
           {busy ? '提交中…' : error ? '重试提交' : '提交答案'}
         </button>
@@ -713,7 +795,14 @@ function QuizView({
             {result.correct ? '答对了。' : `答错了，正确答案 ${result.answer.join('、')}。`}
             {result.queuedForReview && ' 已加入记忆卡复习队列。'}
           </p>
-          <p>{result.explanation}</p>
+          {result.structured ? (
+            <div>
+              {result.structured.point && <p><strong>考点：</strong>{result.structured.point}</p>}
+              <p><strong>原理：</strong>{result.structured.principle}</p>
+              {result.structured.wrongWhy.length > 0 && <p><strong>逐项错因：</strong>{result.structured.wrongWhy.join('；')}</p>}
+              {result.structured.confusion && <p><strong>易混点：</strong>{result.structured.confusion}</p>}
+            </div>
+          ) : <p>{result.explanation}</p>}
           <div className="m-actions">
             <button className="m-ghost" disabled={busy} onClick={() => void aiCall('explain')}>AI 解析</button>
             {!result.correct && (
@@ -726,9 +815,17 @@ function QuizView({
               <pre className="m-ai">{aiText}</pre>
             </div>
           )}
-          <button className="m-primary m-block" onClick={() => void next()}>
-            {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
-          </button>
+          {examMode ? (
+            <div className="m-actions">
+              <button className="m-ghost" disabled={session.index === 0} onClick={() => void persist({ ...session, index: session.index - 1 })}>上一题</button>
+              <button className="m-ghost" disabled={session.index >= session.questions.length - 1} onClick={() => void persist({ ...session, index: session.index + 1 })}>下一题</button>
+              <button className="m-primary" onClick={() => void persist({ ...session, finished: true })}>查看小结</button>
+            </div>
+          ) : (
+            <button className="m-primary m-block" onClick={() => void next()}>
+              {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -828,6 +925,50 @@ function CardsView({ api, onUnauthorized }: { api: MobileApi; onUnauthorized: ()
   );
 }
 
+function ChangePassword({ api, must }: { api: MobileApi; must: boolean }) {
+  const [form, setForm] = useState({ oldPassword: '', newPassword: '' });
+  const [msg, setMsg] = useState('');
+  const submit = async () => {
+    try {
+      await api.request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(form) });
+      setMsg('密码已修改，其他设备会话与移动令牌已失效（本机需重新登录时按提示操作）。');
+      setForm({ oldPassword: '', newPassword: '' });
+    } catch (err) { setMsg(err instanceof Error ? err.message : '修改失败'); }
+  };
+  return (
+    <div className="m-panel">
+      <strong>改密码</strong>
+      {must && <p className="m-error">当前为临时密码，必须先修改密码后继续使用。</p>}
+      <label>旧密码<input type="password" value={form.oldPassword} onChange={(e) => setForm({ ...form, oldPassword: e.target.value })} /></label>
+      <label>新密码（至少 8 位）<input type="password" value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} /></label>
+      <button className="m-primary m-block" disabled={form.newPassword.length < 8} onClick={() => void submit()}>修改密码</button>
+      {msg && <p className="m-muted">{msg}</p>}
+    </div>
+  );
+}
+function ProfileSummary({ api, user, lowKey }: { api: MobileApi; user: User; lowKey: boolean }) {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [ai, setAi] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
+  useEffect(() => {
+    void api.request<Dashboard>('/api/dashboard').then(setData).catch(() => {});
+    void api.request<typeof ai>('/api/ai/status').then(setAi).catch(() => {});
+  }, [api]);
+  return (
+    <div className="m-panel">
+      <p><strong>{user.displayName || user.username}</strong> · {user.role === 'admin' ? '管理员' : '成员'}</p>
+      {data && <p className="m-muted">
+        距考试 {data.daysToExam ?? '未设置'} 天 · 累计答题 {data.attemptsTotal ?? 0} ·
+        正确率 {data.accuracy == null ? '—' : `${Math.round(data.accuracy * 100)}%`} ·
+        精讲 {data.lessonsStudied ?? 0}/{data.totalLessons ?? 0} · 到期复习 {data.reviewDue}
+      </p>}
+      {!lowKey && data?.prediction.subjects.map((sub) => (
+        <p key={sub.subject} className="m-muted">{sub.label}预估：{sub.score === null ? '样本不足' : `${sub.low}–${sub.high} 分（点估计 ${sub.score}）`}</p>
+      ))}
+      <p className="m-muted">AI（只读）：{ai?.configured ? `已接入 ${ai.model ?? ''}，今日剩余 ${ai.remainingToday ?? '不限'}` : '演示模式 · 未接入模型，请在桌面端配置'}</p>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ 设置/关于
 function SettingsView({
   api, serverUrl, user, lowKey, onLowKey, theme, onTheme, onLogout, onServerChange,
@@ -855,6 +996,9 @@ function SettingsView({
 
   return (
     <section>
+      <h2>我的</h2>
+      <ProfileSummary api={api} user={user} lowKey={lowKey} />
+      <ChangePassword api={api} must={!!user.mustChangePassword} />
       <h2>设置</h2>
       <div className="m-row static"><span>账号</span><span className="m-muted">{user.username}</span></div>
       <div className="m-row static"><span>服务器</span><span className="m-muted">{serverUrl}</span></div>

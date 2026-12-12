@@ -97,6 +97,9 @@ export function SimulationView({ focus }: { focus: boolean }) {
   useEffect(() => {
     void refreshHistory();
     // 刷新页面后自动恢复进行中的模拟考（含剩余时间与已存草稿）。
+    void api<{ simulation: Simulation | null }>('/api/simulations/active')
+      .then((d) => { if (d.simulation) adopt(d.simulation, loadDurations()); })
+      .catch(() => {});
     const activeId = Number(localStorage.getItem(ACTIVE_SIM_KEY));
     if (Number.isFinite(activeId) && activeId > 0) {
       void api<{ simulation: Simulation }>(`/api/simulations/${activeId}`)
@@ -160,6 +163,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   };
 
   const submitted = sim?.status === 'submitted';
+  const inProgress = sim?.status === 'in_progress';
   const startedAtMs = sim ? parseStartedAt(sim.startedAt) : Number.NaN;
   const leftMs = sim && !submitted && activeDuration !== null
     ? remainingMs(startedAtMs, activeDuration, now)
@@ -228,7 +232,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={subject} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
+        <select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
           <option value="comprehensive">综合知识（75 题）</option>
           <option value="case">案例分析（3 题）</option>
           <option value="essay">论文（1 题）</option>
@@ -236,17 +240,25 @@ export function SimulationView({ focus }: { focus: boolean }) {
         <label className="self-score">
           时长（分钟）
           <input
+            disabled={inProgress}
             type="number" min={1} max={600} value={durationText ?? durations[subject]}
             onChange={(e) => changeDuration(e.target.value)}
             onBlur={() => setDurationText(null)}
             aria-label="模拟考时长（分钟）"
           />
         </label>
-        <button onClick={() => void start()}>开始模拟考</button>
+        <button disabled={inProgress} onClick={() => void start()}>开始模拟考</button>
+        {inProgress && sim && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
         {sim && !submitted && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
             <button onClick={() => void submit()}>交卷</button>
+            <button className="ghost" onClick={() => {
+              if (!window.confirm('放弃本卷？放弃不计分、不进预测。')) return;
+              void api(`/api/simulations/${sim.id}/abandon`, { method: 'POST' })
+                .then(() => { setSim(null); setMsg('已放弃本卷，可重新选科开考。'); void refreshHistory(); })
+                .catch((err) => setError(err instanceof Error ? err.message : '放弃失败'));
+            }}>放弃本卷</button>
             <span className="muted">已答 {answeredCount}/{sim.questionCount}</span>
             {Number.isFinite(leftMs) && (
               <span
@@ -302,7 +314,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                         : a.selected.includes(letter) ? 'option selected' : 'option';
                       return (
                         <button
-                          key={letter} className={cls} disabled={submitted}
+                          key={letter} className={cls} disabled={!inProgress}
                           onClick={() => setAnswers((prev) => ({
                             ...prev, [item.id]: { ...a, selected: [letter] },
                           }))}
@@ -317,7 +329,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                     <textarea
                       className="exam-text" rows={item.kind === 'essay' ? 14 : 8}
                       placeholder={item.kind === 'essay' ? '在此写作（摘要+正文）' : '在此作答'}
-                      value={a.answerText} disabled={submitted}
+                      value={a.answerText} disabled={!inProgress}
                       onChange={(e) => setAnswers((prev) => ({
                         ...prev, [item.id]: { ...a, answerText: e.target.value },
                       }))}
@@ -351,10 +363,10 @@ export function SimulationView({ focus }: { focus: boolean }) {
               <li key={h.id}>
                 <span>
                   {h.subjectLabel} · {h.questionCount} 题 ·{' '}
-                  {h.status === 'submitted' ? `${h.score}/${h.maxScore} 分` : '进行中'} · {h.startedAt}
+                  {h.status === 'submitted' ? `${h.score}/${h.maxScore} 分` : h.status === 'abandoned' ? '已放弃（不计分）' : '进行中'} · {h.startedAt}
                 </span>
                 <button className="ghost small" onClick={() => void open(h.id)}>
-                  {h.status === 'submitted' ? '复盘' : '继续作答'}
+                  {h.status === 'submitted' ? '复盘' : h.status === 'abandoned' ? '查看' : '继续作答'}
                 </button>
               </li>
             ))}

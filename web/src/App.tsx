@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, pct } from './api.js';
 import { CaseView, EssayView, PapersView, SimulationView } from './ExamViews.js';
-import { BankView, ImportView, ProgressView, ReviewView } from './AdminViews.js';
+import { BankView, ImportView, ProgressView, ReviewView, UsersView } from './AdminViews.js';
 import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Prediction } from './AiViews.js';
 import { NavIcon, type IconName } from './icons.js';
 
@@ -18,17 +18,33 @@ function resolveTheme(pref: ThemePref): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-interface User { id: number; username: string; displayName: string; role: 'admin' | 'member' }
+interface User { id: number; username: string; displayName: string; role: 'admin' | 'member'; mustChangePassword?: boolean }
 interface QuizQuestion {
   id: number; stem: string; options: string[]; kpSlug: string | null; kpName: string | null;
   imageRef: string | null; bookmarked: boolean; flagged: boolean;
   badge: { text: string; unverified: boolean };
 }
-interface AnswerResult { correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean }
+interface Structured { point: string; principle: string; correctWhy: string; wrongWhy: string[]; confusion: string; variantHint: string }
+interface AnswerResult { correct: boolean; answer: string[]; explanation: string; structured?: Structured; queuedForReview: boolean }
+function StructuredExplanation({ result }: { result: AnswerResult }) {
+  const st = result.structured;
+  if (!st) return <StructuredExplanation result={result} />;
+  return (
+    <div className="structured-explanation">
+      {st.point && <p><strong>考点：</strong>{st.point}</p>}
+      <p><strong>原理：</strong>{st.principle}</p>
+      {st.correctWhy && <p><strong>正确为何成立：</strong>{st.correctWhy}</p>}
+      {st.wrongWhy.length > 0 && <p><strong>逐项错因：</strong>{st.wrongWhy.join('；')}</p>}
+      {st.confusion && <p><strong>易混点：</strong>{st.confusion}</p>}
+      {st.variantHint && <p><strong>变式提示：</strong>{st.variantHint}</p>}
+    </div>
+  );
+}
 interface KnowledgePoint {
   slug: string; name: string; abbreviation: string; domainName: string; stage: number;
   examFrequency: number; frequencyLabel: string; essence: string; mastery: number | null;
   attempts: number; studied: boolean; questionCount: number; prerequisites: string[]; ready: boolean;
+  frequencyTier?: string; needsRetest?: boolean; decayedMastery?: number | null; lastVerifiedAt?: string | null;
 }
 interface Lesson {
   slug: string; name: string; domainName: string; stage: number; title: string;
@@ -47,15 +63,17 @@ interface Dashboard {
   lessonsStudied: number; totalLessons: number; averageMastery: number | null;
   weakPoints: KnowledgePoint[]; recommended: KnowledgePoint[];
   dailyTasks: { key: string; title: string; target: number; done: boolean; progress?: number; kpSlug?: string | null }[];
+  todayFlow?: { key: string; title: string; count: number; done: boolean; kpSlug?: string | null }[]; retestDue?: number;
   trend: { day: string; total: number; correct: number }[];
   prediction: Prediction;
 }
 type View =
   | 'dashboard' | 'quiz' | 'knowledge' | 'cards' | 'simulation' | 'case' | 'essay' | 'papers'
-  | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about';
+  | 'insight' | 'growth' | 'bank' | 'import' | 'review' | 'aisettings' | 'progress' | 'about' | 'users';
 
 
-function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boolean }) {
+function QuizView({ initialKp, focus, username }: { initialKp: string | null; focus: boolean; username: string }) {
+  const draftKey = `archlab-quiz-draft:${username}`;
   const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
   const [domainSlug, setDomainSlug] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
@@ -71,22 +89,64 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
   const [flagReason, setFlagReason] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const startedAt = useRef(Date.now());
+  const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
+  const [answers, setAnswers] = useState<Record<number, string[]>>({});
+  const [batch, setBatch] = useState<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] } | null>(null);
+  const [aiStatus, setAiStatus] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
+  const batchClientId = useRef('');
+  useEffect(() => {
+    void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => { if (!localStorage.getItem(draftKey)) setQuizMode(d.quizMode); }).catch(() => {});
+    void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
+    const saved = localStorage.getItem(draftKey);
+    if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
+  }, []);
+  const switchQuizMode = async (m: 'exam' | 'practice') => {
+    if (m === quizMode) return;
+    setQuizMode(m);
+    try { await api('/api/preferences/quiz-mode', { method: 'PUT', body: JSON.stringify({ quizMode: m }) }); } catch { /* ignore */ }
+    // 切换模式换新一组，避免同一组题在两种模式下重复计数。
+    setResult(null); setBatch(null); setAnswers({}); setScore({ right: 0, done: 0 });
+    void load();
+  };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (modeOverride?: string, domainOverride?: string) => {
     setError('');
-    const params = new URLSearchParams({ mode, count: '10' });
-    if (mode === 'domain' && domainSlug) params.set('domainSlug', domainSlug);
-    if ((mode === 'kp' || mode === 'variant') && initialKp) params.set('kpSlug', initialKp);
+    const effectiveMode = modeOverride ?? mode;
+    const effectiveDomain = domainOverride ?? domainSlug;
+    const params = new URLSearchParams({ mode: effectiveMode, count: '10' });
+    if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
+    if ((effectiveMode === 'kp' || effectiveMode === 'variant') && initialKp) params.set('kpSlug', initialKp);
     try {
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
       setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
+      setAnswers({}); setBatch(null);
+      batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.removeItem(draftKey);
       startedAt.current = Date.now();
     } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
   }, [mode, domainSlug, initialKp]);
 
   useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
-  useEffect(() => { void load(); }, [load]);
+  const restoredDraft = useRef(false);
+  useEffect(() => {
+    if (restoredDraft.current) return;
+    restoredDraft.current = true;
+    const saved = localStorage.getItem(draftKey);
+    if (saved) {
+      try {
+        const d = JSON.parse(saved);
+        if (d.questions?.length) {
+          setQuestions(d.questions); setAnswers(d.answers ?? {});
+          setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? '';
+          setQuizMode('exam');
+          return;
+        }
+      } catch { /* 草稿损坏则正常组卷 */ }
+    }
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const question = questions[index];
   const submit = useCallback(async () => {
@@ -140,6 +200,17 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
       const key = e.key.toUpperCase();
+      if (quizMode === 'exam') {
+        if (!batch && (letters.includes(key) || /^[1-6]$/.test(key))) {
+          const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
+          if (letters.indexOf(letter) < question.options.length) chooseExam(letter);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (batch) next();
+          else if (index < questions.length - 1) setIndex(index + 1);
+        }
+        return;
+      }
       if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
         const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
         if (letters.indexOf(letter) < question.options.length) setSelected([letter]);
@@ -152,8 +223,36 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [question, result, submit, next]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question, result, submit, next, quizMode, batch, index, questions, answers]);
 
+  const answeredCount = questions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+  const chooseExam = (letter: string) => {
+    if (!question || batch) return;
+    const nextAnswers = { ...answers, [question.id]: [letter] };
+    setAnswers(nextAnswers); setSelected([letter]);
+    localStorage.setItem(draftKey, JSON.stringify({
+      questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
+      clientId: batchClientId.current,
+    }));
+    if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
+  };
+  const submitBatch = async () => {
+    const unanswered = questions.length - answeredCount;
+    if (unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未答，确认交卷？未答不计分。`)) return;
+    if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
+        '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
+          clientId: batchClientId.current,
+          answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
+        }) });
+      setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
+      localStorage.removeItem(draftKey);
+    } catch (err) {
+      setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
+    }
+  };
   const toggleBookmark = async () => {
     if (!question) return;
     const res = await api<{ bookmarked: boolean }>(`/api/questions/${question.id}/bookmark`, {
@@ -174,21 +273,33 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
     <section>
       {!focus && (
         <div className="toolbar">
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select value={mode} onChange={(e) => { setMode(e.target.value); void load(e.target.value); }}>
             <option value="mixed">混合刷题</option>
             <option value="domain">按知识域</option>
             <option value="wrong">错题重做</option>
             <option value="bookmark">我的收藏</option>
+            <option value="retest">混合复测（7/14/30天前）</option>
             {initialKp && <option value="kp">本知识点变式</option>}
           </select>
           {mode === 'domain' && (
-            <select value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
+            <select value={domainSlug} onChange={(e) => { setDomainSlug(e.target.value); void load('domain', e.target.value); }}>
               <option value="">全部知识域</option>
               {domains.map((d) => <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>)}
             </select>
           )}
           <button className="ghost" onClick={() => void load()}>换一组</button>
-          <span className="muted">本轮 {score.done}/{questions.length} · 答对 {score.right}</span>
+          <div className="segmented" role="group" aria-label="刷题模式">
+            <button className={quizMode === 'exam' ? 'active' : ''} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
+            <button className={quizMode === 'practice' ? 'active' : ''} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
+          </div>
+          <span className="muted">
+            {quizMode === 'exam'
+              ? `已答 ${answeredCount} · 未答 ${questions.length - answeredCount}`
+              : `本轮 ${score.done}/${questions.length} · 答对 ${score.right}`}
+          </span>
+          <span className="muted">
+            AI：{aiStatus?.configured ? `已接入 ${aiStatus.model ?? ''}` : '演示模式 · 未接入模型（去 AI 设置配置）'}
+          </span>
         </div>
       )}
       {error && <p className="error">{error}</p>}
@@ -228,19 +339,42 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
           <div className="options">
             {question.options.map((option, i) => {
               const letter = String.fromCharCode(65 + i);
-              const isSelected = selected.includes(letter);
-              const isAnswer = result?.answer.includes(letter);
-              const cls = result
+              const isSelected = (quizMode === 'exam' ? (answers[question.id] ?? []) : selected).includes(letter);
+              const batchResult = batch?.results.find((r) => r.questionId === question.id);
+              const shown = quizMode === 'exam' ? batchResult : result;
+              const isAnswer = shown?.answer.includes(letter);
+              const cls = shown
                 ? isAnswer ? 'option correct' : isSelected ? 'option wrong' : 'option'
                 : isSelected ? 'option selected' : 'option';
               return (
-                <button key={letter} className={cls} disabled={!!result} onClick={() => setSelected([letter])}>
+                <button key={letter} className={cls} disabled={quizMode === 'exam' ? !!batch : !!result} onClick={() => quizMode === 'exam' ? chooseExam(letter) : setSelected([letter])}>
                   <strong>{letter}.</strong> {option}
                 </button>
               );
             })}
           </div>
-          {!result ? (
+          {quizMode === 'exam' && !batch ? (
+            <div className="toolbar">
+              <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
+              <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
+              <span className="muted">交卷前不显示对错，可翻回改答案；AI 解析交卷后可用。</span>
+              <button onClick={() => void submitBatch()}>{error ? '重试交卷' : `交卷（已答 ${answeredCount}/${questions.length}）`}</button>
+            </div>
+          ) : quizMode === 'exam' && batch ? (
+            <div className="result">
+              <p>整组交卷完成：答对 {batch.correctCount}/{batch.total}。逐题解析如下，可翻题查看。</p>
+              {(() => { const r = batch.results.find((x) => x.questionId === question.id); return r
+                ? <><p>{r.correct ? '答对了。' : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
+                : <p>本题未答。</p>; })()}
+              <div className="toolbar">
+                <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
+                <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
+                <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>{aiBusy ? '思考中…' : 'AI 解析'}</button>
+                <button onClick={() => void load()}>再来一组</button>
+              </div>
+              {aiText && <div>{aiMock && <span className="badge warn">演示数据 · 未接入模型（Mock）</span>}<pre className="ai-text">{aiText}</pre></div>}
+            </div>
+          ) : !result ? (
             <button onClick={() => void submit()} disabled={selected.length === 0}>提交答案（Enter）</button>
           ) : (
             <div className={result.correct ? 'result ok' : 'result bad'}>
@@ -248,7 +382,7 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
                 {result.correct ? '答对了。' : `答错了，正确答案 ${result.answer.join('、')}。`}
                 {result.queuedForReview && ' 已加入记忆卡复习队列。'}
               </p>
-              <p className="explanation">{result.explanation}</p>
+              <StructuredExplanation result={result} />
               <div className="toolbar">
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>
                   {aiBusy ? '思考中…' : 'AI 解析'}
@@ -282,6 +416,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [studiedMsg, setStudiedMsg] = useState('');
+  const [freqFilter, setFreqFilter] = useState('all');
 
   const refresh = useCallback(async () => {
     const [map, path] = await Promise.all([
@@ -307,9 +442,14 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   };
   const pointCard = (p: KnowledgePoint) => (
     <button key={p.slug} className="kp-card" onClick={() => void openLesson(p.slug)}>
-      <span className="kp-name">{p.studied ? '✓ ' : ''}{p.name}</span>
+      <span className="kp-name">{p.studied ? '✓ ' : ''}{p.name}{' '}
+        <span className={`freq freq-${p.frequencyTier ?? 'low'}`}>
+          {p.frequencyTier === 'high' ? '高频' : p.frequencyTier === 'medium' ? '中频' : p.frequencyTier === 'hotspot' ? '热点' : '低频'}
+        </span>
+        {p.needsRetest && <span className="freq freq-medium">待复测</span>}
+      </span>
       <span className="muted">
-        {p.frequencyLabel} · {p.questionCount} 题 · 掌握度 {pct(p.mastery)}{!p.ready && ' · 前置未学'}
+        {p.frequencyLabel} · {p.questionCount} 题 · 掌握度 {pct(p.decayedMastery ?? p.mastery)}{!p.ready && ' · 前置未学'}
       </span>
       <span className="mastery-bar"><span style={{ width: `${Math.round((p.mastery ?? 0) * 100)}%` }} /></span>
     </button>
@@ -319,9 +459,14 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
     <section>
       <div className="toolbar">
         <div className="segmented" role="tablist" aria-label="知识精讲视图">
-          <button className={tab === 'path' ? 'active' : ''} onClick={() => setTab('path')}>学习路径</button>
-          <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>覆盖地图</button>
+          <button className={tab === 'path' ? 'active' : ''} onClick={() => { setTab('path'); setLesson(null); }}>学习路径</button>
+          <button className={tab === 'map' ? 'active' : ''} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
         </div>
+        <select value={freqFilter} onChange={(e) => setFreqFilter(e.target.value)} aria-label="按频率筛选">
+          <option value="all">全部频率</option><option value="high">高频</option>
+          <option value="medium">中频</option><option value="low">低频</option><option value="hotspot">热点</option>
+        </select>
+        <span className="muted">图例：<span className="freq freq-high">高频</span> <span className="freq freq-medium">中频</span> <span className="freq freq-low">低频</span> <span className="freq freq-hotspot">热点</span></span>
         {recommended.length > 0 && (
           <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>
         )}
@@ -363,11 +508,11 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
         stages.map((s) => (
           <div key={s.stage} className="stage-block">
             <h3>阶段 {s.stage} · {s.name}</h3>
-            <div className="kp-grid">{s.points.map(pointCard)}</div>
+            <div className="kp-grid">{s.points.filter((pt) => freqFilter === 'all' || pt.frequencyTier === freqFilter).map(pointCard)}</div>
           </div>
         ))
       ) : (
-        <div className="kp-grid">{points.map(pointCard)}</div>
+        <div className="kp-grid">{points.filter((pt) => freqFilter === 'all' || pt.frequencyTier === freqFilter).map(pointCard)}</div>
       )}
     </section>
   );
@@ -436,7 +581,53 @@ function CardsView() {
   );
 }
 
-function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
+function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: View, kp?: string) => void }) {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [pw, setPw] = useState({ oldPassword: '', newPassword: '' });
+  const [msg, setMsg] = useState('');
+  useEffect(() => { void api<Dashboard>('/api/dashboard').then(setData).catch(() => {}); }, []);
+  const changePw = async () => {
+    try {
+      await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify(pw) });
+      setMsg('密码已修改，其他设备会话与移动令牌已失效。'); setPw({ oldPassword: '', newPassword: '' });
+    } catch (err) { setMsg(err instanceof Error ? err.message : '修改失败'); }
+  };
+  return (
+    <section>
+      <h2>我的</h2>
+      <div className="panel">
+        <p><strong>{user.displayName || user.username}</strong> · {user.role === 'admin' ? '管理员' : '成员'} · @{user.username}</p>
+        {user.mustChangePassword && <p className="error">当前为临时密码，请立即在下方改密码。</p>}
+        {data && <p className="muted">距考试 {data.daysToExam ?? '未设置'} 天 · 累计答题 {data.attemptsTotal} · 正确率 {pct(data.accuracy)} · 精讲覆盖 {data.lessonsStudied}/{data.totalLessons} · 到期复习 {data.reviewDue} · 平均掌握度 {pct(data.averageMastery)}</p>}
+      </div>
+      {data?.prediction && !focus && <PredictionCard prediction={data.prediction} />}
+      {data && data.weakPoints.length > 0 && (
+        <div className="panel"><h3>薄弱点</h3><ul className="tasks">
+          {data.weakPoints.map((pt) => <li key={pt.slug}><span>{pt.name} · {pct(pt.decayedMastery ?? pt.mastery)}{pt.needsRetest ? ' · 待复测' : ''}</span>
+            <button className="ghost small" onClick={() => go('quiz', pt.slug)}>专项刷题</button></li>)}
+        </ul></div>
+      )}
+      {data && data.trend.length > 0 && (
+        <div className="panel"><h3>近 14 天趋势</h3>
+          <p className="muted">{data.trend.map((t) => `${t.day.slice(5)} ${t.correct}/${t.total}`).join(' · ')}</p></div>
+      )}
+      {!focus && <GrowthView />}
+      <div className="panel">
+        <h3>账号安全 · 改密码</h3>
+        <div className="form-grid">
+          <label>旧密码<input type="password" value={pw.oldPassword} onChange={(e) => setPw({ ...pw, oldPassword: e.target.value })} /></label>
+          <label>新密码（至少 8 位）<input type="password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></label>
+        </div>
+        <button disabled={pw.newPassword.length < 8} onClick={() => void changePw()}>修改密码</button>
+        {msg && <p className="hint">{msg}</p>}
+      </div>
+      <h3>数据管理</h3>
+      <ProgressView />
+    </section>
+  );
+}
+
+function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
   const refresh = useCallback(async () => {
@@ -467,6 +658,22 @@ function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
         <article><h2>平均掌握度</h2><strong>{pct(data.averageMastery)}</strong></article>
         <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
       </div>
+      {data.todayFlow && (
+        <div className="panel">
+          <h3>今日防遗忘流程</h3>
+          <div className="flow-steps">
+            {data.todayFlow.map((f, i) => (
+              <span key={f.key}><span className={f.done ? 'flow-step done' : 'flow-step'}>{f.done ? '✓ ' : ''}{f.title}（{f.count}）</span>{i < data.todayFlow!.length - 1 && ' → '}</span>
+            ))}
+          </div>
+          {data.reviewDue > 0 && <p className="hint">到期复习还没清零，建议先复习再学新内容（不硬锁）。</p>}
+          <div className="toolbar">
+            <button className="ghost small" onClick={() => go('cards')}>到期复习</button>
+            <button className="ghost small" onClick={() => go('quiz')}>错题回炉/混合复测</button>
+            <button className="ghost small" onClick={() => go('knowledge')}>新精讲</button>
+          </div>
+        </div>
+      )}
       <div className="panel">
         <h3>今日任务</h3>
         <ul className="tasks">
@@ -480,7 +687,7 @@ function DashboardView({ go }: { go: (view: View, kpSlug?: string) => void }) {
           ))}
         </ul>
       </div>
-      {data.prediction && <PredictionCard prediction={data.prediction} />}
+      {data.prediction && !focus && <PredictionCard prediction={data.prediction} />}
       {data.weakPoints.length > 0 && (
         <div className="panel">
           <h3>薄弱知识点</h3>
@@ -630,7 +837,7 @@ export default function App() {
       title: '分析',
       items: [
         { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
-        ...(!focus ? [{ view: 'growth' as View, label: '成长成就', icon: 'growth' as IconName }] : []),
+        { view: 'progress', label: '我的', icon: 'progress' },
       ],
     },
     ...(!focus
@@ -645,7 +852,7 @@ export default function App() {
                   { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
                 ]
               : []),
-            { view: 'progress' as View, label: '我的进度', icon: 'progress' as IconName },
+            ...(user.role === 'admin' ? [{ view: 'users' as View, label: '用户管理', icon: 'about' as IconName }] : []),
             { view: 'about' as View, label: '关于', icon: 'about' as IconName },
           ],
         }]
@@ -747,8 +954,12 @@ export default function App() {
           </div>
         </header>
         <div className="content">
-      {view === 'dashboard' && <DashboardView go={go} />}
-      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} />}
+      {user.mustChangePassword && view !== 'progress' && (
+        <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
+        <button onClick={() => go('progress')}>去改密码</button></div>
+      )}
+      {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
+      {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} username={user.username} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
       {view === 'cards' && <CardsView />}
       {view === 'simulation' && <SimulationView focus={focus} />}
@@ -761,7 +972,8 @@ export default function App() {
       {view === 'insight' && <InsightView />}
       {view === 'growth' && !focus && <GrowthView />}
       {view === 'aisettings' && user.role === 'admin' && !focus && <AiSettingsView />}
-      {view === 'progress' && <ProgressView />}
+      {view === 'progress' && <ProfileView user={user} focus={focus} go={go} />}
+      {view === 'users' && user.role === 'admin' && !focus && <UsersView />}
       {view === 'about' && !focus && (
         <section className="card">
           <h2>关于 ArchLab</h2>

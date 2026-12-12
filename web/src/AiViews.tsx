@@ -497,14 +497,18 @@ export function AiSettingsView() {
       <div className="panel">
         <h3>{form.id ? '编辑 provider' : '新增 provider'}</h3>
         <div className="toolbar">
-          {PRESETS.map((p) => (
-            <button
-              key={p.name} className="ghost small"
-              onClick={() => setForm({ ...form, name: p.name, baseUrl: p.baseUrl, model: p.model })}
-            >
-              {p.name}
-            </button>
-          ))}
+          <label>服务商
+            <select value={PRESETS.some((p) => p.name === form.name) ? form.name : '自定义'}
+              onChange={(e) => {
+                const preset = PRESETS.find((p) => p.name === e.target.value);
+                if (preset) setForm({ ...form, name: preset.name, baseUrl: preset.baseUrl, model: preset.model });
+                else setForm({ ...form, name: '自定义' });
+              }}>
+              {PRESETS.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+              <option value="自定义">自定义</option>
+            </select>
+          </label>
+          <span className="muted">选通义千问自动填 DashScope 兼容地址与 qwen-plus，Key 请自填。</span>
         </div>
         <div className="form-grid">
           <label>名称
@@ -514,8 +518,11 @@ export function AiSettingsView() {
             <input value={form.baseUrl} placeholder="https://api.deepseek.com/v1"
               onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
           </label>
-          <label>模型
-            <input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+          <label>模型（可下拉点选，也可手输）
+            <input value={form.model} list="ai-model-options" onChange={(e) => setForm({ ...form, model: e.target.value })} />
+            <datalist id="ai-model-options">
+              {[...new Set([form.model, ...models])].filter(Boolean).map((m) => <option key={m} value={m} />)}
+            </datalist>
           </label>
           <label>API Key{form.id ? '（留空表示不修改）' : ''}
             <input type="password" value={form.apiKey} autoComplete="off"
@@ -535,6 +542,8 @@ export function AiSettingsView() {
           <button onClick={() => void save()} disabled={!form.name || !form.baseUrl || !form.model}>
             保存
           </button>
+          {form.id && <button className="ghost" onClick={() => void act(`/api/admin/llm-providers/${form.id}/test`)}>测连通（测的是已保存配置）</button>}
+          {form.id && <button className="ghost" onClick={() => void act(`/api/admin/llm-providers/${form.id}/models`, 'GET')}>拉模型列表</button>}
           {form.id && (
             <button className="ghost" onClick={() => setForm({
               id: null, name: '', baseUrl: '', model: '', apiKey: '',

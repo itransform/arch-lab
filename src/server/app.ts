@@ -6,8 +6,13 @@ import { z } from 'zod';
 import type { Db } from '../db/database.js';
 import { SESSION_COOKIE, SESSION_TTL_DAYS } from '../domain/auth.js';
 import {
+  adminResetPassword,
+  adminUpdateUser,
+  audit,
   bootstrapAdmin,
+  changePassword,
   countUsers,
+  listAudit,
   createInvite,
   listUsers,
   login,
@@ -88,7 +93,10 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (path === '/api/auth/me' || path === '/api/dashboard' || path === '/api/domains') return true;
     if (path === '/api/mobile/logout' || path === '/api/mobile/devices') return true;
     if (/^\/api\/mobile\/devices\/\d+$/.test(path)) return method === 'DELETE';
-    if (path === '/api/quiz/session' || path === '/api/quiz/answer') return true;
+    if (path === '/api/quiz/session' || path === '/api/quiz/answer' || path === '/api/quiz/batch') return true;
+    if (path === '/api/preferences/quiz-mode') return true;
+    if (path === '/api/ai/status' || path === '/api/knowledge/path' || path === '/api/knowledge/map') return true;
+    if (path === '/api/auth/change-password') return true;
     if (/^\/api\/questions\/\d+\/(bookmark|flag)$/.test(path)) return true;
     if (path === '/api/cards/due') return true;
     if (/^\/api\/cards\/\d+\/review$/.test(path)) return true;
@@ -98,6 +106,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     return false;
   };
 
+  const mustChangeAllowed = (path: string) =>
+    path === '/api/auth/me' || path === '/api/auth/change-password' ||
+    path === '/api/auth/logout' || path === '/api/mobile/logout';
   const requireUser = async (
     c: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
@@ -109,6 +120,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
       if (!mobileAllowed(c.req.method, c.req.path)) {
         return c.json({ error: 'mobile_scope_forbidden' }, 403);
       }
+      if (user.mustChangePassword && !mustChangeAllowed(c.req.path)) {
+        return c.json({ error: 'must_change_password' }, 403);
+      }
       c.set('user', user);
       c.set('authKind', 'mobile');
       await next();
@@ -116,6 +130,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     }
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
+    if (user.mustChangePassword && !mustChangeAllowed(c.req.path)) {
+      return c.json({ error: 'must_change_password' }, 403);
+    }
     c.set('user', user);
     c.set('authKind', 'session');
     await next();
@@ -129,6 +146,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (bearerToken(c)) return c.json({ error: 'mobile_scope_forbidden' }, 403);
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
+    if (user.mustChangePassword) return c.json({ error: 'must_change_password' }, 403);
     if (user.role !== 'admin') return c.json({ error: 'forbidden' }, 403);
     c.set('user', user);
     await next();
@@ -222,10 +240,44 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
     const invite = createInvite(db, { createdBy: c.get('user').id, ...parsed.data });
+    audit(db, c.get('user').id, 'create_invite', 'invite', null, parsed.data.role ?? 'member');
     return c.json(invite, 201);
   });
 
   app.get('/api/admin/users', requireAdmin, (c) => c.json({ users: listUsers(db) }));
+
+  app.patch('/api/admin/users/:id', requireAdmin, async (c) => {
+    const parsed = z.object({
+      role: z.enum(['admin', 'member']).optional(),
+      status: z.enum(['active', 'disabled']).optional(),
+    }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    const user = adminUpdateUser(db, c.get('user').id, Number(c.req.param('id')), parsed.data);
+    if (!user) return c.json({ error: 'not_found' }, 404);
+    if (user === 'last_admin') return c.json({ error: 'last_admin' }, 409);
+    return c.json({ user });
+  });
+
+  app.post('/api/admin/users/:id/reset-password', requireAdmin, (c) => {
+    const result = adminResetPassword(db, c.get('user').id, Number(c.req.param('id')));
+    if (!result) return c.json({ error: 'not_found' }, 404);
+    return c.json(result);
+  });
+
+  app.get('/api/admin/audit', requireAdmin, (c) => c.json({ logs: listAudit(db) }));
+
+  app.post('/api/auth/change-password', requireUser, async (c) => {
+    const parsed = z.object({
+      oldPassword: z.string().min(1).max(128),
+      newPassword: z.string().min(8).max(128),
+    }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'weak_password' }, 400);
+    const result = changePassword(db, c.get('user').id, {
+      ...parsed.data, keepSessionToken: getCookie(c, SESSION_COOKIE),
+    });
+    if (!result.ok) return c.json({ error: result.error }, 400);
+    return c.json({ ok: true });
+  });
 
   app.get('/api/settings', requireUser, (c) => {
     const rows = db

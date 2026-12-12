@@ -4,6 +4,8 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db/database.js';
 import {
+  abandonSimulation,
+  activeSimulation,
   addEssaySelfReview,
   caseDrillSummary,
   createEssay,
@@ -86,8 +88,18 @@ export function registerExamRoutes(
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
     const view = startSimulation(db, c.get('user').id, parsed.data.subject, {
       essayTopic: parsed.data.essayTopic,
-    });
+    }) as { error?: string; simulation?: unknown };
+    if (view.error) return c.json(view, 409);
     return c.json({ simulation: view }, 201);
+  });
+
+  app.get('/api/simulations/active', requireUser, (c) =>
+    c.json({ simulation: activeSimulation(db, c.get('user').id) }));
+
+  app.post('/api/simulations/:id/abandon', requireUser, (c) => {
+    const result = abandonSimulation(db, c.get('user').id, Number(c.req.param('id')));
+    if (!('ok' in result)) return fail(c, result);
+    return c.json({ ok: true });
   });
 
   app.get('/api/simulations', requireUser, (c) =>
