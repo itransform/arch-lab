@@ -6,11 +6,14 @@ import { fileURLToPath } from 'node:url';
 import type { Db } from '../db/database.js';
 
 /**
- * 自有内容包种子导入：知识点体系、精讲卡、变式题。
- * 内容文件位于仓库 content/ 目录，作者 lutao（见 content/MANIFEST.md）。
- * 导入幂等：按 slug / content_key upsert，重复启动不产生重复数据，
- * 且不覆盖用户后续在题库管理中对题目的审核状态变更之外的字段以外的
- * 用户数据（答题记录、记忆卡等个人数据完全不受影响）。
+ * 内容包种子导入：自有知识点体系、精讲卡、变式题（作者 lutao），
+ * 以及 CC BY-SA 4.0 开源真题包 content/past-exam.json（署名与许可见
+ * 该文件 attribution 字段、content/MANIFEST.md 与 THIRD_PARTY_NOTICES.md；
+ * 真题包不属于 lutao 原创）。
+ * 导入幂等：按 slug / content_key upsert，重复启动不产生重复数据；
+ * 题目 upsert 不更新 review_status / provenance / exam_year / source_note，
+ * 因此用户在审核区对题目的状态变更（存疑、放行等）不会被 seed 回滚，
+ * 答题记录、记忆卡等个人数据完全不受影响。
  */
 
 export interface KnowledgePack {
@@ -38,10 +41,6 @@ export interface KnowledgePack {
     mnemonic: string;
     diagramRef: string | null;
     diagramCaption: string;
-    /** 来源标注（可选）：如自编方向材料、待审核；旧内容包可缺省。 */
-    sourceNote?: string;
-    /** 论文提纲素材（可选）：自编提纲，非真题范文；旧内容包可缺省。 */
-    essayOutline?: string;
   }[];
 }
 
@@ -49,7 +48,7 @@ export interface QuestionPack {
   version: number;
   questions: {
     contentKey: string;
-    kpSlug: string;
+    kpSlug: string | null;
     subject: string;
     qtype: string;
     stem: string;
@@ -63,6 +62,23 @@ export interface QuestionPack {
     examSession: string | null;
     imageRef: string | null;
   }[];
+}
+
+export interface PastExamPack extends QuestionPack {
+  attribution: {
+    title: string;
+    sourceRepository: string;
+    sourceCommit: string;
+    upstreamRepository: string;
+    upstreamCommit: string;
+    license: string;
+    licenseUrl: string;
+    copyrightNote: string;
+    importedAt: string;
+    verificationNote: string;
+    changes: string;
+    counts: Record<string, number>;
+  };
 }
 
 export interface CasePack {
@@ -82,6 +98,7 @@ export interface SeedReport {
   lessons: number;
   prerequisites: number;
   questions: number;
+  pastExamQuestions: number;
   cases: number;
 }
 
@@ -101,6 +118,7 @@ export function contentDir(): string {
 export function loadContentPacks(dir: string = contentDir()): {
   knowledge: KnowledgePack;
   questions: QuestionPack;
+  pastExam: PastExamPack;
   cases: CasePack;
 } {
   const knowledge = JSON.parse(
@@ -109,19 +127,29 @@ export function loadContentPacks(dir: string = contentDir()): {
   const questions = JSON.parse(
     readFileSync(join(dir, 'questions.json'), 'utf8'),
   ) as QuestionPack;
+  const pastExamPath = join(dir, 'past-exam.json');
+  const pastExam = existsSync(pastExamPath)
+    ? (JSON.parse(readFileSync(pastExamPath, 'utf8')) as PastExamPack)
+    : ({ version: 1, questions: [] } as unknown as PastExamPack);
   const casesPath = join(dir, 'cases.json');
   const cases = existsSync(casesPath)
     ? (JSON.parse(readFileSync(casesPath, 'utf8')) as CasePack)
     : { version: 1, cases: [] };
-  return { knowledge, questions, cases };
+  return { knowledge, questions, pastExam, cases };
 }
 
 /** 幂等导入内容包，返回各表当前内容包规模。 */
 export function seedContent(
   db: Db,
-  packs: { knowledge: KnowledgePack; questions: QuestionPack; cases?: CasePack } = loadContentPacks(),
+  packs: {
+    knowledge: KnowledgePack;
+    questions: QuestionPack;
+    pastExam?: PastExamPack;
+    cases?: CasePack;
+  } = loadContentPacks(),
 ): SeedReport {
   const { knowledge, questions } = packs;
+  const pastExam = packs.pastExam ?? ({ version: 1, questions: [] } as unknown as PastExamPack);
     const casePack = packs.cases ?? { version: 1, cases: [] };
   const run = db.transaction((): SeedReport => {
     const upsertDomain = db.prepare(
@@ -176,16 +204,14 @@ export function seedContent(
 
     const upsertLesson = db.prepare(
       `INSERT INTO lessons
-         (kp_id, title, body_md, pitfalls_md, diagram_ref, definition, why_md, exam_focus_md, mnemonic, diagram_caption, source_note, essay_outline_md)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (kp_id, title, body_md, pitfalls_md, diagram_ref, definition, why_md, exam_focus_md, mnemonic, diagram_caption)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(kp_id) DO UPDATE SET
          title = excluded.title, body_md = excluded.body_md,
          pitfalls_md = excluded.pitfalls_md, diagram_ref = excluded.diagram_ref,
          definition = excluded.definition, why_md = excluded.why_md,
          exam_focus_md = excluded.exam_focus_md, mnemonic = excluded.mnemonic,
-         diagram_caption = excluded.diagram_caption,
-         source_note = excluded.source_note, essay_outline_md = excluded.essay_outline_md,
-         updated_at = datetime('now')`,
+         diagram_caption = excluded.diagram_caption, updated_at = datetime('now')`,
     );
     for (const l of knowledge.lessons) {
       const id = kpId.get(l.kpSlug);
@@ -201,8 +227,6 @@ export function seedContent(
         l.examFocus,
         l.mnemonic,
         l.diagramCaption,
-        l.sourceNote ?? '',
-        l.essayOutline ?? '',
       );
     }
 
@@ -217,7 +241,7 @@ export function seedContent(
          kp_id = excluded.kp_id, image_ref = excluded.image_ref,
          updated_at = datetime('now')`,
     );
-    for (const q of questions.questions) {
+    for (const q of [...questions.questions, ...pastExam.questions]) {
       upsertQuestion.run(
         q.contentKey,
         q.subject,
@@ -226,7 +250,7 @@ export function seedContent(
         JSON.stringify(q.options),
         JSON.stringify(q.answer),
         q.explanation,
-        kpId.get(q.kpSlug) ?? null,
+        (q.kpSlug ? kpId.get(q.kpSlug) : undefined) ?? null,
         q.provenance,
         q.reviewStatus,
         q.examYear,
@@ -265,6 +289,9 @@ export function seedContent(
       ),
       questions: count(
         "SELECT COUNT(*) AS n FROM questions WHERE content_key IS NOT NULL",
+      ),
+      pastExamQuestions: count(
+        "SELECT COUNT(*) AS n FROM questions WHERE content_key LIKE 'past-%'",
       ),
       cases: count(
         "SELECT COUNT(*) AS n FROM case_materials WHERE content_key IS NOT NULL",
