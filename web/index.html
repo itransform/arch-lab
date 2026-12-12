@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>架构师学习台 · ArchLab</title>
+    <script>
+      // 首帧前应用主题（浅/深/跟随系统，localStorage 持久），避免深色模式闪白。
+      (function () {
+        try {
+          var pref = localStorage.getItem('archlab-theme');
+          var dark = pref === 'dark' ||
+            (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) { /* localStorage 不可用时走默认浅色 */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
