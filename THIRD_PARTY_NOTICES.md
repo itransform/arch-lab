@@ -19,6 +19,9 @@ docs/soft-copyright-checklist.md「第三方依赖登记流程」）。
 | react-dom | ^19.2.0 | 前端渲染 | MIT | Meta Platforms, Inc. and affiliates |
 | unpdf | ^3.0.0 | PDF 文本抽取 | MIT | Johann Schopplich |
 | @modelcontextprotocol/sdk | ^1.32.2 | MCP 服务协议 | MIT | Anthropic, PBC |
+| @capacitor/core | ^9.2.0 | 安卓端原生桥 | MIT | Ionic (OutSystems) |
+| @capacitor/app | ^9.0.2 | 安卓返回键/生命周期 | MIT | Ionic (OutSystems) |
+| @capacitor/preferences | ^9.0.2 | 安卓端非秘密本地存储 | MIT | Ionic (OutSystems) |
 
 说明：better-sqlite3 内置 SQLite 引擎源码，SQLite 本身为公有领域
 （public domain）；其驱动层代码为 MIT，见上表。
@@ -36,6 +39,8 @@ docs/soft-copyright-checklist.md「第三方依赖登记流程」）。
 | @types/react | ^19.2.0 | React 类型声明 | MIT | DefinitelyTyped 贡献者 |
 | @types/react-dom | ^19.2.0 | React DOM 类型声明 | MIT | DefinitelyTyped 贡献者 |
 | @types/better-sqlite3 | ^7.6.13 | better-sqlite3 类型声明 | MIT | DefinitelyTyped 贡献者 |
+| @capacitor/cli | ^9.2.0 | Capacitor 工程同步工具 | MIT | Ionic (OutSystems) |
+| @capacitor/android | ^9.2.0 | 安卓平台运行时（随 APK 分发） | MIT | Ionic (OutSystems) |
 
 ## 运行时环境（非随附组件）
 
@@ -60,3 +65,12 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans
 导入时所做修改（去题干前缀、多空题标注作答空位、去重、剔除残缺题、
 知识点粗映射、错答标 disputed）见 `content/past-exam.json` 的
 `attribution.changes` 与 `scripts/import-past-exam.mjs`。
+
+## 安卓端生成代码说明
+
+`android/` 目录中由 Capacitor CLI 生成的工程骨架（Gradle 配置、模板
+资源等）为第三方工具生成代码，不属于 lutao 原创材料，软著申报时排除；
+其中 `SecureStorePlugin.java`、`MainActivity.java` 的插件注册、原创图标
+与 `mobile/` 前端、`src/domain/mobile.ts` 等为 lutao 原创。AndroidX 等
+安卓依赖由 Gradle 在构建时拉取，许可证以各自组件为准（多为 Apache-2.0），
+发布前用许可证扫描工具复核。

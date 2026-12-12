@@ -139,10 +139,15 @@ export type LoginResult =
   | { ok: true; user: User; sessionToken: string }
   | { ok: false; error: 'invalid_credentials' | 'locked' | 'disabled' };
 
-export function login(
+export type AuthenticateResult =
+  | { ok: true; user: User }
+  | { ok: false; error: 'invalid_credentials' | 'locked' | 'disabled' };
+
+/** 校验用户名密码（含失败锁定）；桌面会话与移动令牌登录共用同一套规则。 */
+export function authenticateUser(
   db: Db,
-  input: { username: string; password: string; ip: string; userAgent?: string },
-): LoginResult {
+  input: { username: string; password: string; ip: string },
+): AuthenticateResult {
   const failures = db
     .prepare(
       `SELECT COUNT(*) AS n FROM login_attempts
@@ -150,24 +155,29 @@ export function login(
          AND created_at >= datetime('now', ?)`,
     )
     .get(input.username, input.ip, `-${LOGIN_LOCK_MINUTES} minutes`) as { n: number };
-  if (failures.n >= LOGIN_MAX_FAILURES) {
-    return { ok: false, error: 'locked' };
-  }
+  if (failures.n >= LOGIN_MAX_FAILURES) return { ok: false, error: 'locked' };
 
   const row = db.prepare('SELECT * FROM users WHERE username = ?').get(input.username) as
     | UserRow
     | undefined;
   const passwordOk = row ? verifyPassword(input.password, row.password_hash) : false;
-
   db.prepare('INSERT INTO login_attempts (username, ip, success) VALUES (?, ?, ?)').run(
     input.username,
     input.ip,
     passwordOk && row?.status === 'active' ? 1 : 0,
   );
-
   if (!row || !passwordOk) return { ok: false, error: 'invalid_credentials' };
   if (row.status !== 'active') return { ok: false, error: 'disabled' };
+  db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(row.id);
+  return { ok: true, user: toUser(row) };
+}
 
+export function login(
+  db: Db,
+  input: { username: string; password: string; ip: string; userAgent?: string },
+): LoginResult {
+  const auth = authenticateUser(db, input);
+  if (!auth.ok) return auth;
   const sessionToken = randomToken(32);
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 3600 * 1000)
     .toISOString()
@@ -175,9 +185,8 @@ export function login(
     .slice(0, 19);
   db.prepare(
     'INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?)',
-  ).run(hashToken(sessionToken), row.id, expiresAt, input.ip, input.userAgent ?? null);
-  db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(row.id);
-  return { ok: true, user: toUser(row), sessionToken };
+  ).run(hashToken(sessionToken), auth.user.id, expiresAt, input.ip, input.userAgent ?? null);
+  return { ok: true, user: auth.user, sessionToken };
 }
 
 export function userForSession(db: Db, sessionToken: string | undefined): User | null {

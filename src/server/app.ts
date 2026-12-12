@@ -22,6 +22,13 @@ import { registerLearningRoutes } from './learning-routes.js';
 import { registerExamRoutes } from './exam-routes.js';
 import { registerBankRoutes } from './bank-routes.js';
 import { registerAiRoutes } from './ai-routes.js';
+import {
+  listMobileDevices,
+  mobileLogin,
+  revokeMobileDevice,
+  revokeMobileToken,
+  userForMobileToken,
+} from '../domain/mobile.js';
 import type { FetchImpl } from '../domain/ai.js';
 
 export interface AppDeps {
@@ -31,7 +38,7 @@ export interface AppDeps {
   llmFetch?: FetchImpl;
 }
 
-type Variables = { user: User };
+type Variables = { user: User; authKind?: 'session' | 'mobile' };
 
 const credentialsSchema = z.object({
   username: z.string().trim().min(2).max(32),
@@ -54,13 +61,63 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
 
   const app = new Hono<{ Variables: Variables }>();
 
+  // CORS 只放行 Capacitor App 来源（安卓默认 https://localhost），
+  // 不放行任意网页来源，避免令牌被第三方站点借用。
+  const APP_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
+  app.use('/api/*', async (c, next) => {
+    const origin = c.req.header('origin');
+    if (origin && APP_ORIGINS.has(origin)) {
+      c.header('Access-Control-Allow-Origin', origin);
+      c.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      c.header('Vary', 'Origin');
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    } else if (c.req.method === 'OPTIONS') {
+      return c.body(null, 204);
+    }
+    await next();
+  });
+
+  const bearerToken = (c: Context<{ Variables: Variables }>) => {
+    const header = c.req.header('authorization') ?? '';
+    return header.startsWith('Bearer ') ? header.slice(7).trim() : undefined;
+  };
+
+  // 移动令牌作用域：只允许刷题闭环所需接口，管理/导入/AI 配置一律拒绝。
+  const mobileAllowed = (method: string, path: string) => {
+    if (path === '/api/auth/me' || path === '/api/dashboard' || path === '/api/domains') return true;
+    if (path === '/api/mobile/logout' || path === '/api/mobile/devices') return true;
+    if (/^\/api\/mobile\/devices\/\d+$/.test(path)) return method === 'DELETE';
+    if (path === '/api/quiz/session' || path === '/api/quiz/answer') return true;
+    if (/^\/api\/questions\/\d+\/(bookmark|flag)$/.test(path)) return true;
+    if (path === '/api/cards/due') return true;
+    if (/^\/api\/cards\/\d+\/review$/.test(path)) return true;
+    if (/^\/api\/diagrams\/[a-z0-9-]+\.svg$/.test(path)) return true;
+    if (path === '/api/ai/explain' || path === '/api/ai/error-tags') return true;
+    if (path === '/api/prediction') return true;
+    return false;
+  };
+
   const requireUser = async (
     c: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
   ) => {
+    const token = bearerToken(c);
+    if (token) {
+      const user = userForMobileToken(db, token);
+      if (!user) return c.json({ error: 'unauthorized' }, 401);
+      if (!mobileAllowed(c.req.method, c.req.path)) {
+        return c.json({ error: 'mobile_scope_forbidden' }, 403);
+      }
+      c.set('user', user);
+      c.set('authKind', 'mobile');
+      await next();
+      return;
+    }
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
     c.set('user', user);
+    c.set('authKind', 'session');
     await next();
   };
 
@@ -68,6 +125,8 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     c: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
   ) => {
+    // 移动令牌永不具备管理权限（即使所属用户是 admin）。
+    if (bearerToken(c)) return c.json({ error: 'mobile_scope_forbidden' }, 403);
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
     if (user.role !== 'admin') return c.json({ error: 'forbidden' }, 403);
@@ -219,6 +278,45 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
       reviewDue: due.n,
       approvedQuestions: questions.n,
     });
+  });
+
+  // ---- 安卓端移动令牌登录（无注册；账号由桌面端邀请创建） ----
+  app.post('/api/mobile/login', async (c) => {
+    const schema = z.object({
+      username: z.string().trim().min(1).max(32),
+      password: z.string().min(1).max(128),
+      deviceName: z.string().trim().max(100).optional(),
+    });
+    const parsed = schema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    const result = mobileLogin(db, { ...parsed.data, ip: clientIp(c.req.raw.headers) });
+    if (!result.ok) {
+      return c.json({ error: result.error }, result.error === 'locked' ? 429 : 401);
+    }
+    return c.json({
+      user: result.user,
+      token: result.token,
+      expiresAt: result.expiresAt,
+      device: result.device,
+    });
+  });
+
+  app.post('/api/mobile/logout', requireUser, (c) => {
+    if (c.get('authKind') === 'mobile') revokeMobileToken(db, bearerToken(c));
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/mobile/devices', requireUser, (c) =>
+    c.json({ devices: listMobileDevices(db, c.get('user').id, bearerToken(c)) }),
+  );
+
+  app.delete('/api/mobile/devices/:id', requireUser, (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id)) return c.json({ error: 'invalid_input' }, 400);
+    if (!revokeMobileDevice(db, c.get('user').id, id)) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+    return c.json({ ok: true });
   });
 
   registerLearningRoutes(app, db, requireUser);

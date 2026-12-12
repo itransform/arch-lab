@@ -1,0 +1,934 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { ApiError, MobileApi, newClientId, normalizeServerUrl } from './api.js';
+import { isNative, prefGet, prefRemove, prefSet, secureGet, secureRemove, secureSet } from './storage.js';
+
+/**
+ * 安卓端刷题 MVP：今日 / 刷题 / 记忆卡 / 设置（关于·设备·主题·低调模式）。
+ * 在线优先 + 断点续答：本轮题目、已选、已判结果本地持久化，杀进程可恢复；
+ * 提交带客户端幂等 ID，弱网重试不重复计数。AI Key 只在服务端，App 内无录入入口。
+ */
+export const APP_VERSION = '1.0.0';
+
+interface User { id: number; username: string; displayName: string; role: string }
+interface WeakPoint { slug: string; name: string; mastery: number | null; attempts: number }
+interface PredictionSubject {
+  subject: string; label: string; score: number | null; low: number; high: number;
+  confidenceLabel: string;
+}
+interface Dashboard {
+  todayAttempts: number; todayCorrect: number; reviewDue: number;
+  weakPoints: WeakPoint[];
+  prediction: { subjects: PredictionSubject[]; passScore: number };
+}
+interface QuizQuestion {
+  id: number; qtype: string; stem: string; options: string[];
+  kpSlug: string | null; kpName: string | null; imageRef: string | null;
+  bookmarked: boolean; flagged: boolean;
+  badge: { text: string; unverified: boolean };
+}
+interface AnswerResult {
+  correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean;
+}
+interface QuizSession {
+  mode: string; count: number; domainSlug: string; kpSlug: string | null; kpName: string | null;
+  questions: QuizQuestion[]; index: number;
+  selected: Record<number, string[]>;
+  results: Record<number, AnswerResult>;
+  clientIds: Record<number, string>;
+  finished: boolean;
+}
+interface ReviewCard { id: number; front: string; back: string; source: string; repetitions: number; lapses: number }
+interface Device {
+  id: number; deviceName: string; createdAt: string; lastUsedAt: string | null;
+  expiresAt: string; revokedAt: string | null; current: boolean;
+}
+
+type View = 'today' | 'quiz' | 'cards' | 'settings';
+type ThemePref = 'light' | 'dark' | 'system';
+
+const MODES = [
+  { value: 'mixed', label: '混合刷题' },
+  { value: 'domain', label: '按知识域' },
+  { value: 'wrong', label: '错题重做' },
+  { value: 'bookmark', label: '我的收藏' },
+  { value: 'variant', label: '知识点变式' },
+] as const;
+
+const sessionKey = (server: string, username: string) => `quiz:${server}:${username}`;
+const dashKey = (server: string, username: string) => `dash:${server}:${username}`;
+
+export default function MobileApp() {
+  const [ready, setReady] = useState(false);
+  const [serverUrl, setServerUrl] = useState('');
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [view, setView] = useState<View>('today');
+  const [lowKey, setLowKey] = useState(false);
+  const [theme, setTheme] = useState<ThemePref>('system');
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [notice, setNotice] = useState('');
+
+  const api = useMemo(() => new MobileApi(serverUrl, token), [serverUrl, token]);
+
+  // ---- 启动：恢复服务器地址/主题/低调模式/令牌，令牌有效则免登 ----
+  useEffect(() => {
+    (async () => {
+      const [server, savedTheme, savedLow, savedToken, savedUser] = await Promise.all([
+        prefGet<string>('serverUrl'),
+        prefGet<ThemePref>('theme'),
+        prefGet<boolean>('lowKey'),
+        secureGet('mobileToken'),
+        prefGet<User>('user'),
+      ]);
+      if (server) setServerUrl(server);
+      if (savedTheme) setTheme(savedTheme);
+      if (savedLow) setLowKey(true);
+      if (server && savedToken) {
+        setToken(savedToken);
+        if (savedUser) setUser(savedUser);
+        try {
+          const me = await new MobileApi(server, savedToken).request<{ user: User }>('/api/auth/me');
+          setUser(me.user);
+          await prefSet('user', me.user);
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) {
+            // 过期/吊销回登录页，但保留本地未提交进度（断点按用户名存）。
+            setToken(null);
+            setUser(null);
+            await secureRemove('mobileToken');
+            setNotice('登录已过期或设备已被吊销，请重新登录；未完成的一轮已保留。');
+          }
+          // 网络失败：保留缓存用户与今日数据离线查看，不强制登出。
+        }
+      }
+      setReady(true);
+    })();
+  }, []);
+
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+
+  useEffect(() => {
+    const apply = () => {
+      const dark = theme === 'dark' ||
+        (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    };
+    apply();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+
+  useEffect(() => {
+    document.title = lowKey ? '学习笔记' : 'ArchLab';
+  }, [lowKey]);
+
+  // ---- 安卓返回键：子页回今日页，今日页退出 ----
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  useEffect(() => {
+    if (!isNative()) return;
+    const handle = CapacitorApp.addListener('backButton', () => {
+      if (viewRef.current !== 'today') setView('today');
+      else void CapacitorApp.exitApp();
+    });
+    return () => { void handle.then((h) => h.remove()); };
+  }, []);
+
+  const onLogin = async (server: string, newToken: string, newUser: User) => {
+    setServerUrl(server);
+    setToken(newToken);
+    setUser(newUser);
+    setView('today');
+    await Promise.all([
+      prefSet('serverUrl', server),
+      prefSet('user', newUser),
+      secureSet('mobileToken', newToken),
+    ]);
+  };
+
+  const onLogout = async () => {
+    try {
+      await api.request('/api/mobile/logout', { method: 'POST' });
+    } catch { /* 离线时本地照样清，令牌到期/桌面吊销兜底 */ }
+    if (user) {
+      await Promise.all([
+        prefRemove(sessionKey(serverUrl, user.username)),
+        prefRemove(dashKey(serverUrl, user.username)),
+      ]);
+    }
+    await Promise.all([secureRemove('mobileToken'), prefRemove('user')]);
+    setToken(null);
+    setUser(null);
+    setView('today');
+  };
+
+  const onUnauthorized = useCallback(async () => {
+    setToken(null);
+    setUser(null);
+    await secureRemove('mobileToken');
+    setNotice('登录已过期或设备已被吊销，请重新登录；未完成的一轮已保留。');
+  }, []);
+
+  if (!ready) return <div className="m-splash">加载中…</div>;
+  if (!user || !token) {
+    return (
+      <LoginView
+        initialServer={serverUrl}
+        notice={notice}
+        onLogin={onLogin}
+      />
+    );
+  }
+
+  return (
+    <div className="m-shell">
+      <header className="m-topbar">
+        <strong>{lowKey ? '学习笔记' : 'ArchLab'}</strong>
+        <span className="m-muted">{user.displayName || user.username}</span>
+      </header>
+      {offline && <div className="m-offline">当前离线：可看缓存与本轮题目，组卷/判分/AI 需联网。</div>}
+      <main className="m-main">
+        {view === 'today' && (
+          <TodayView
+            api={api} serverUrl={serverUrl} user={user} lowKey={lowKey}
+            goQuiz={(kpSlug, kpName) => {
+              sessionStorage.setItem('archlab-pending-kp', JSON.stringify({ kpSlug, kpName }));
+              setView('quiz');
+            }}
+            goCards={() => setView('cards')}
+            goContinue={() => setView('quiz')}
+            onUnauthorized={onUnauthorized}
+          />
+        )}
+        {view === 'quiz' && (
+          <QuizView api={api} serverUrl={serverUrl} user={user} onUnauthorized={onUnauthorized} />
+        )}
+        {view === 'cards' && <CardsView api={api} onUnauthorized={onUnauthorized} />}
+        {view === 'settings' && (
+          <SettingsView
+            api={api} serverUrl={serverUrl} user={user}
+            lowKey={lowKey}
+            onLowKey={(v) => { setLowKey(v); void prefSet('lowKey', v); }}
+            theme={theme}
+            onTheme={(v) => { setTheme(v); void prefSet('theme', v); }}
+            onLogout={onLogout}
+            onServerChange={async (server) => {
+              await Promise.all([
+                prefSet('serverUrl', server), secureRemove('mobileToken'), prefRemove('user'),
+              ]);
+              setServerUrl(server);
+              setToken(null);
+              setUser(null);
+            }}
+          />
+        )}
+      </main>
+      <nav className="m-tabbar">
+        {([
+          ['today', lowKey ? '概览' : '今日'],
+          ['quiz', '刷题'],
+          ['cards', '记忆卡'],
+          ['settings', '设置'],
+        ] as [View, string][]).map(([v, label]) => (
+          <button key={v} className={view === v ? 'm-tab active' : 'm-tab'} onClick={() => setView(v)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 登录
+function LoginView({
+  initialServer, notice, onLogin,
+}: {
+  initialServer: string;
+  notice: string;
+  onLogin: (server: string, token: string, user: User) => Promise<void>;
+}) {
+  const [server, setServer] = useState(initialServer);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(notice);
+  const [busy, setBusy] = useState(false);
+  const normalized = normalizeServerUrl(server);
+  const isHttp = normalized.startsWith('http://');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const probe = new MobileApi(normalized, null);
+      const health = await probe.health().catch(() => null);
+      if (!health || health.app !== 'archlab') {
+        throw new ApiError(0, 'bad_server', '该地址不是 ArchLab 服务器，或服务器未启动，请检查地址与端口。');
+      }
+      const res = await probe.request<{ user: User; token: string }>('/api/mobile/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password, deviceName: 'ArchLab Android' }),
+      });
+      await onLogin(normalized, res.token, res.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '登录失败，请重试。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="m-login">
+      <h1>ArchLab</h1>
+      <p className="m-muted">架构师学习台 · 安卓刷题</p>
+      <form onSubmit={submit}>
+        <label>
+          服务器地址
+          <input
+            value={server} onChange={(e) => setServer(e.target.value)}
+            placeholder="如 http://192.168.1.10:8080 或 https://example.com"
+            inputMode="url" autoCapitalize="none" required
+          />
+        </label>
+        {isHttp && (
+          <p className="m-warn">明文传输警告：HTTP 地址下密码与令牌以明文传输，仅建议局域网临时使用；正式使用请走 HTTPS。</p>
+        )}
+        <label>
+          用户名
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" required />
+        </label>
+        <label>
+          密码
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        {error && <p className="m-error">{error}</p>}
+        <button className="m-primary" type="submit" disabled={busy}>
+          {busy ? '登录中…' : '登录'}
+        </button>
+        <p className="m-muted">账号由桌面端邀请创建，App 内不提供注册。</p>
+      </form>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 今日
+function TodayView({
+  api, serverUrl, user, lowKey, goQuiz, goCards, goContinue, onUnauthorized,
+}: {
+  api: MobileApi; serverUrl: string; user: User; lowKey: boolean;
+  goQuiz: (kpSlug: string, kpName: string) => void;
+  goCards: () => void; goContinue: () => void;
+  onUnauthorized: () => Promise<void>;
+}) {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [cached, setCached] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const [savedDash, savedSession] = await Promise.all([
+        prefGet<Dashboard>(dashKey(serverUrl, user.username)),
+        prefGet<QuizSession>(sessionKey(serverUrl, user.username)),
+      ]);
+      if (savedDash) { setData(savedDash); setCached(true); }
+      setHasSession(!!savedSession && !savedSession.finished && savedSession.questions.length > 0);
+      try {
+        const fresh = await api.request<Dashboard>('/api/dashboard');
+        setData(fresh);
+        setCached(false);
+        await prefSet(dashKey(serverUrl, user.username), fresh);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+        else if (!savedDash) setError(err instanceof Error ? err.message : '加载失败');
+      }
+    })();
+  }, [api, serverUrl, user.username, onUnauthorized]);
+
+  if (!data) return <p className="m-muted">{error || '加载中…'}</p>;
+  return (
+    <section>
+      {cached && <p className="m-warn">离线缓存数据，联网后自动刷新。</p>}
+      <div className="m-cards">
+        <article><strong>{data.todayAttempts}</strong><span>今日已答</span></article>
+        <article><strong>{data.todayCorrect}</strong><span>今日答对</span></article>
+        <article><strong>{data.reviewDue}</strong><span>到期记忆卡</span></article>
+      </div>
+      {hasSession && (
+        <button className="m-primary m-block" onClick={goContinue}>继续未完成的一轮</button>
+      )}
+      <button className="m-ghost m-block" onClick={goCards}>
+        复习到期记忆卡（{data.reviewDue} 张）
+      </button>
+      <h2>薄弱知识点</h2>
+      {data.weakPoints.length === 0 && <p className="m-muted">暂无数据，先刷一组题。</p>}
+      {data.weakPoints.map((p) => (
+        <button key={p.slug} className="m-row" onClick={() => goQuiz(p.slug, p.name)}>
+          <span>{p.name}</span>
+          <span className="m-muted">
+            掌握度 {p.mastery === null ? '—' : `${Math.round(p.mastery * 100)}%`} · 已答 {p.attempts}
+          </span>
+        </button>
+      ))}
+      {!lowKey && (
+        <>
+          <h2>三科预估（只读）</h2>
+          {data.prediction.subjects.map((s) => (
+            <div key={s.subject} className="m-row static">
+              <span>{s.label}</span>
+              <span className="m-muted">
+                {s.score === null
+                  ? '样本不足，暂不预测'
+                  : `${s.low}–${s.high} 分（点估计 ${s.score}，${s.confidenceLabel}）`}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ 刷题
+function QuizView({
+  api, serverUrl, user, onUnauthorized,
+}: {
+  api: MobileApi; serverUrl: string; user: User;
+  onUnauthorized: () => Promise<void>;
+}) {
+  const [session, setSession] = useState<QuizSession | null>(null);
+  const [mode, setMode] = useState<string>('mixed');
+  const [count, setCount] = useState(10);
+  const [domainSlug, setDomainSlug] = useState('');
+  const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
+  const [kp, setKp] = useState<{ kpSlug: string; kpName: string } | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiMock, setAiMock] = useState(false);
+  const [flagOpen, setFlagOpen] = useState(false);
+  const [flagReason, setFlagReason] = useState('');
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
+  const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
+  const startedAt = useRef(Date.now());
+
+  const persist = useCallback(async (s: QuizSession | null) => {
+    setSession(s);
+    if (s) await prefSet(sessionKey(serverUrl, user.username), s);
+    else await prefRemove(sessionKey(serverUrl, user.username));
+  }, [serverUrl, user.username]);
+
+  useEffect(() => {
+    (async () => {
+      const pending = sessionStorage.getItem('archlab-pending-kp');
+      if (pending) {
+        sessionStorage.removeItem('archlab-pending-kp');
+        const parsed = JSON.parse(pending) as { kpSlug: string; kpName: string };
+        setKp(parsed);
+        setMode('variant');
+      }
+      const saved = await prefGet<QuizSession>(sessionKey(serverUrl, user.username));
+      if (saved && saved.questions.length > 0 && !pending) setSession(saved);
+      try {
+        const data = await api.request<{ domains: typeof domains }>('/api/domains');
+        setDomains(data.domains);
+      } catch { /* 离线时知识域列表为空，组卷会明确提示需联网 */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const question = session?.questions[session.index];
+  const result = question ? session?.results[question.id] : undefined;
+  const selected = question ? (session?.selected[question.id] ?? []) : [];
+
+  useEffect(() => {
+    setAiText('');
+    setAiMock(false);
+    setFlagOpen(false);
+    setFlagReason('');
+    startedAt.current = Date.now();
+    let revoked: string | null = null;
+    if (question?.imageRef) {
+      api.diagramUrl(question.imageRef)
+        .then((url) => { revoked = url; setDiagramUrl(url); })
+        .catch(() => setDiagramUrl(null));
+    } else {
+      setDiagramUrl(null);
+    }
+    return () => { if (revoked) URL.revokeObjectURL(revoked); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id]);
+
+  const start = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ mode, count: String(count) });
+      if (mode === 'domain' && domainSlug) params.set('domainSlug', domainSlug);
+      if ((mode === 'variant' || mode === 'kp') && kp) params.set('kpSlug', kp.kpSlug);
+      const data = await api.request<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
+      if (data.questions.length === 0) {
+        setError('该模式下暂无可组卷题目（待审核/存疑题不进组卷）。');
+        return;
+      }
+      await persist({
+        mode, count, domainSlug,
+        kpSlug: kp?.kpSlug ?? null, kpName: kp?.kpName ?? null,
+        questions: data.questions, index: 0, selected: {}, results: {}, clientIds: {},
+        finished: false,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+      else setError(err instanceof ApiError && err.code === 'network'
+        ? '组卷需联网，请检查网络后重试。'
+        : err instanceof Error ? err.message : '组卷失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const choose = async (letter: string) => {
+    if (!session || !question || result) return;
+    const multi = question.qtype === 'multiple';
+    const nextSelected = multi
+      ? (selected.includes(letter) ? selected.filter((x) => x !== letter) : [...selected, letter])
+      : [letter];
+    await persist({
+      ...session,
+      selected: { ...session.selected, [question.id]: nextSelected },
+    });
+  };
+
+  const submit = async () => {
+    if (!session || !question || selected.length === 0 || result) return;
+    setBusy(true);
+    setError('');
+    const clientId = session.clientIds[question.id] ?? newClientId();
+    const withClient = { ...session, clientIds: { ...session.clientIds, [question.id]: clientId } };
+    await persist(withClient);
+    try {
+      const res = await api.request<AnswerResult>('/api/quiz/answer', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId: question.id, selected,
+          durationMs: Date.now() - startedAt.current,
+          source: session.mode === 'variant' ? 'variant'
+            : session.mode === 'wrong' ? 'wrong'
+            : session.mode === 'bookmark' ? 'bookmark' : 'practice',
+          clientId,
+        }),
+      });
+      await persist({ ...withClient, results: { ...withClient.results, [question.id]: res } });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+      else setError('提交失败，已停留在当前题；联网后点“重试提交”，不会重复计数。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const next = async () => {
+    if (!session) return;
+    const index = session.index + 1;
+    await persist({ ...session, index, finished: index >= session.questions.length });
+  };
+
+  const setBookmark = async () => {
+    if (!session || !question) return;
+    const target = !question.bookmarked;
+    try {
+      const res = await api.request<{ bookmarked: boolean }>(
+        `/api/questions/${question.id}/bookmark`,
+        { method: 'PUT', body: JSON.stringify({ bookmarked: target }) },
+      );
+      await persist({
+        ...session,
+        questions: session.questions.map((q) =>
+          q.id === question.id ? { ...q, bookmarked: res.bookmarked } : q),
+      });
+    } catch {
+      setError('收藏失败，请联网后重试。');
+    }
+  };
+
+  const flag = async () => {
+    if (!session || !question) return;
+    try {
+      await api.request(`/api/questions/${question.id}/flag`, {
+        method: 'POST', body: JSON.stringify({ reason: flagReason }),
+      });
+      await persist({
+        ...session,
+        questions: session.questions.map((q) =>
+          q.id === question.id ? { ...q, flagged: true } : q),
+      });
+      setFlagOpen(false);
+    } catch {
+      setError('存疑提交失败，请联网后重试。');
+    }
+  };
+
+  const aiCall = async (kind: 'explain' | 'error-tags') => {
+    if (!question) return;
+    setBusy(true);
+    try {
+      const res = await api.request<{ mock: boolean; text: string; tags?: string[] }>(
+        `/api/ai/${kind}`,
+        { method: 'POST', body: JSON.stringify({ questionId: question.id }) },
+      );
+      setAiMock(res.mock);
+      setAiText(res.tags?.length ? `错因标签：${res.tags.join('、')}。${res.text}` : res.text);
+    } catch (err) {
+      setAiMock(false);
+      setAiText(err instanceof Error ? err.message : 'AI 功能需联网或已达今日限额。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!session || session.finished) {
+    const done = session ? Object.keys(session.results).length : 0;
+    const right = session ? Object.values(session.results).filter((r) => r.correct).length : 0;
+    return (
+      <section>
+        {session?.finished && (
+          <div className="m-panel">
+            <h2>本轮小结</h2>
+            <p>共 {done} 题，答对 {right} 题。答错的题已进入记忆卡复习队列。</p>
+          </div>
+        )}
+        <h2>开始刷题</h2>
+        {kp && mode === 'variant' && <p className="m-muted">知识点：{kp.kpName}（变式题）</p>}
+        <div className="m-chiprow">
+          {MODES.map((m) => (
+            <button
+              key={m.value}
+              className={mode === m.value ? 'm-chip active' : 'm-chip'}
+              onClick={() => setMode(m.value)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {mode === 'domain' && (
+          <select className="m-select" value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
+            <option value="">全部知识域</option>
+            {domains.map((d) => (
+              <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>
+            ))}
+          </select>
+        )}
+        {mode === 'variant' && !kp && (
+          <p className="m-muted">从今日页点击薄弱知识点进入该知识点变式；未选择时出全部变式题。</p>
+        )}
+        <div className="m-chiprow">
+          {[5, 10, 20].map((n) => (
+            <button key={n} className={count === n ? 'm-chip active' : 'm-chip'} onClick={() => setCount(n)}>
+              {n} 题
+            </button>
+          ))}
+        </div>
+        {error && <p className="m-error">{error}</p>}
+        <button className="m-primary m-block" disabled={busy} onClick={() => void start()}>
+          {busy ? '组卷中…' : session?.finished ? '再来一组' : '开始'}
+        </button>
+      </section>
+    );
+  }
+
+  if (!question) return <p className="m-muted">加载中…</p>;
+  const doneCount = Object.keys(session.results).length;
+  return (
+    <section>
+      <div className="m-meta">
+        <span className={question.badge.unverified ? 'm-badge warn' : 'm-badge'}>{question.badge.text}</span>
+        <span className="m-muted">{session.index + 1} / {session.questions.length} · 已答 {doneCount}</span>
+      </div>
+      <div className="m-actions">
+        <button className="m-ghost" onClick={() => void setBookmark()}>
+          {question.bookmarked ? '★ 已收藏' : '☆ 收藏'}
+        </button>
+        <button className="m-ghost" disabled={question.flagged} onClick={() => setFlagOpen((v) => !v)}>
+          {question.flagged ? '已标记存疑' : '答案存疑'}
+        </button>
+        <button className="m-ghost" onClick={() => void persist(null)}>放弃本轮</button>
+      </div>
+      {flagOpen && !question.flagged && (
+        <div className="m-panel">
+          <textarea
+            value={flagReason} onChange={(e) => setFlagReason(e.target.value)}
+            placeholder="存疑原因（答案/解析可能有误之处）" rows={3}
+          />
+          <button className="m-primary m-block" onClick={() => void flag()}>提交存疑（该题将退出组卷）</button>
+        </div>
+      )}
+      <h2 className="m-stem">{question.stem}</h2>
+      {question.qtype === 'multiple' && <p className="m-muted">多选题，可选多个。</p>}
+      {diagramUrl && (
+        <button className="m-diagram" onClick={() => setZoomUrl(diagramUrl)}>
+          <img src={diagramUrl} alt="题目配图（点击放大）" />
+        </button>
+      )}
+      {zoomUrl && (
+        <div className="m-zoom" onClick={() => setZoomUrl(null)}>
+          <img src={zoomUrl} alt="题目配图放大" />
+        </div>
+      )}
+      <div className="m-options">
+        {question.options.map((option, i) => {
+          const letter = String.fromCharCode(65 + i);
+          const isSelected = selected.includes(letter);
+          const isAnswer = result?.answer.includes(letter);
+          const cls = result
+            ? isAnswer ? 'm-option correct' : isSelected ? 'm-option wrong' : 'm-option'
+            : isSelected ? 'm-option selected' : 'm-option';
+          return (
+            <button key={letter} className={cls} disabled={!!result} onClick={() => void choose(letter)}>
+              <strong>{letter}.</strong> {option}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="m-error">{error}</p>}
+      {!result ? (
+        <button className="m-primary m-block" disabled={busy || selected.length === 0} onClick={() => void submit()}>
+          {busy ? '提交中…' : error ? '重试提交' : '提交答案'}
+        </button>
+      ) : (
+        <div className={result.correct ? 'm-result ok' : 'm-result bad'}>
+          <p>
+            {result.correct ? '答对了。' : `答错了，正确答案 ${result.answer.join('、')}。`}
+            {result.queuedForReview && ' 已加入记忆卡复习队列。'}
+          </p>
+          <p>{result.explanation}</p>
+          <div className="m-actions">
+            <button className="m-ghost" disabled={busy} onClick={() => void aiCall('explain')}>AI 解析</button>
+            {!result.correct && (
+              <button className="m-ghost" disabled={busy} onClick={() => void aiCall('error-tags')}>AI 错因</button>
+            )}
+          </div>
+          {aiText && (
+            <div className={aiMock ? 'm-panel ai-mock' : 'm-panel'}>
+              {aiMock && <span className="m-badge warn">演示数据 · 未接入模型（Mock）</span>}
+              <pre className="m-ai">{aiText}</pre>
+            </div>
+          )}
+          <button className="m-primary m-block" onClick={() => void next()}>
+            {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ 记忆卡
+function CardsView({ api, onUnauthorized }: { api: MobileApi; onUnauthorized: () => Promise<void> }) {
+  const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const clientIds = useRef<Record<number, string>>({});
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.request<{ cards: ReviewCard[] }>('/api/cards/due?limit=100');
+      setCards(data.cards);
+      setIndex(0);
+      setRevealed(false);
+      setError('');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+      else setError('记忆卡需联网加载，请检查网络后重试。');
+    }
+  }, [api, onUnauthorized]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const card = cards[index];
+  const grade = async (g: number) => {
+    if (!card) return;
+    setBusy(true);
+    const clientId = clientIds.current[card.id] ?? newClientId();
+    clientIds.current[card.id] = clientId;
+    try {
+      const res = await api.request<{ intervalDays: number }>(`/api/cards/${card.id}/review`, {
+        method: 'POST', body: JSON.stringify({ grade: g, clientId }),
+      });
+      setMsg(`已排期：${res.intervalDays} 天后再复习。剩余 ${cards.length - index - 1} 张。`);
+      setIndex((i) => i + 1);
+      setRevealed(false);
+      setError('');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await onUnauthorized();
+      else setError('评分提交失败，停留在当前卡；联网后重试不会重复推进排期。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error && cards.length === 0) {
+    return (
+      <section>
+        <p className="m-error">{error}</p>
+        <button className="m-primary m-block" onClick={() => void refresh()}>重试</button>
+      </section>
+    );
+  }
+  if (!card) {
+    return (
+      <section className="m-panel">
+        <h2>到期队列已清空</h2>
+        <p>答错的题和学过的精讲卡会按 SM-2 排期回到这里。</p>
+        {msg && <p className="m-muted">{msg}</p>}
+      </section>
+    );
+  }
+  return (
+    <section>
+      <p className="m-muted">剩余 {cards.length - index} 张 · 第 {index + 1} / {cards.length} 张</p>
+      {msg && <p className="m-hint">{msg}</p>}
+      {error && <p className="m-error">{error}</p>}
+      <article className="m-panel">
+        <p className="m-muted">
+          来源：{card.source === 'wrong' ? '错题' : card.source === 'lesson' ? '精讲' : '手动'}
+          {' · '}已复习 {card.repetitions} 次 · 遗忘 {card.lapses} 次
+        </p>
+        <pre className="m-card-text">{card.front}</pre>
+        {revealed ? (
+          <>
+            <pre className="m-card-text back">{card.back}</pre>
+            <div className="m-grade-row">
+              <button disabled={busy} onClick={() => void grade(1)}>忘了</button>
+              <button disabled={busy} onClick={() => void grade(3)}>模糊</button>
+              <button disabled={busy} onClick={() => void grade(4)}>记得</button>
+              <button disabled={busy} onClick={() => void grade(5)}>熟练</button>
+            </div>
+          </>
+        ) : (
+          <button className="m-primary m-block" onClick={() => setRevealed(true)}>翻卡看答案</button>
+        )}
+      </article>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ 设置/关于
+function SettingsView({
+  api, serverUrl, user, lowKey, onLowKey, theme, onTheme, onLogout, onServerChange,
+}: {
+  api: MobileApi; serverUrl: string; user: User;
+  lowKey: boolean; onLowKey: (v: boolean) => void;
+  theme: ThemePref; onTheme: (v: ThemePref) => void;
+  onLogout: () => Promise<void>;
+  onServerChange: (server: string) => Promise<void>;
+}) {
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [server, setServer] = useState(serverUrl);
+  const [msg, setMsg] = useState('');
+
+  const refreshDevices = useCallback(async () => {
+    try {
+      const data = await api.request<{ devices: Device[] }>('/api/mobile/devices');
+      setDevices(data.devices);
+    } catch {
+      setMsg('设备列表需联网加载。');
+    }
+  }, [api]);
+
+  useEffect(() => { void refreshDevices(); }, [refreshDevices]);
+
+  return (
+    <section>
+      <h2>设置</h2>
+      <div className="m-row static"><span>账号</span><span className="m-muted">{user.username}</span></div>
+      <div className="m-row static"><span>服务器</span><span className="m-muted">{serverUrl}</span></div>
+      {serverUrl.startsWith('http://') && (
+        <p className="m-warn">当前为 HTTP 明文传输，仅建议局域网临时使用；正式使用请切换 HTTPS。</p>
+      )}
+      <label>
+        更换服务器地址（需重新登录）
+        <input value={server} onChange={(e) => setServer(e.target.value)} inputMode="url" autoCapitalize="none" />
+      </label>
+      <button
+        className="m-ghost m-block"
+        onClick={() => void onServerChange(normalizeServerUrl(server))}
+      >
+        保存并重新登录
+      </button>
+
+      <h2>外观</h2>
+      <div className="m-chiprow">
+        {([['light', '浅色'], ['dark', '深色'], ['system', '跟随系统']] as [ThemePref, string][]).map(
+          ([v, label]) => (
+            <button key={v} className={theme === v ? 'm-chip active' : 'm-chip'} onClick={() => onTheme(v)}>
+              {label}
+            </button>
+          ),
+        )}
+      </div>
+      <button className="m-row" onClick={() => onLowKey(!lowKey)}>
+        <span>低调模式（隐藏成就与预估分，标题中性化）</span>
+        <span className="m-muted">{lowKey ? '已开启' : '已关闭'}</span>
+      </button>
+
+      <h2>登录设备</h2>
+      {msg && <p className="m-muted">{msg}</p>}
+      {devices.map((d) => (
+        <div key={d.id} className="m-row static">
+          <span>
+            {d.deviceName}{d.current ? '（本机）' : ''}
+            <br />
+            <span className="m-muted">
+              {d.revokedAt ? '已吊销' : `有效至 ${d.expiresAt.slice(0, 10)}`}
+            </span>
+          </span>
+          {!d.revokedAt && !d.current && (
+            <button
+              className="m-ghost"
+              onClick={async () => {
+                await api.request(`/api/mobile/devices/${d.id}`, { method: 'DELETE' });
+                await refreshDevices();
+              }}
+            >
+              吊销
+            </button>
+          )}
+        </div>
+      ))}
+
+      <h2>关于</h2>
+      <div className="m-panel">
+        <p>ArchLab V{APP_VERSION} · 作者 lutao © 2026，保留所有权利。</p>
+        <p>
+          历年真题题库来自开源仓库 Zhang-986/ruankao-architect-practice，
+          上游 derived from wujiaming88/awesome-ruankao，按 CC BY-SA 4.0
+          （署名—相同方式共享）发布；真题版权归原出题方所有，仅供个人学习交流。
+        </p>
+        <p>
+          第三方组件：Capacitor（MIT，Ionic）、React（MIT，Meta）等，
+          完整声明见仓库 THIRD_PARTY_NOTICES.md。AI Key 只保存在服务端，
+          本 App 不收集、不保存任何模型密钥。
+        </p>
+      </div>
+      <button className="m-danger m-block" onClick={() => void onLogout()}>
+        退出登录（吊销本机令牌并清除本地个人数据）
+      </button>
+    </section>
+  );
+}

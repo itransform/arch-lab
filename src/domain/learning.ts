@@ -135,6 +135,10 @@ export function quizSession(
   } else if ((mode === 'kp' || mode === 'variant') && input.kpSlug) {
     where += ' AND kp.slug = @kpSlug';
     params.kpSlug = input.kpSlug;
+    // 知识点变式模式只出自编变式题，不混入真题/导入题。
+    if (mode === 'variant') where += " AND q.provenance = 'variant'";
+  } else if (mode === 'variant') {
+    where += " AND q.provenance = 'variant'";
   } else if (mode === 'bookmark') {
     where +=
       ' AND EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = @userId AND b.question_id = q.id)';
@@ -241,6 +245,21 @@ function updateMastery(db: Db, userId: number, kpId: number | null, correct: boo
   ).run(userId, kpId, correct ? 2 / 3 : 1 / 3, correct ? 1 : 0);
 }
 
+function idempotentResult<T>(db: Db, userId: number, kind: string, clientId?: string): T | null {
+  if (!clientId) return null;
+  const row = db
+    .prepare('SELECT response_json FROM idempotency_records WHERE user_id = ? AND kind = ? AND client_id = ?')
+    .get(userId, kind, clientId) as { response_json: string } | undefined;
+  return row ? (JSON.parse(row.response_json) as T) : null;
+}
+
+function storeIdempotent(db: Db, userId: number, kind: string, clientId: string | undefined, result: unknown): void {
+  if (!clientId) return;
+  db.prepare(
+    'INSERT OR IGNORE INTO idempotency_records (user_id, kind, client_id, response_json) VALUES (?, ?, ?, ?)',
+  ).run(userId, kind, clientId, JSON.stringify(result));
+}
+
 export interface AnswerResult {
   correct: boolean;
   answer: string[];
@@ -253,8 +272,10 @@ export interface AnswerResult {
 export function answerQuestion(
   db: Db,
   userId: number,
-  input: { questionId: number; selected: string[]; durationMs?: number; source?: string },
+  input: { questionId: number; selected: string[]; durationMs?: number; source?: string; clientId?: string },
 ): AnswerResult | null {
+  const replay = idempotentResult<AnswerResult>(db, userId, 'quiz-answer', input.clientId);
+  if (replay) return replay;
   const row = db
     .prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
     .get({ userId, questionId: input.questionId }) as unknown as QuestionRow | undefined;
@@ -275,6 +296,13 @@ export function answerQuestion(
     );
     updateMastery(db, userId, row.kp_id, correct);
     if (!correct) enqueueWrongQuestion(db, userId, row);
+    storeIdempotent(db, userId, 'quiz-answer', input.clientId, {
+      correct,
+      answer,
+      explanation: row.explanation,
+      badge: badgeOf(row),
+      queuedForReview: !correct,
+    });
   });
   run();
   return {
@@ -298,6 +326,26 @@ export function toggleBookmark(db: Db, userId: number, questionId: number): bool
   }
   db.prepare('INSERT INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(userId, questionId);
   return true;
+}
+
+/** 收藏目标状态设置（可重试）：重复设置同一状态结果不变，弱网重试安全。 */
+export function setBookmark(
+  db: Db,
+  userId: number,
+  questionId: number,
+  bookmarked: boolean,
+): boolean | null {
+  const exists = db.prepare('SELECT id FROM questions WHERE id = ?').get(questionId);
+  if (!exists) return null;
+  if (bookmarked) {
+    db.prepare('INSERT OR IGNORE INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(
+      userId,
+      questionId,
+    );
+  } else {
+    db.prepare('DELETE FROM bookmarks WHERE user_id = ? AND question_id = ?').run(userId, questionId);
+  }
+  return bookmarked;
 }
 
 /** 标记存疑：同一用户对同一题只保留一条 open 记录。 */
@@ -609,13 +657,23 @@ export function reviewCard(
   userId: number,
   cardId: number,
   grade: number,
+  clientId?: string,
 ): { intervalDays: number; nextReviewAt: string } | null {
+  const replay = idempotentResult<{ intervalDays: number; nextReviewAt: string }>(
+    db, userId, 'card-review', clientId,
+  );
+  if (replay) return replay;
   const card = db
     .prepare('SELECT * FROM review_cards WHERE id = ? AND user_id = ?')
     .get(cardId, userId) as CardRow | undefined;
   if (!card) return null;
-  const next = applySm2ToCard(db, card, grade);
-  return { intervalDays: next.intervalDays, nextReviewAt: nextReviewAt(next.intervalDays) };
+  const result = db.transaction(() => {
+    const next = applySm2ToCard(db, card, grade);
+    const out = { intervalDays: next.intervalDays, nextReviewAt: nextReviewAt(next.intervalDays) };
+    storeIdempotent(db, userId, 'card-review', clientId, out);
+    return out;
+  })();
+  return result;
 }
 
 /** 完整仪表盘：倒计时、每日任务、薄弱点、掌握度与趋势（按用户隔离）。 */

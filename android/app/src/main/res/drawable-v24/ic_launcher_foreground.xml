@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ArchLab 原创图标前景：墨绿底上的米白拱门/柱廊（作者 lutao）。
+     Copyright (c) 2026 lutao. All rights reserved. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 三角楣 -->
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M54,24 L82,42 L26,42 Z" />
+    <!-- 横梁 -->
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M28,46 h52 v5 h-52 Z" />
+    <!-- 三根柱 -->
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M32,55 h7 v22 h-7 Z" />
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M50.5,55 h7 v22 h-7 Z" />
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M69,55 h7 v22 h-7 Z" />
+    <!-- 基座 -->
+    <path
+        android:fillColor="#F4F1E9"
+        android:pathData="M26,80 h56 v5 h-56 Z" />
+</vector>
