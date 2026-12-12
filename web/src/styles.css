@@ -255,7 +255,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 
   background: var(--surface-2);
 }
 .skeleton {
-  border-radius: var(--radius); min-height: 0;
+  border-radius: var(--radius); min-height: 120px;
   background: linear-gradient(100deg, var(--skeleton-a) 40%, var(--skeleton-b) 50%, var(--skeleton-a) 60%);
   background-size: 200% 100%; animation: skeleton 1.4s infinite;
 }

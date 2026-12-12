@@ -322,7 +322,6 @@ export function SimulationView({ focus }: { focus: boolean }) {
         {inProgress && sim && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
-            <button onClick={() => void submit()}>交卷</button>
             <button className="ghost" onClick={() => {
               void confirm({ title: '放弃本卷', message: '放弃后本卷不计分、不进三科预测，已答内容保留在记录中但不能继续作答。', confirmLabel: '放弃本卷', danger: true }).then((ok) => {
               if (!ok) return;
