@@ -560,7 +560,9 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
 }
 
 function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
-  const [tab, setTab] = useState<'map' | 'path' | 'outline'>('path');
+  const [tab, setTabState] = useState<'map' | 'path' | 'outline'>(
+    (['map', 'path', 'outline'].includes(hashQuery().get('view') ?? '') ? hashQuery().get('view') : 'path') as 'map' | 'path' | 'outline');
+  const setTab = (t: 'map' | 'path' | 'outline') => { setTabState(t); window.location.hash = `#/lessons?view=${t}`; };
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   const [stages, setStages] = useState<{ stage: number; name: string; points: KnowledgePoint[] }[]>([]);
   const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);

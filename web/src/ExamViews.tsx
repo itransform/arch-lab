@@ -43,7 +43,11 @@ function loadDurations(): Record<ExamSubject, number> {
 }
 
 export function SimulationView({ focus }: { focus: boolean }) {
-  const [subject, setSubject] = useState<ExamSubject>('comprehensive');
+  const [subject, setSubjectState] = useState<ExamSubject>(() => {
+    const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('subject');
+    return (['comprehensive', 'case', 'essay'].includes(q ?? '') ? q : 'comprehensive') as ExamSubject;
+  });
+  const setSubject = (next: ExamSubject) => { setSubjectState(next); window.location.hash = `#/exam?subject=${next}`; };
   const { confirm, dialog } = useConfirm();
   const itemsRef = useRef<HTMLDivElement>(null);
   const [currentItem, setCurrentItem] = useState(0);

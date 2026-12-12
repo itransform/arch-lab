@@ -22,5 +22,7 @@ describe('刷题页宽屏布局', () => {
     expect(app).toContain('#/lessons/');
     expect(app).toContain("hashQuery().get('mode')");
     expect(app).toContain('#/practice?mode=');
+    expect(app).toContain('#/lessons?view=');
+    expect(readFileSync('web/src/ExamViews.tsx', 'utf8')).toContain('#/exam?subject=');
   });
 });
