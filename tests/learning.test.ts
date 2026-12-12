@@ -69,7 +69,7 @@ describe('内容包种子导入', () => {
       points: 45,
       lessons: 45,
       prerequisites: 49,
-      questions: 150,
+      questions: 270,
       cases: 6,
     });
     const second = seedContent(db);
@@ -225,7 +225,7 @@ describe('API 冒烟', () => {
       totalLessons: number;
     };
     expect(dash.attemptsTotal).toBe(1);
-    expect(dash.approvedQuestions).toBe(150);
+    expect(dash.approvedQuestions).toBe(270);
     expect(dash.totalLessons).toBe(45);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);
