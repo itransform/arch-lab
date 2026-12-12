@@ -505,6 +505,7 @@ export function AiSettingsView() {
     <section>
       {dialog}
       <h2>AI 设置（管理员）</h2>
+      <p className="muted">配置后到 <a href="#/today">今日学习</a> 的 AI 辅导与诊断入口使用；答题页解析区也可调用 AI 解析。</p>
       <p className="muted">
         统一配置模型供全体成员使用，每人每日限额防滥用。Key 以 AES-256-GCM 加密存储；
         更换域名必须重新填 Key；自定义域名需勾选确认。
