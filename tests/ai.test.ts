@@ -370,7 +370,7 @@ describe('三科分数预测', () => {
     ], []);
     expect(few.high - few.low).toBeGreaterThan(many.high - many.low);
     expect(many.confidence).toBe('high');
-    expect(few.passOutlook).toContain('跨线');
+    expect(few.passOutlook).toContain('尚不确定');
   });
 
   it('近期加权正确率：新答对权重高于旧答错', () => {
