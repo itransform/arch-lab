@@ -127,7 +127,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [overview, setOverview] = useState<{
     domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
-    weakTop5: { slug: string; name: string; mastery: number }[];
+    weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
   } | null>(null);
@@ -352,13 +352,6 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       {dialog}
       {!focus && (
         <div className="toolbar">
-          <Select value={mode} ariaLabel="刷题来源" onChange={(v) => { setMode(v); void load(v); }}
-            options={[
-              { value: 'mixed', label: '混合刷题' }, { value: 'domain', label: '按知识域' },
-              { value: 'wrong', label: '错题重做' }, { value: 'bookmark', label: '我的收藏' },
-              { value: 'retest', label: '混合复测（7/14/30天前）' },
-              ...(initialKp ? [{ value: 'kp', label: '本知识点变式' }] : []),
-            ]} />
           {mode === 'domain' && (
             <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
               options={[{ value: '', label: '全部知识域' },
@@ -411,7 +404,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       )}
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
-        <div className="quiz-layout">
+        <div className="quiz-layout layout-three">
         {!focus && overview && (
           <aside className="domain-progress" aria-label="领域进度">
             <strong>领域进度</strong>
@@ -545,7 +538,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                   {overview.weakTop5.map((w) => (
                     <li key={w.slug}>
                       <button className="link-button" onClick={() => { setMode('kp'); void load('kp', undefined, w.slug); }}>
-                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%
+                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%{w.attempts !== undefined ? ` · 样本 ${w.attempts} 次` : ''}
                       </button>
                     </li>
                   ))}
