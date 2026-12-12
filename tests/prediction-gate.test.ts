@@ -27,3 +27,49 @@ describe('置信分级行为', () => {
     expect(mk(200).confidence).toBe('high');
   });
 });
+
+import { openDatabase } from '../src/db/database.js';
+import { seedContent } from '../src/content/seed.js';
+import { createUser } from '../src/domain/users.js';
+import { predictScores } from '../src/domain/prediction.js';
+import { quizOverview } from '../src/domain/learning.js';
+
+describe('预测门槛集成行为', () => {
+  it('29题不预测、30题覆盖5域解锁', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const user = createUser(db, { username: 'gate', password: 'password-1', role: 'member' });
+    const rows = db.prepare(
+      `SELECT q.id, kp.domain_id FROM questions q JOIN knowledge_points kp ON kp.id = q.kp_id
+       WHERE q.review_status = 'approved' ORDER BY kp.domain_id, q.id`,
+    ).all() as { id: number; domain_id: number }[];
+    const byDomain = new Map<number, number[]>();
+    for (const r of rows) {
+      const list = byDomain.get(r.domain_id) ?? [];
+      list.push(r.id); byDomain.set(r.domain_id, list);
+    }
+    const domains = [...byDomain.values()].slice(0, 5);
+    const picked: number[] = [];
+    for (let i = 0; picked.length < 30; i += 1) {
+      for (const list of domains) {
+        if (picked.length < 30 && list[i] !== undefined) picked.push(list[i]);
+      }
+    }
+    const insert = db.prepare(
+      "INSERT INTO attempts (user_id, question_id, selected_json, correct) VALUES (?, ?, '[]', 1)",
+    );
+    for (const id of picked.slice(0, 29)) insert.run(user.id, id);
+    expect(predictScores(db, user.id).subjects[0].score).toBeNull();
+    insert.run(user.id, picked[29]);
+    const after = predictScores(db, user.id).subjects[0];
+    expect(after.score).not.toBeNull();
+    expect(after.confidence).toBe('low');
+  });
+
+  it('薄弱排名样本门槛：作答不足5次不上榜', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const user = createUser(db, { username: 'weak', password: 'password-1', role: 'member' });
+    expect(quizOverview(db, user.id).weakTop5).toEqual([]);
+  });
+});
