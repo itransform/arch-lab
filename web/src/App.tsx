@@ -352,13 +352,6 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       {dialog}
       {!focus && (
         <div className="toolbar">
-          <Select value={mode} ariaLabel="刷题来源" onChange={(v) => { setMode(v); void load(v); }}
-            options={[
-              { value: 'mixed', label: '混合刷题' }, { value: 'domain', label: '按知识域' },
-              { value: 'wrong', label: '错题重做' }, { value: 'bookmark', label: '我的收藏' },
-              { value: 'retest', label: '混合复测（7/14/30天前）' },
-              ...(initialKp ? [{ value: 'kp', label: '本知识点变式' }] : []),
-            ]} />
           {mode === 'domain' && (
             <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
               options={[{ value: '', label: '全部知识域' },
