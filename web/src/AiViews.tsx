@@ -82,7 +82,7 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
               </>
             )}
             <p>{s.passOutlook}</p>
-            {s.suggestions.map((tip) => (
+            {s.suggestions.filter((tip) => tip !== s.passOutlook).map((tip) => (
               <p key={tip} className="muted">{tip}</p>
             ))}
           </article>

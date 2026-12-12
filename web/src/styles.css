@@ -586,3 +586,7 @@ figure figcaption { font-size: 13px; color: var(--muted); text-align: center; ma
 .cards article, .panel { height: auto; }
 .mode-cards .mode-card { min-height: 0; }
 .badge { white-space: nowrap; }
+
+.manual-card input, .manual-card textarea, .manual-card button { max-width: 720px; }
+.sim-card { padding: 16px; }
+.prediction-item { padding: 12px; }
