@@ -15,7 +15,7 @@ describe('刷题页改版第一批', () => {
     const ov = quizOverview(db, user.id);
     expect(ov.domains.length).toBeGreaterThan(0);
     expect(ov.domains.every((d) => d.accuracy === null)).toBe(true);
-    expect(ov.weakTop5.length).toBe(5);
+    expect(ov.weakTop5.length).toBe(0); // 未作答不进薄弱榜
     for (const mode of ['smart', 'sequence', 'random'] as const) {
       expect(quizSession(db, user.id, { mode, count: 5 }).length).toBeGreaterThan(0);
     }
@@ -28,5 +28,9 @@ describe('刷题页改版第一批', () => {
     const css = readFileSync('mobile/src/mobile.css', 'utf8');
     expect(css).toContain('.m-grade-row { display: grid; grid-template-columns: repeat(4, 1fr);');
     expect(css).toContain('.m-tabbar');
+    expect(app).toContain('暂无薄弱数据');
+    expect(app).toContain('题目来源');
+    const learning = readFileSync('src/domain/learning.ts', 'utf8');
+    expect(learning).toContain('next_review_at <= datetime'); // 智能推荐到期回炉
   });
 });

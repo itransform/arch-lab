@@ -122,12 +122,14 @@ export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'varia
 export function quizSession(
   db: Db,
   userId: number,
-  input: { mode?: QuizMode; domainSlug?: string; kpSlug?: string; count?: number } = {},
+  input: { mode?: QuizMode; domainSlug?: string; kpSlug?: string; count?: number; source?: 'all' | 'past' | 'variant' } = {},
 ): QuizQuestion[] {
   const mode = input.mode ?? 'mixed';
   const count = Math.max(1, Math.min(50, input.count ?? 10));
   const params: Record<string, unknown> = { userId, count };
   let where = "q.review_status = 'approved'";
+  if (input.source === 'variant') where += " AND q.provenance = 'variant'";
+  if (input.source === 'past') where += " AND q.provenance != 'variant'";
   let order = 'RANDOM()';
 
   if (mode === 'domain' && input.domainSlug) {
@@ -159,7 +161,15 @@ export function quizSession(
   if (mode === 'sequence') {
     order = `(SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id) ASC, kp.sort_order ASC, q.id ASC`;
   }
-  if (mode === 'mixed' || mode === 'smart') {
+  if (mode === 'smart') {
+    // 到期记忆卡对应知识点优先（到期回炉），其次未做、低掌握。
+    order = `EXISTS (SELECT 1 FROM review_cards rc WHERE rc.user_id = @userId
+      AND rc.kp_id = q.kp_id AND rc.next_review_at <= datetime('now')) DESC,
+    (SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id) ASC,
+    COALESCE((SELECT m.mastery FROM kp_mastery m WHERE m.user_id = @userId AND m.kp_id = q.kp_id), 0) ASC,
+    RANDOM()`;
+  }
+  if (mode === 'mixed') {
     // 未做过的优先，其次掌握度低的知识点，最后随机打散。
     order = `(
       SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id
@@ -195,7 +205,7 @@ export function quizOverview(db: Db, userId: number) {
   ).all(userId, userId, userId) as { slug: string; name: string; total: number; done: number; attempts: number; correct: number }[];
   const weak = db.prepare(
     `SELECT kp.slug, kp.name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
-     FROM knowledge_points kp LEFT JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ?
+     FROM knowledge_points kp JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ? AND m.attempts > 0
      ORDER BY mastery ASC, attempts DESC LIMIT 5`,
   ).all(userId);
   const due = db.prepare(

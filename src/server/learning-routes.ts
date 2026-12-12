@@ -62,6 +62,7 @@ export function registerLearningRoutes(
       domainSlug: z.string().max(64).optional(),
       kpSlug: z.string().max(64).optional(),
       count: z.coerce.number().int().min(1).max(50).optional(),
+      source: z.enum(['all', 'past', 'variant']).optional(),
     });
     const parsed = schema.safeParse(c.req.query());
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
