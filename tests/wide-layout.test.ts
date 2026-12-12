@@ -12,5 +12,11 @@ describe('刷题页宽屏布局', () => {
     expect(css).toContain('@media (max-width: 899px)');
     // 1920: 内容约1760, 中列=1760-280-300-40=1140 >900
     expect(1760 - 280 - 300 - 40).toBeGreaterThan(900);
+    const app = readFileSync('web/src/App.tsx', 'utf8');
+    for (const r of ['#/today', '#/practice', '#/lessons', '#/review', '#/exam', '#/settings/bank', '#/settings/ai', '#/settings/users']) {
+      expect(app).toContain(r);
+    }
+    expect(app).toContain('hashchange');
+    expect(app).toContain('viewFromHash');
   });
 });

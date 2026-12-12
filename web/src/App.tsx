@@ -88,6 +88,20 @@ const LEGACY_VIEW: Partial<Record<View, View>> = {
 };
 
 
+const VIEW_ROUTE: Partial<Record<View, string>> = {
+  dashboard: '#/today', quiz: '#/practice', knowledge: '#/lessons', wrongreview: '#/review',
+  simulation: '#/exam', comprehensive: '#/subjects/general', casesubject: '#/subjects/case',
+  essaysubject: '#/subjects/essay', papers: '#/papers', report: '#/report', settings: '#/settings/bank',
+};
+const ROUTE_VIEW: Record<string, View> = Object.fromEntries(
+  Object.entries(VIEW_ROUTE).map(([v, r]) => [r, v as View]),
+);
+ROUTE_VIEW['#/settings/ai'] = 'settings';
+ROUTE_VIEW['#/settings/users'] = 'settings';
+function viewFromHash(): View {
+  return ROUTE_VIEW[window.location.hash] ?? 'dashboard';
+}
+
 function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
@@ -940,7 +954,7 @@ function SettingsHome({ user }: { user: User }) {
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
-  const [view, setView] = useState<View>('dashboard');
+  const [view, setView] = useState<View>(() => viewFromHash());
   const [quizKp, setQuizKp] = useState<string | null>(null);
   const [focus, setFocus] = useState(() => localStorage.getItem('archlab-focus') === '1');
   const [error, setError] = useState('');
@@ -993,9 +1007,17 @@ export default function App() {
   };
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const go = (next: View, kpSlug?: string, modePreset?: string) => { setQuizModePreset(modePreset);
     setQuizKp(kpSlug ?? null);
-    setView(LEGACY_VIEW[next] ?? next);
+    const target = LEGACY_VIEW[next] ?? next;
+    setView(target);
+    const route = VIEW_ROUTE[target];
+    if (route && window.location.hash !== route) window.location.hash = route;
     setNavOpen(false);
     setSearch('');
   };
