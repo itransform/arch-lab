@@ -253,7 +253,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {dialog}
       {!focus && <h2>全真模拟</h2>}
-      {!focus && (
+      {!focus && !inProgress && (
         <div className="sim-cards" aria-label="三科联考">
           {([
             ['comprehensive', '综合知识', '75 题'],
