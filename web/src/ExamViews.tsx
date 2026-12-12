@@ -28,8 +28,8 @@ interface Simulation {
   questionCount: number; degradedReason: string | null; items: SimItem[];
 }
 interface SimSummary {
-  id: number; subject: ExamSubject; subjectLabel: string; status: string; score: number | null;
-  maxScore: number; questionCount: number; startedAt: string;
+  id: number; subject: ExamSubject; subjectLabel: string; status: string; score: number | null; startedAt: string;
+  maxScore: number; questionCount: number;
 }
 
 const DURATIONS_KEY = 'archlab-exam-durations';
@@ -265,7 +265,12 @@ export function SimulationView({ focus }: { focus: boolean }) {
                 <p className="muted">{count} · 时长 {durations[key]} 分钟</p>
                 <p className="muted">
                   {active ? '进行中，可继续作答' : last ? `上次成绩 ${last.score}/${last.maxScore}` : '暂无成绩'}
-                  {active && sim?.id === active.id && Number.isFinite(leftMs) && ` · 剩余 ${formatRemaining(leftMs)}`}
+                  {active && (() => {
+                    const snapshot = Number(localStorage.getItem(timerKey(active.id)));
+                    const minutes = Number.isFinite(snapshot) && snapshot > 0 ? snapshot : durations[key];
+                    const left = remainingMs(parseStartedAt(active.startedAt), minutes, now);
+                    return Number.isFinite(left) ? ` · 剩余 ${formatRemaining(Math.max(0, left))}` : '';
+                  })()}
                 </p>
                 {active
                   ? <button onClick={() => void open(active.id)}>继续作答</button>

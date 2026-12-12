@@ -16,5 +16,6 @@ describe('页面改版第二批：今日学习+全真模拟', () => {
     for (const m of ['三科联考', '上次成绩', '继续作答', '已有其他科目进行中', '已放弃']) {
       expect(exam).toContain(m);
     }
+    expect(exam).toContain('parseStartedAt(active.startedAt)'); // 进入即显示剩余时间
   });
 });
