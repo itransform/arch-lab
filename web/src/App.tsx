@@ -93,6 +93,8 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const draftKey = `archlab-quiz-draft:${username}`;
   const [mode, setMode] = useState(initialKp ? 'kp' : 'mixed');
   const [domainSlug, setDomainSlug] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [quizCount, setQuizCount] = useState('10');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [index, setIndex] = useState(0);
@@ -100,6 +102,14 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
+  const [overview, setOverview] = useState<{
+    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
+    weakTop5: { slug: string; name: string; mastery: number }[];
+    reviewPriority: { dueCards: number; wrongQuestions: number };
+  } | null>(null);
+  useEffect(() => {
+    api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null));
+  }, []);
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -128,13 +138,13 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
     void load();
   };
 
-  const load = useCallback(async (modeOverride?: string, domainOverride?: string) => {
+  const load = useCallback(async (modeOverride?: string, domainOverride?: string, kpOverride?: string) => {
     setError('');
     const effectiveMode = modeOverride ?? mode;
     const effectiveDomain = domainOverride ?? domainSlug;
-    const params = new URLSearchParams({ mode: effectiveMode, count: '10' });
+    const params = new URLSearchParams({ mode: effectiveMode, count: quizCount, source: sourceFilter });
     if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
-    if ((effectiveMode === 'kp' || effectiveMode === 'variant') && initialKp) params.set('kpSlug', initialKp);
+    if ((effectiveMode === 'kp' || effectiveMode === 'variant') && (kpOverride ?? initialKp)) params.set('kpSlug', kpOverride ?? initialKp!);
     try {
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
@@ -144,7 +154,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       localStorage.removeItem(draftKey);
       startedAt.current = Date.now();
     } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
-  }, [mode, domainSlug, initialKp]);
+  }, [mode, domainSlug, initialKp, quizCount, sourceFilter]);
 
   useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
   const restoredDraft = useRef(false);
@@ -330,6 +340,10 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
               options={[{ value: '', label: '全部知识域' },
                 ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
           )}
+          <Select value={sourceFilter} ariaLabel="题目来源" onChange={(v) => setSourceFilter(v)}
+            options={[{ value: 'all', label: '全部来源' }, { value: 'past', label: '真题' }, { value: 'variant', label: '变式题' }]} />
+          <Select value={quizCount} ariaLabel="题量" onChange={(v) => setQuizCount(v)}
+            options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
           <button className="ghost" onClick={() => void load()}>换一组</button>
           <div className="segmented" role="group" aria-label="刷题模式">
             <button className={quizMode === 'exam' ? 'active' : ''} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
@@ -345,6 +359,24 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
           </span>
         </div>
       )}
+      {!focus && (
+        <div className="mode-cards" role="group" aria-label="刷题模式选择">
+          {([
+            ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
+            ['sequence', '顺序刷题', '按知识点顺序，未做优先'],
+            ['wrong', '错题攻坚', '最近答错的题'],
+            ['random', '随机刷题', '已审核题随机'],
+          ] as [string, string, string][]).map(([m, label, desc]) => (
+            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'}
+              onClick={() => { setMode(m); void load(m); }}>
+              <strong>{label}</strong><span className="muted">{desc}</span>
+            </button>
+          ))}
+          <button className="mode-card" onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
+            <strong>我的收藏</strong><span className="muted">次级入口</span>
+          </button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {!question && questions.length > 0 && (
         <div className="panel">
@@ -356,6 +388,18 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
         <div className="quiz-layout">
+        {!focus && overview && (
+          <aside className="domain-progress" aria-label="领域进度">
+            <strong>领域进度</strong>
+            {overview.domains.map((d) => (
+              <button key={d.slug} className="domain-row" onClick={() => { if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
+                <span>{d.name}</span>
+                <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
+              </button>
+            ))}
+          </aside>
+        )}
         <article className="panel quiz-card">
           <div className="quiz-meta">
             <span className={question.badge.unverified ? 'badge warn' : 'badge'}>{question.badge.text}</span>
@@ -451,6 +495,30 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
         <AnswerCard items={cardItems} current={index} onJump={jumpTo}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
           submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        {!focus && overview && (
+          <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
+            <strong>复习优先级</strong>
+            <p className="muted">
+              <button className="link-button" onClick={() => { setMode('smart'); void load('smart'); }}>到期记忆卡 {overview.reviewPriority.dueCards}（智能推荐回炉）</button>
+              {' · '}
+              <button className="link-button" onClick={() => { setMode('wrong'); void load('wrong'); }}>待攻坚错题 {overview.reviewPriority.wrongQuestions}</button>
+            </p>
+            <strong>薄弱考点 TOP5</strong>
+            {overview.weakTop5.length === 0
+              ? <p className="muted">暂无薄弱数据，先刷一组题，答错的知识点会出现在这里。</p>
+              : (
+                <ul className="tasks">
+                  {overview.weakTop5.map((w) => (
+                    <li key={w.slug}>
+                      <button className="link-button" onClick={() => { setMode('kp'); void load('kp', undefined, w.slug); }}>
+                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </aside>
+        )}
         </div>
       )}
     </section>

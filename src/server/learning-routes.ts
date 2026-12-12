@@ -16,6 +16,7 @@ import {
   learningPath,
   lessonDetail,
   markLessonStudied,
+  quizOverview,
   quizSession,
   reviewCard,
   submitQuizBatch,
@@ -53,12 +54,15 @@ export function registerLearningRoutes(
     return c.json({ domains });
   });
 
+  app.get('/api/quiz/overview', requireUser, (c) => c.json(quizOverview(db, c.get('user').id)));
+
   app.get('/api/quiz/session', requireUser, (c) => {
     const schema = z.object({
-      mode: z.enum(['mixed', 'domain', 'kp', 'wrong', 'bookmark', 'variant', 'retest']).optional(),
+      mode: z.enum(['mixed', 'domain', 'kp', 'wrong', 'bookmark', 'variant', 'retest', 'smart', 'sequence', 'random']).optional(),
       domainSlug: z.string().max(64).optional(),
       kpSlug: z.string().max(64).optional(),
       count: z.coerce.number().int().min(1).max(50).optional(),
+      source: z.enum(['all', 'past', 'variant']).optional(),
     });
     const parsed = schema.safeParse(c.req.query());
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);

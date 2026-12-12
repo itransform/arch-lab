@@ -93,7 +93,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (path === '/api/auth/me' || path === '/api/dashboard' || path === '/api/domains') return true;
     if (path === '/api/mobile/logout' || path === '/api/mobile/devices') return true;
     if (/^\/api\/mobile\/devices\/\d+$/.test(path)) return method === 'DELETE';
-    if (path === '/api/quiz/session' || path === '/api/quiz/answer' || path === '/api/quiz/batch') return true;
+    if (path === '/api/quiz/overview' || path === '/api/quiz/session' || path === '/api/quiz/answer' || path === '/api/quiz/batch') return true;
     if (path === '/api/preferences/quiz-mode') return true;
     if (path === '/api/ai/status' || path === '/api/knowledge/path' || path === '/api/knowledge/map') return true;
     if (path === '/api/auth/change-password') return true;
