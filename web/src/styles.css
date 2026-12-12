@@ -518,3 +518,24 @@ button.danger:hover:not(:disabled) { background: var(--danger); filter: brightne
 .sim-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
 @media (max-width: 800px) { .sim-cards { grid-template-columns: 1fr; } }
 .kp-row { padding-left: 14px; font-size: 13px; }
+
+/* 宽屏布局修复：取消 1020 限宽 */
+.content, footer { max-width: 1760px; }
+.quiz-layout { display: grid; grid-template-columns: 280px minmax(560px, 1fr) 300px; gap: 20px; align-items: start; }
+.domain-progress { width: auto; position: sticky; top: 16px; }
+.answer-card { width: auto; grid-column: 3; }
+.weak-panel { width: auto; grid-column: 3; }
+.mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.diagram { min-width: min(480px, 100%); }
+@media (max-width: 1400px) {
+  .quiz-layout { grid-template-columns: 240px minmax(540px, 1fr) 260px; }
+}
+@media (max-width: 1199px) {
+  .quiz-layout { grid-template-columns: minmax(0, 1fr) 260px; }
+  .domain-progress { display: none; }
+  .answer-card, .weak-panel { grid-column: 2; }
+}
+@media (max-width: 899px) {
+  .quiz-layout { grid-template-columns: minmax(0, 1fr); }
+  .answer-card, .weak-panel { grid-column: 1; width: 100%; }
+}

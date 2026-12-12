@@ -88,10 +88,32 @@ const LEGACY_VIEW: Partial<Record<View, View>> = {
 };
 
 
+const VIEW_ROUTE: Partial<Record<View, string>> = {
+  dashboard: '#/today', quiz: '#/practice', knowledge: '#/lessons', wrongreview: '#/review',
+  simulation: '#/exam', comprehensive: '#/subjects/general', casesubject: '#/subjects/case',
+  essaysubject: '#/subjects/essay', papers: '#/past-exam', report: '#/report', settings: '#/settings/bank',
+};
+const ROUTE_VIEW: Record<string, View> = Object.fromEntries(
+  Object.entries(VIEW_ROUTE).map(([v, r]) => [r, v as View]),
+);
+ROUTE_VIEW['#/settings/ai'] = 'settings';
+ROUTE_VIEW['#/settings/users'] = 'settings';
+function hashQuery(): URLSearchParams {
+  const q = window.location.hash.split('?')[1] ?? '';
+  return new URLSearchParams(q);
+}
+function viewFromHash(): View {
+  const hash = window.location.hash.split('?')[0];
+  if (hash.startsWith('#/lessons/')) return 'knowledge';
+  const legacy: Record<string, View> = { '#dashboard': 'dashboard', '#quiz': 'quiz', '#knowledge': 'knowledge' };
+  return ROUTE_VIEW[hash] ?? legacy[hash] ?? 'dashboard';
+}
+
 function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
-  const [mode, setMode] = useState(initialMode ?? (initialKp ? 'kp' : 'mixed'));
+  const [mode, setModeState] = useState(initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
+  const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [quizCount, setQuizCount] = useState('10');
@@ -538,7 +560,9 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
 }
 
 function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
-  const [tab, setTab] = useState<'map' | 'path' | 'outline'>('path');
+  const [tab, setTabState] = useState<'map' | 'path' | 'outline'>(
+    (['map', 'path', 'outline'].includes(hashQuery().get('view') ?? '') ? hashQuery().get('view') : 'path') as 'map' | 'path' | 'outline');
+  const setTab = (t: 'map' | 'path' | 'outline') => { setTabState(t); window.location.hash = `#/lessons?view=${t}`; };
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   const [stages, setStages] = useState<{ stage: number; name: string; points: KnowledgePoint[] }[]>([]);
   const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);
@@ -555,7 +579,8 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const openLesson = async (slug: string) => {
+  useEffect(() => { const slug = window.location.hash.match(/^#\/lessons\/(.+)$/)?.[1]; if (slug) void openLesson(decodeURIComponent(slug.split('?')[0])); }, []);
+  const openLesson = async (slug: string) => { window.location.hash = `#/lessons/${slug}`;
     const data = await api<{ lesson: Lesson }>(`/api/lessons/${slug}`);
     setLesson(data.lesson); setStudiedMsg('');
   };
@@ -905,7 +930,14 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
 }
 
 function SettingsHome({ user }: { user: User }) {
-  const [section, setSection] = useState<'home' | 'bank' | 'ai' | 'users'>('home');
+  const [section, setSectionState] = useState<'home' | 'bank' | 'ai' | 'users'>(() =>
+    window.location.hash === '#/settings/ai' ? 'ai'
+    : window.location.hash === '#/settings/users' ? 'users'
+    : window.location.hash === '#/settings/bank' ? 'bank' : 'home');
+  const setSection = (next: 'home' | 'bank' | 'ai' | 'users') => {
+    setSectionState(next);
+    if (next !== 'home') window.location.hash = `#/settings/${next}`;
+  };
   const [bankTab, setBankTab] = useState<'bank' | 'import' | 'review'>('bank');
   const admin = user.role === 'admin';
   if (!admin) return <section className="panel"><h2>设置</h2><p className="muted">题库、AI 设置与用户管理仅管理员可用；改密码在学习报告账号信息区。</p></section>;
@@ -940,7 +972,8 @@ function SettingsHome({ user }: { user: User }) {
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
-  const [view, setView] = useState<View>('dashboard');
+  const [view, setView] = useState<View>(() => viewFromHash());
+  const [routeNotice, setRouteNotice] = useState('');
   const [quizKp, setQuizKp] = useState<string | null>(null);
   const [focus, setFocus] = useState(() => localStorage.getItem('archlab-focus') === '1');
   const [error, setError] = useState('');
@@ -993,9 +1026,22 @@ export default function App() {
   };
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const onHash = () => {
+      const hash = window.location.hash.split('?')[0];
+      const valid = hash === '' || hash in ROUTE_VIEW || hash.startsWith('#/lessons/');
+      setView(viewFromHash());
+      if (!valid) setRouteNotice('链接无效，已回到今日学习。');
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const go = (next: View, kpSlug?: string, modePreset?: string) => { setQuizModePreset(modePreset);
     setQuizKp(kpSlug ?? null);
-    setView(LEGACY_VIEW[next] ?? next);
+    const target = LEGACY_VIEW[next] ?? next;
+    setView(target);
+    const route = VIEW_ROUTE[target];
+    if (route && window.location.hash !== route) window.location.hash = route;
     setNavOpen(false);
     setSearch('');
   };
@@ -1174,6 +1220,7 @@ export default function App() {
         <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
         <button onClick={() => go('report')}>去改密码</button></div>
       )}
+      {routeNotice && <p className="hint" role="status">{routeNotice}</p>}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
       {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
