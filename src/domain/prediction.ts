@@ -285,6 +285,13 @@ export function predictScores(db: Db, userId: number) {
     fullScore: FULL_SCORE,
     subjects,
     weakestSubject: weakest?.subject ?? null,
+    basis: {
+      updatedAt: new Date().toISOString().slice(0, 10),
+      distinctAnswered: distinct.n,
+      domainsCovered: distinct.domains,
+      recentAccuracy: weighted ? Math.round((weighted.score / FULL_SCORE) * 100) : null,
+      latestSimScore: compSim ? Math.round(compSim.score) : null,
+    },
     note: '预测为区间估计，样本越少区间越宽；不构成考试结果保证。',
   };
 }
