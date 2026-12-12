@@ -127,7 +127,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [overview, setOverview] = useState<{
     domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
-    weakTop5: { slug: string; name: string; mastery: number }[];
+    weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
   } | null>(null);
@@ -377,7 +377,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         </div>
       )}
       {!focus && (
-        <div className="mode-cards" role="group" aria-label="刷题模式选择">
+        <div className="mode-cards layout-cards" role="group" aria-label="刷题模式选择">
           {([
             ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
             ['sequence', '顺序刷题', '按知识点顺序，未做优先'],
@@ -538,7 +538,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                   {overview.weakTop5.map((w) => (
                     <li key={w.slug}>
                       <button className="link-button" onClick={() => { setMode('kp'); void load('kp', undefined, w.slug); }}>
-                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%
+                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%{w.attempts !== undefined ? ` · 样本 ${w.attempts} 次` : ''}
                       </button>
                     </li>
                   ))}
