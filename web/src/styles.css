@@ -614,3 +614,6 @@ footer { text-align: left; }
 .lesson-grid, .knowledge-grid { align-items: stretch; }
 .lesson-grid article, .knowledge-grid article { height: 100%; }
 footer { padding: 16px 0 8px; }
+
+.panel { padding: 14px 16px; }
+.cards { gap: 12px; }
