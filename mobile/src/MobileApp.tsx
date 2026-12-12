@@ -33,7 +33,7 @@ interface QuizQuestion {
   badge: { text: string; unverified: boolean };
 }
 interface AnswerResult {
-  correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean;
+  correct: boolean; answer: string[]; explanation: string; sourceNote?: string; queuedForReview: boolean;
   structured?: { point: string; principle: string; correctWhy: string; wrongWhy: string[]; confusion: string; variantHint: string };
 }
 interface QuizSession {
@@ -421,6 +421,39 @@ function TodayView({
 }
 
 // ------------------------------------------------------------------ 刷题
+
+/** 自有下拉（与 PC 同风格，替代原生 select，触控 ≥48px）。 */
+function MobileSelect({ value, options, onChange, ariaLabel }: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value);
+  return (
+    <div className="m-select-wrap">
+      <button type="button" className="m-select-btn" aria-haspopup="listbox" aria-expanded={open}
+        aria-label={ariaLabel} onClick={() => setOpen((v) => !v)}>
+        <span>{selected?.label ?? value}</span><span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <ul className="m-select-list" role="listbox" aria-label={ariaLabel}>
+          {options.map((o) => (
+            <li key={o.value}>
+              <button type="button" role="option" aria-selected={o.value === value}
+                className={o.value === value ? 'm-select-item selected' : 'm-select-item'}
+                onClick={() => { onChange(o.value); setOpen(false); }}>
+                {o.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function QuizView({
   api, serverUrl, user, onUnauthorized,
 }: {
@@ -677,12 +710,9 @@ function QuizView({
           ))}
         </div>
         {mode === 'domain' && (
-          <select className="m-select" value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
-            <option value="">全部知识域</option>
-            {domains.map((d) => (
-              <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>
-            ))}
-          </select>
+          <MobileSelect value={domainSlug} ariaLabel="知识域" onChange={setDomainSlug}
+            options={[{ value: '', label: '全部知识域' },
+              ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
         )}
         {mode === 'variant' && !kp && (
           <p className="m-muted">从今日页点击薄弱知识点进入该知识点变式；未选择时出全部变式题。</p>
@@ -803,6 +833,12 @@ function QuizView({
               {result.structured.confusion && <p><strong>易混点：</strong>{result.structured.confusion}</p>}
             </div>
           ) : <p>{result.explanation}</p>}
+          {result.sourceNote && (
+            <p className="m-muted">
+              {result.sourceNote.includes('AI 辅助待审核') && <span className="m-badge warn">解析 AI 辅助待审核</span>}{' '}
+              来源：{result.sourceNote}
+            </p>
+          )}
           <div className="m-actions">
             <button className="m-ghost" disabled={busy} onClick={() => void aiCall('explain')}>AI 解析</button>
             {!result.correct && (

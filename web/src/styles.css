@@ -456,3 +456,15 @@ select:disabled { opacity: .5; cursor: not-allowed; }
 .flow-steps { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .flow-step { padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); font-size:13px; }
 .flow-step.done { color:var(--accent-hover); border-color:var(--badge-border); background:var(--accent-soft); }
+
+
+/* 自有下拉（替代原生 select 展开列表） */
+.arch-select { position: relative; display: inline-block; min-width: 160px; }
+.arch-select-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 7px 10px; font: inherit; cursor: pointer; }
+.arch-select-btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
+.arch-select-btn:disabled { opacity: .55; cursor: not-allowed; }
+.arch-select-arrow { color: var(--muted); font-size: 12px; }
+.arch-select-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); max-height: 280px; overflow: auto; }
+.arch-select-item { width: 100%; text-align: left; background: transparent; color: var(--ink); border: none; border-radius: var(--radius-sm); padding: 8px 10px; font: inherit; cursor: pointer; }
+.arch-select-item.highlight { background: var(--accent-soft); }
+.arch-select-item.selected { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
