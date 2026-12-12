@@ -1192,7 +1192,7 @@ export default function App() {
           <button className="ghost small menu-button" aria-label="打开导航" onClick={() => setNavOpen(true)}><NavIcon name="menu" /></button>
           <div className="breadcrumb">
             {current && <span className="crumb-group">{current.group} / </span>}
-            {current?.label ?? '学习笔记'}
+            {view === 'insight' ? 'AI 辅导与诊断' : current?.label ?? '今日学习'}
           </div>
           {!focus && (
             <div className="topbar-search">
@@ -1213,9 +1213,6 @@ export default function App() {
               )}
             </div>
           )}
-          <div className="header-actions">
-            <button onClick={() => void toggleFocus()}>{focus ? '退出专注' : '专注模式'}</button>
-          </div>
         </header>
         <div className="content">
       {user.mustChangePassword && view !== 'report' && (

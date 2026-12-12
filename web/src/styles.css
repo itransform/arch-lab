@@ -581,3 +581,8 @@ figure figcaption { font-size: 13px; color: var(--muted); text-align: center; ma
 
 .diagram.zoomed { max-width: 100%; max-height: none; cursor: zoom-out; }
 .domain-progress { max-height: 60vh; overflow-y: auto; position: sticky; top: 16px; }
+
+.cards { align-items: start; }
+.cards article, .panel { height: auto; }
+.mode-cards .mode-card { min-height: 0; }
+.badge { white-space: nowrap; }
