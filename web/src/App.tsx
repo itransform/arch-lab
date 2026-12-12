@@ -404,7 +404,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       )}
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
-        <div className="quiz-layout">
+        <div className="quiz-layout layout-three">
         {!focus && overview && (
           <aside className="domain-progress" aria-label="领域进度">
             <strong>领域进度</strong>
