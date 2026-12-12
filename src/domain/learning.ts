@@ -226,7 +226,15 @@ export function quizOverview(db: Db, userId: number) {
      FROM knowledge_points kp JOIN knowledge_domains d ON d.id = kp.domain_id
      ORDER BY d.sort_order, kp.sort_order`,
   ).all(userId, userId, userId);
+  const wrongGroups = db.prepare(
+    `SELECT kp.slug, kp.name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
+     FROM attempts a JOIN questions q ON q.id = a.question_id JOIN knowledge_points kp ON kp.id = q.kp_id
+     WHERE a.user_id = ? AND a.correct = 0
+       AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
+     GROUP BY kp.id ORDER BY lastWrongAt DESC`,
+  ).all(userId);
   return {
+    wrongGroups,
     points,
     domains: domains.map((d) => ({
       ...d,
