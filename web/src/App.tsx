@@ -126,7 +126,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [overview, setOverview] = useState<{
-    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
+    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null; attempts?: number }[];
     weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
@@ -413,7 +413,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 <button className="domain-row" aria-expanded={expandedDomain === d.slug}
                   onClick={() => { setExpandedDomain(expandedDomain === d.slug ? '' : d.slug); if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
                   <span>{expandedDomain === d.slug ? '▾ ' : '▸ '}{d.name}</span>
-                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : (d.attempts ?? d.done) < 5 ? '样本少' : `${Math.round(d.accuracy * 100)}%`}</span>
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
                 </button>
                 {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
@@ -621,7 +621,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
         )}
       </div>
       {lesson ? (
-        <article className="panel lesson">
+        <article className="panel lesson layout-reading">
           <button className="ghost small" onClick={() => setLesson(null)}>← 返回列表</button>
           <h2>{lesson.title}</h2>
           <p className="muted">{lesson.domainName} · 第 {lesson.stage} 阶段</p>
