@@ -621,7 +621,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
         )}
       </div>
       {lesson ? (
-        <article className="panel lesson">
+        <article className="panel lesson layout-reading">
           <button className="ghost small" onClick={() => setLesson(null)}>← 返回列表</button>
           <h2>{lesson.title}</h2>
           <p className="muted">{lesson.domainName} · 第 {lesson.stage} 阶段</p>
@@ -907,7 +907,7 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
       )}
       {data.trend.length > 0 && (
         <div className="panel">
-          <h3>近 14 天答题趋势</h3>
+          <h3>近 14 天答题趋势</h3>{data.trend.length < 3 && <p className="muted">趋势点不足 3 个，暂不下趋势结论（当前 {data.trend.length} 个）。</p>}
           <div className="trend">
             {data.trend.map((t) => (
               <div key={t.day} className="trend-col" title={`${t.day}：${t.correct}/${t.total}`}>
