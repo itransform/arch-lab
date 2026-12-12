@@ -432,3 +432,27 @@ button.theme-option.active { background: var(--surface); color: var(--accent-hov
   .profile-row { grid-template-columns: 76px 1fr 40px; }
   .profile-row > :last-child { display: none; }
 }
+
+/* ---------- P0：统一下拉与频率双编码 ---------- */
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--ink);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2355665d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 8px 34px 8px 12px; min-height: 40px;
+}
+select:hover { border-color: var(--accent); }
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+select:disabled { opacity: .5; cursor: not-allowed; }
+.freq { display:inline-flex; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid; }
+.freq-high { color:#8a2f1d; background:#fbe9e2; border-color:#e8b4a2; }
+.freq-medium { color:#8a5a12; background:var(--warn-soft); border-color:var(--warn-border); }
+.freq-low { color:var(--accent-hover); background:var(--accent-soft); border-color:var(--badge-border); }
+.freq-hotspot { color:#5b2a86; background:#efe6fb; border-color:#c9aee8; }
+:root[data-theme="dark"] .freq-high { color:#f0a58e; background:#3a2320; }
+:root[data-theme="dark"] .freq-hotspot { color:#cdb2f2; background:#2c2138; }
+.structured-explanation { display:grid; gap:6px; margin:10px 0; }
+.structured-explanation p { margin:0; }
+.flow-steps { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.flow-step { padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); font-size:13px; }
+.flow-step.done { color:var(--accent-hover); border-color:var(--badge-border); background:var(--accent-soft); }

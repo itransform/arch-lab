@@ -21,6 +21,7 @@ export interface User {
   status: 'active' | 'disabled';
   createdAt: string;
   lastLoginAt: string | null;
+  mustChangePassword: boolean;
 }
 
 interface UserRow {
@@ -32,6 +33,7 @@ interface UserRow {
   status: 'active' | 'disabled';
   created_at: string;
   last_login_at: string | null;
+  must_change_password?: number;
 }
 
 function toUser(row: UserRow): User {
@@ -43,6 +45,7 @@ function toUser(row: UserRow): User {
     status: row.status,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at,
+    mustChangePassword: row.must_change_password === 1,
   };
 }
 
@@ -207,4 +210,74 @@ export function userForSession(db: Db, sessionToken: string | undefined): User |
 export function logout(db: Db, sessionToken: string | undefined): void {
   if (!sessionToken) return;
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(sessionToken));
+}
+
+export function audit(db: Db, actorId: number | null, action: string,
+  targetType = '', targetId: number | null = null, detail = ''): void {
+  db.prepare('INSERT INTO audit_logs (actor_id, action, target_type, target_id, detail) VALUES (?, ?, ?, ?, ?)')
+    .run(actorId, action, targetType, targetId, detail.slice(0, 500));
+}
+export function listAudit(db: Db, limit = 100) {
+  return db.prepare(
+    `SELECT a.id, a.action, a.target_type AS targetType, a.target_id AS targetId,
+       a.detail, a.created_at AS createdAt, u.username AS actor
+     FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id
+     ORDER BY a.id DESC LIMIT ?`,
+  ).all(Math.max(1, Math.min(500, limit)));
+}
+function revokeAllCredentials(db: Db, userId: number, exceptSessionHash?: string): void {
+  if (exceptSessionHash) {
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(userId, exceptSessionHash);
+  } else {
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  }
+  db.prepare("UPDATE mobile_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL")
+    .run(userId);
+  db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(userId);
+}
+/** 改自己密码：验旧密码、新密码≥8 位；其他设备会话与移动令牌失效。 */
+export function changePassword(db: Db, userId: number,
+  input: { oldPassword: string; newPassword: string; keepSessionToken?: string }):
+  { ok: true } | { ok: false; error: 'invalid_credentials' | 'weak_password' | 'not_found' } {
+  if (input.newPassword.length < 8) return { ok: false, error: 'weak_password' };
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+  if (!row) return { ok: false, error: 'not_found' };
+  if (!verifyPassword(input.oldPassword, row.password_hash)) {
+    return { ok: false, error: 'invalid_credentials' };
+  }
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?')
+      .run(hashPassword(input.newPassword), userId);
+    revokeAllCredentials(db, userId,
+      input.keepSessionToken ? hashToken(input.keepSessionToken) : undefined);
+    audit(db, userId, 'change_password', 'user', userId);
+  })();
+  return { ok: true };
+}
+export function adminUpdateUser(db: Db, actorId: number, targetId: number,
+  input: { role?: Role; status?: 'active' | 'disabled' }): User | null {
+  const target = getUserById(db, targetId);
+  if (!target) return null;
+  db.transaction(() => {
+    if (input.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(input.role, targetId);
+    if (input.status) {
+      db.prepare('UPDATE users SET status = ? WHERE id = ?').run(input.status, targetId);
+      if (input.status === 'disabled') revokeAllCredentials(db, targetId);
+    }
+    audit(db, actorId, 'admin_update_user', 'user', targetId, JSON.stringify(input));
+  })();
+  return getUserById(db, targetId);
+}
+/** 管理员重置密码：临时密码首登强制改，吊销全部会话与令牌。 */
+export function adminResetPassword(db: Db, actorId: number, targetId: number):
+  { temporaryPassword: string } | null {
+  if (!getUserById(db, targetId)) return null;
+  const temporaryPassword = randomToken(9);
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?')
+      .run(hashPassword(temporaryPassword), targetId);
+    revokeAllCredentials(db, targetId);
+    audit(db, actorId, 'admin_reset_password', 'user', targetId);
+  })();
+  return { temporaryPassword };
 }

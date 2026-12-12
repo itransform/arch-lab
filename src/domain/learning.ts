@@ -112,7 +112,7 @@ function toQuizQuestion(row: QuestionRow): QuizQuestion {
   };
 }
 
-export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'variant';
+export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'variant' | 'retest';
 
 /**
  * 组卷抽题：只抽已审核（approved）题目，存疑/待审核题不进组卷。
@@ -148,6 +148,12 @@ export function quizSession(
       AND a.id = (SELECT MAX(a2.id) FROM attempts a2
                   WHERE a2.user_id = @userId AND a2.question_id = q.id)
     )`;
+  }
+  if (mode === 'retest') {
+    where += ` AND q.provenance = 'variant' AND EXISTS (
+      SELECT 1 FROM kp_mastery m WHERE m.user_id = @userId AND m.kp_id = q.kp_id
+        AND COALESCE(m.last_verified_at, m.updated_at) <= datetime('now', '-7 days'))`;
+    order = 'RANDOM()';
   }
   if (mode === 'mixed') {
     // 未做过的优先，其次掌握度低的知识点，最后随机打散。
@@ -235,12 +241,13 @@ function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
 function updateMastery(db: Db, userId: number, kpId: number | null, correct: boolean): void {
   if (!kpId) return;
   db.prepare(
-    `INSERT INTO kp_mastery (user_id, kp_id, mastery, attempts, correct)
-     VALUES (?, ?, ?, 1, ?)
+    `INSERT INTO kp_mastery (user_id, kp_id, mastery, attempts, correct, last_verified_at)
+     VALUES (?, ?, ?, 1, ?, datetime('now'))
      ON CONFLICT(user_id, kp_id) DO UPDATE SET
        attempts = attempts + 1,
        correct = correct + excluded.correct,
        mastery = (correct + excluded.correct + 1.0) / (attempts + 1 + 2.0),
+       last_verified_at = datetime('now'),
        updated_at = datetime('now')`,
   ).run(userId, kpId, correct ? 2 / 3 : 1 / 3, correct ? 1 : 0);
 }
@@ -264,6 +271,7 @@ export interface AnswerResult {
   correct: boolean;
   answer: string[];
   explanation: string;
+  structured: StructuredExplanation;
   badge: QuestionBadge;
   queuedForReview: boolean;
 }
@@ -297,21 +305,90 @@ export function answerQuestion(
     updateMastery(db, userId, row.kp_id, correct);
     if (!correct) enqueueWrongQuestion(db, userId, row);
     storeIdempotent(db, userId, 'quiz-answer', input.clientId, {
-      correct,
-      answer,
-      explanation: row.explanation,
-      badge: badgeOf(row),
-      queuedForReview: !correct,
+      correct, answer, explanation: row.explanation,
+      structured: structureExplanation(row.explanation, row.kp_name ?? ''),
+      badge: badgeOf(row), queuedForReview: !correct,
     });
   });
   run();
   return {
-    correct,
-    answer,
-    explanation: row.explanation,
-    badge: badgeOf(row),
-    queuedForReview: !correct,
+    correct, answer, explanation: row.explanation,
+    structured: structureExplanation(row.explanation, row.kp_name ?? ''),
+    badge: badgeOf(row), queuedForReview: !correct,
   };
+}
+
+export interface StructuredExplanation {
+  point: string; principle: string; correctWhy: string;
+  wrongWhy: string[]; confusion: string; variantHint: string;
+}
+/** 存量解析结构化呈现：按考点/原理/逐项错因等段落拆分，无标记时整段归入原理。 */
+export function structureExplanation(explanation: string, kpName = ''): StructuredExplanation {
+  const text = explanation.trim();
+  const pick = (labels: string[]) => {
+    for (const label of labels) {
+      const m = text.match(new RegExp(`(?:^|\\n)\\s*(?:【?${label}】?[:：]?)\\s*([^\\n]+(?:\\n(?!\\s*【)[^\\n]+)*)`));
+      if (m) return m[1].trim();
+    }
+    return '';
+  };
+  const wrong = pick(['其余选项为何错', '逐项错因', '错误选项', '错因']);
+  return {
+    point: pick(['考点']) || kpName,
+    principle: pick(['原理', '解析']) || text,
+    correctWhy: pick(['正确为何成立', '正确项', '答案为何对']),
+    wrongWhy: wrong ? wrong.split(/\n|；|;/).map((x) => x.trim()).filter(Boolean) : [],
+    confusion: pick(['易混点', '易混']),
+    variantHint: pick(['变式提示', '变式']),
+  };
+}
+
+export interface BatchAnswerResult {
+  total: number; correctCount: number; unanswered: number;
+  results: (AnswerResult & { questionId: number; selected: string[] })[];
+}
+/** 考试模式整组交卷：批量判分落账，整批幂等（clientId），未答题不落记录。 */
+export function submitQuizBatch(
+  db: Db, userId: number,
+  input: { clientId: string; answers: { questionId: number; selected: string[] }[] },
+): BatchAnswerResult {
+  const replay = idempotentResult<BatchAnswerResult>(db, userId, 'quiz-batch', input.clientId);
+  if (replay) return replay;
+  const seen = new Set<number>();
+  const results: BatchAnswerResult['results'] = [];
+  let unanswered = 0;
+  const run = db.transaction(() => {
+    for (const a of input.answers) {
+      if (seen.has(a.questionId)) continue;
+      seen.add(a.questionId);
+      if (!a.selected.length) { unanswered += 1; continue; }
+      const r = answerQuestion(db, userId, {
+        questionId: a.questionId, selected: a.selected, source: 'exam-batch',
+        clientId: `${input.clientId}:${a.questionId}`,
+      });
+      if (r) results.push({ ...r, questionId: a.questionId, selected: a.selected });
+    }
+    const out: BatchAnswerResult = {
+      total: input.answers.length,
+      correctCount: results.filter((r) => r.correct).length,
+      unanswered, results,
+    };
+    storeIdempotent(db, userId, 'quiz-batch', input.clientId, out);
+    return out;
+  });
+  return run();
+}
+
+export type QuizPreference = 'exam' | 'practice';
+export function getQuizPreference(db: Db, userId: number): QuizPreference {
+  const row = db.prepare("SELECT value_json FROM settings WHERE user_id = ? AND key = 'quizMode'")
+    .get(userId) as { value_json: string } | undefined;
+  return row && JSON.parse(row.value_json) === 'practice' ? 'practice' : 'exam';
+}
+export function setQuizPreference(db: Db, userId: number, mode: QuizPreference): void {
+  db.prepare(`INSERT INTO settings (user_id, key, value_json) VALUES (?, 'quizMode', ?)
+    ON CONFLICT(user_id, key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')`)
+    .run(userId, JSON.stringify(mode));
 }
 
 export function toggleBookmark(db: Db, userId: number, questionId: number): boolean | null {
@@ -389,13 +466,32 @@ export interface KnowledgePointView {
   questionCount: number;
   prerequisites: string[];
   ready: boolean;
+  frequencyTier: 'high' | 'medium' | 'low' | 'hotspot';
+  lastVerifiedAt: string | null;
+  decayedMastery: number | null;
+  needsRetest: boolean;
+}
+
+function daysSince(ts: string | null): number | null {
+  if (!ts) return null;
+  return (Date.now() - new Date(`${ts.replace(' ', 'T')}Z`).getTime()) / 86400000;
+}
+function decayed(mastery: number | null, ts: string | null): number | null {
+  if (mastery === null) return null;
+  const d = daysSince(ts);
+  if (d === null || d <= 7) return mastery;
+  return Math.max(0, mastery * Math.pow(0.97, d - 7));
+}
+function needsRetest(ts: string | null): boolean {
+  const d = daysSince(ts);
+  return d !== null && d > 14;
 }
 
 export function knowledgePoints(db: Db, userId: number): KnowledgePointView[] {
   const rows = db
     .prepare(
       `SELECT kp.*, d.slug AS domain_slug, d.name AS domain_name,
-         m.mastery AS mastery, COALESCE(m.attempts, 0) AS attempts,
+         m.mastery AS mastery, COALESCE(m.attempts, 0) AS attempts, COALESCE(m.last_verified_at, m.updated_at) AS last_verified_at,
          EXISTS (SELECT 1 FROM lesson_progress lp
                  WHERE lp.user_id = @userId AND lp.kp_id = kp.id AND lp.study_count > 0) AS studied,
          EXISTS (SELECT 1 FROM lessons l WHERE l.kp_id = kp.id) AS has_lesson,
@@ -441,6 +537,12 @@ export function knowledgePoints(db: Db, userId: number): KnowledgePointView[] {
       questionCount: r.question_count as number,
       prerequisites,
       ready: prerequisites.every((slug) => studiedSet.has(slug)),
+      frequencyTier: /热点|前沿/.test(r.frequency_label as string) ? 'hotspot'
+        : (r.exam_frequency as number) >= 5 ? 'high'
+        : (r.exam_frequency as number) >= 3 ? 'medium' : 'low',
+      lastVerifiedAt: (r.last_verified_at as string | null) ?? null,
+      decayedMastery: decayed(r.mastery as number | null, r.last_verified_at as string | null),
+      needsRetest: needsRetest(r.last_verified_at as string | null),
     };
   });
 }
@@ -603,17 +705,24 @@ export function dueCards(db: Db, userId: number, limit = 50): ReviewCardView[] {
        ORDER BY c.next_review_at LIMIT ?`,
     )
     .all(userId, Math.max(1, Math.min(200, limit))) as Record<string, unknown>[];
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const front = r.front as string;
+    const back = r.back as string;
+    const isWrong = r.source === 'wrong' && front.includes('\nA. ');
+    const stem = isWrong ? front.split('\nA. ')[0] : front;
+    const options = isWrong ? `A. ${front.split('\nA. ')[1]}` : '';
+    return {
     id: r.id as number,
-    front: r.front as string,
-    back: r.back as string,
+    front: isWrong ? `${stem}\n\n先回忆原理，再展开看选项与答案。` : front,
+    back: isWrong ? `${options}\n\n${back}` : back,
     source: r.source as string,
     kpSlug: (r.kp_slug as string | null) ?? null,
     nextReviewAt: r.next_review_at as string,
     intervalDays: r.interval_days as number,
     repetitions: r.repetitions as number,
     lapses: r.lapses as number,
-  }));
+    };
+  });
 }
 
 export function createManualCard(
@@ -722,7 +831,7 @@ export function dashboard(db: Db, userId: number) {
   const points = knowledgePoints(db, userId);
   const weakPoints = points
     .filter((p) => p.attempts > 0)
-    .sort((a, b) => (a.mastery ?? 0) - (b.mastery ?? 0))
+    .sort((a, b) => (a.decayedMastery ?? a.mastery ?? 0) - (b.decayedMastery ?? b.mastery ?? 0))
     .slice(0, 5);
   const { recommended } = learningPath(db, userId);
   const masteryValues = points.filter((p) => p.mastery !== null).map((p) => p.mastery!);
@@ -730,6 +839,14 @@ export function dashboard(db: Db, userId: number) {
     ? masteryValues.reduce((s, v) => s + v, 0) / masteryValues.length
     : null;
 
+  const wrongDue = points.filter((pt) => pt.needsRetest).length;
+  const todayFlow = [
+    { key: 'review', title: '到期复习', count: due.n, done: due.n === 0 },
+    { key: 'wrong', title: '错题/薄弱回炉', count: weakPoints.length, done: weakPoints.length === 0 },
+    { key: 'lesson', title: '新精讲', count: recommended.length, done: recommended.length === 0, kpSlug: recommended[0]?.slug ?? null },
+    { key: 'retest', title: '混合复测（7/14/30 天前）', count: wrongDue, done: wrongDue === 0 },
+    { key: 'summary', title: '今日小结', count: totals.today_total ?? 0, done: (totals.today_total ?? 0) > 0 },
+  ];
   const dailyTasks = [
     { key: 'review', title: '到期记忆卡复习', target: due.n, done: due.n === 0 },
     {
@@ -764,6 +881,8 @@ export function dashboard(db: Db, userId: number) {
     weakPoints,
     recommended,
     dailyTasks,
+    todayFlow,
+    retestDue: wrongDue,
     trend,
   };
 }

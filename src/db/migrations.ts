@@ -560,4 +560,49 @@ CREATE TABLE idempotency_records (
 );
 `,
   },
+  {
+    version: 9,
+    name: 'p0-feedback-batch',
+    sql: `
+ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE kp_mastery ADD COLUMN last_verified_at TEXT;
+UPDATE kp_mastery SET last_verified_at = updated_at WHERE last_verified_at IS NULL;
+CREATE TABLE audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id INTEGER REFERENCES users(id),
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL DEFAULT '',
+  target_id INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_audit_created ON audit_logs(created_at);
+-- simulations 状态增加 abandoned（放弃不计分）：重建表放宽 CHECK。
+CREATE TABLE simulations_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL CHECK (subject IN ('comprehensive', 'case', 'essay')),
+  status TEXT NOT NULL DEFAULT 'in_progress'
+               CHECK (status IN ('in_progress', 'submitted', 'abandoned')),
+  score REAL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  submitted_at TEXT,
+  title TEXT NOT NULL DEFAULT '',
+  max_score REAL NOT NULL DEFAULT 75,
+  correct_count INTEGER,
+  question_count INTEGER NOT NULL DEFAULT 0,
+  degraded_reason TEXT
+);
+INSERT INTO simulations_new (id,user_id,subject,status,score,payload_json,started_at,submitted_at,title,max_score,correct_count,question_count,degraded_reason)
+  SELECT id,user_id,subject,status,score,payload_json,started_at,submitted_at,title,max_score,correct_count,question_count,degraded_reason FROM simulations;
+DROP TABLE simulations;
+ALTER TABLE simulations_new RENAME TO simulations;
+CREATE INDEX idx_simulations_user ON simulations(user_id, started_at);
+UPDATE simulations SET status = 'abandoned'
+ WHERE status = 'in_progress'
+   AND id NOT IN (SELECT MAX(id) FROM simulations WHERE status = 'in_progress' GROUP BY user_id);
+CREATE UNIQUE INDEX idx_simulations_one_active ON simulations(user_id) WHERE status = 'in_progress';
+`,
+  },
 ];

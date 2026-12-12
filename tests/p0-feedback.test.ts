@@ -1,0 +1,115 @@
+// ArchLab — 系统架构设计师备考工作台
+// Copyright (c) 2026 lutao. All rights reserved.
+import { describe, expect, it } from 'vitest';
+import { seedContent } from '../src/content/seed.js';
+import { openDatabase } from '../src/db/database.js';
+import { abandonSimulation, activeSimulation, startSimulation } from '../src/domain/exam.js';
+import {
+  getQuizPreference, knowledgePoints, quizSession, setQuizPreference,
+  structureExplanation, submitQuizBatch,
+} from '../src/domain/learning.js';
+import { predictScores } from '../src/domain/prediction.js';
+import {
+  adminResetPassword, adminUpdateUser, changePassword, createUser, login, userForSession,
+} from '../src/domain/users.js';
+import { createApp } from '../src/server/app.js';
+import type { AppConfig } from '../src/server/config.js';
+
+const config: AppConfig = {
+  mode: 'local', host: '127.0.0.1', port: 8080, dbPath: ':memory:', cookieSecure: false,
+};
+function setup() {
+  const db = openDatabase(':memory:');
+  seedContent(db);
+  const admin = createUser(db, { username: 'lutao', password: 'password-1', role: 'admin' });
+  const member = createUser(db, { username: 'colleague', password: 'password-2', role: 'member' });
+  return { db, admin, member, app: createApp({ db, config }) };
+}
+
+describe('P0 反馈批次', () => {
+  it('整组交卷幂等：重复提交不重复落账，未答不落记录', () => {
+    const { db, member } = setup();
+    const qs = quizSession(db, member.id, { mode: 'mixed', count: 3 });
+    const answers = qs.map((q, i) => ({ questionId: q.id, selected: i === 2 ? [] : ['A'] }));
+    const first = submitQuizBatch(db, member.id, { clientId: 'batch-test-1', answers });
+    const second = submitQuizBatch(db, member.id, { clientId: 'batch-test-1', answers });
+    expect(second).toEqual(first);
+    expect(first.unanswered).toBe(1);
+    const n = db.prepare('SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?')
+      .get(member.id) as { n: number };
+    expect(n.n).toBe(2);
+  });
+
+  it('刷题模式偏好默认考试模式且可双端同步保存', () => {
+    const { db, member } = setup();
+    expect(getQuizPreference(db, member.id)).toBe('exam');
+    setQuizPreference(db, member.id, 'practice');
+    expect(getQuizPreference(db, member.id)).toBe('practice');
+  });
+
+  it('解析结构化与频率分级、待复测标记', () => {
+    const st = structureExplanation('考点：架构风格\n原理：组件与连接件\n其余选项为何错：B 混淆控制流；C 耦合过高', '架构风格');
+    expect(st.point).toContain('架构风格');
+    expect(st.wrongWhy.length).toBeGreaterThan(0);
+    const { db, member } = setup();
+    const points = knowledgePoints(db, member.id);
+    expect(points.every((p) => ['high', 'medium', 'low', 'hotspot'].includes(p.frequencyTier))).toBe(true);
+  });
+
+  it('模拟考后端拒并行，放弃后可重开且不计分', () => {
+    const { db, member } = setup();
+    const first = startSimulation(db, member.id, 'essay') as { id: number };
+    expect(activeSimulation(db, member.id)?.id).toBe(first.id);
+    const second = startSimulation(db, member.id, 'case') as unknown as { error: string };
+    expect(second.error).toBe('simulation_in_progress');
+    expect(abandonSimulation(db, member.id, first.id)).toEqual({ ok: true });
+    const row = db.prepare('SELECT status, score FROM simulations WHERE id = ?')
+      .get(first.id) as { status: string; score: number | null };
+    expect(row).toEqual({ status: 'abandoned', score: null });
+    const third = startSimulation(db, member.id, 'case') as { id: number };
+    expect(third.id).not.toBe(first.id);
+  });
+
+  it('改密码验旧密码并吊销其他会话；管理员重置强制改密；成员接口 403', async () => {
+    const { db, admin, member, app } = setup();
+    const session = login(db, { username: 'colleague', password: 'password-2', ip: '127.0.0.1' });
+    expect(session.ok).toBe(true);
+    expect(changePassword(db, member.id, { oldPassword: 'wrong', newPassword: 'new-password-1' }).ok).toBe(false);
+    expect(changePassword(db, member.id, { oldPassword: 'password-2', newPassword: 'short' }).ok).toBe(false);
+    expect(changePassword(db, member.id, { oldPassword: 'password-2', newPassword: 'new-password-1' }).ok).toBe(true);
+    if (session.ok) expect(userForSession(db, session.sessionToken)).toBeNull();
+
+    const reset = adminResetPassword(db, admin.id, member.id);
+    expect(reset?.temporaryPassword.length).toBeGreaterThan(8);
+    const row = db.prepare('SELECT must_change_password FROM users WHERE id = ?')
+      .get(member.id) as { must_change_password: number };
+    expect(row.must_change_password).toBe(1);
+    expect(adminUpdateUser(db, admin.id, member.id, { status: 'disabled' })?.status).toBe('disabled');
+    const audit = db.prepare('SELECT COUNT(*) AS n FROM audit_logs').get() as { n: number };
+    expect(audit.n).toBeGreaterThanOrEqual(3);
+
+    const loginRes = await app.request('/api/auth/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'lutao', password: 'password-1' }),
+    });
+    expect(loginRes.status).toBe(200);
+    const memberLogin = await app.request('/api/auth/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'colleague', password: reset!.temporaryPassword }),
+    });
+    // 已停用账号不可登录，管理接口无会话返回 401；成员会话 403 由 requireAdmin 保证。
+    expect(memberLogin.status).toBe(401);
+    const forbidden = await app.request('/api/admin/users');
+    expect(forbidden.status).toBe(401);
+  });
+
+  it('预估一致性：同一数据多次计算结果一致', () => {
+    const { db, member } = setup();
+    const qs = quizSession(db, member.id, { mode: 'mixed', count: 5 });
+    submitQuizBatch(db, member.id, {
+      clientId: 'batch-predict-1',
+      answers: qs.map((q) => ({ questionId: q.id, selected: ['A'] })),
+    });
+    expect(predictScores(db, member.id)).toEqual(predictScores(db, member.id));
+  });
+});

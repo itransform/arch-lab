@@ -18,6 +18,9 @@ import {
   markLessonStudied,
   quizSession,
   reviewCard,
+  submitQuizBatch,
+  getQuizPreference,
+  setQuizPreference,
   setBookmark,
   toggleBookmark,
   type QuizMode,
@@ -52,7 +55,7 @@ export function registerLearningRoutes(
 
   app.get('/api/quiz/session', requireUser, (c) => {
     const schema = z.object({
-      mode: z.enum(['mixed', 'domain', 'kp', 'wrong', 'bookmark', 'variant']).optional(),
+      mode: z.enum(['mixed', 'domain', 'kp', 'wrong', 'bookmark', 'variant', 'retest']).optional(),
       domainSlug: z.string().max(64).optional(),
       kpSlug: z.string().max(64).optional(),
       count: z.coerce.number().int().min(1).max(50).optional(),
@@ -79,6 +82,29 @@ export function registerLearningRoutes(
     const result = answerQuestion(db, c.get('user').id, parsed.data);
     if (!result) return c.json({ error: 'not_found' }, 404);
     return c.json(result);
+  });
+
+  app.post('/api/quiz/batch', requireUser, async (c) => {
+    const schema = z.object({
+      clientId: z.string().min(8).max(128),
+      answers: z.array(z.object({
+        questionId: z.number().int().positive(),
+        selected: z.array(z.string().max(2)).max(8),
+      })).min(1).max(100),
+    });
+    const parsed = schema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    return c.json(submitQuizBatch(db, c.get('user').id, parsed.data));
+  });
+
+  app.get('/api/preferences/quiz-mode', requireUser, (c) =>
+    c.json({ quizMode: getQuizPreference(db, c.get('user').id) }));
+  app.put('/api/preferences/quiz-mode', requireUser, async (c) => {
+    const parsed = z.object({ quizMode: z.enum(['exam', 'practice']) })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    setQuizPreference(db, c.get('user').id, parsed.data.quizMode);
+    return c.json({ quizMode: parsed.data.quizMode });
   });
 
   app.post('/api/questions/:id/bookmark', requireUser, (c) => {

@@ -97,6 +97,9 @@ export function SimulationView({ focus }: { focus: boolean }) {
   useEffect(() => {
     void refreshHistory();
     // 刷新页面后自动恢复进行中的模拟考（含剩余时间与已存草稿）。
+    void api<{ simulation: Simulation | null }>('/api/simulations/active')
+      .then((d) => { if (d.simulation) adopt(d.simulation, loadDurations()); })
+      .catch(() => {});
     const activeId = Number(localStorage.getItem(ACTIVE_SIM_KEY));
     if (Number.isFinite(activeId) && activeId > 0) {
       void api<{ simulation: Simulation }>(`/api/simulations/${activeId}`)
@@ -228,7 +231,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={subject} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
+        <select value={sim && !submitted ? sim.subject : subject} disabled={!!sim && !submitted} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
           <option value="comprehensive">综合知识（75 题）</option>
           <option value="case">案例分析（3 题）</option>
           <option value="essay">论文（1 题）</option>
@@ -236,17 +239,25 @@ export function SimulationView({ focus }: { focus: boolean }) {
         <label className="self-score">
           时长（分钟）
           <input
+            disabled={!!sim && !submitted}
             type="number" min={1} max={600} value={durationText ?? durations[subject]}
             onChange={(e) => changeDuration(e.target.value)}
             onBlur={() => setDurationText(null)}
             aria-label="模拟考时长（分钟）"
           />
         </label>
-        <button onClick={() => void start()}>开始模拟考</button>
+        <button disabled={!!sim && !submitted} onClick={() => void start()}>开始模拟考</button>
+        {sim && !submitted && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
         {sim && !submitted && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
             <button onClick={() => void submit()}>交卷</button>
+            <button className="ghost" onClick={() => {
+              if (!window.confirm('放弃本卷？放弃不计分、不进预测。')) return;
+              void api(`/api/simulations/${sim.id}/abandon`, { method: 'POST' })
+                .then(() => { setSim(null); setMsg('已放弃本卷，可重新选科开考。'); void refreshHistory(); })
+                .catch((err) => setError(err instanceof Error ? err.message : '放弃失败'));
+            }}>放弃本卷</button>
             <span className="muted">已答 {answeredCount}/{sim.questionCount}</span>
             {Number.isFinite(leftMs) && (
               <span
