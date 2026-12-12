@@ -421,6 +421,7 @@ export function lessonDetail(db: Db, userId: number, kpSlug: string) {
       `SELECT kp.slug, kp.name, kp.abbreviation, kp.essence, kp.stage, kp.exam_frequency,
          d.name AS domain_name, l.title, l.definition, l.why_md, l.exam_focus_md,
          l.pitfalls_md, l.mnemonic, l.diagram_ref, l.diagram_caption,
+         l.source_note, l.essay_outline_md,
          COALESCE(lp.study_count, 0) AS study_count, lp.last_studied_at,
          m.mastery
        FROM knowledge_points kp
@@ -456,6 +457,8 @@ export function lessonDetail(db: Db, userId: number, kpSlug: string) {
     mnemonic: row.mnemonic,
     diagramRef: row.diagram_ref,
     diagramCaption: row.diagram_caption,
+    sourceNote: row.source_note ?? '',
+    essayOutline: row.essay_outline_md ?? '',
     studyCount: row.study_count,
     lastStudiedAt: row.last_studied_at,
     mastery: row.mastery,
