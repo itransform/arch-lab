@@ -95,7 +95,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [aiStatus, setAiStatus] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
   const batchClientId = useRef('');
   useEffect(() => {
-    void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => setQuizMode(d.quizMode)).catch(() => {});
+    void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => { if (!localStorage.getItem(draftKey)) setQuizMode(d.quizMode); }).catch(() => {});
     void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
     const saved = localStorage.getItem(draftKey);
     if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
@@ -109,11 +109,13 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
     void load();
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (modeOverride?: string, domainOverride?: string) => {
     setError('');
-    const params = new URLSearchParams({ mode, count: '10' });
-    if (mode === 'domain' && domainSlug) params.set('domainSlug', domainSlug);
-    if ((mode === 'kp' || mode === 'variant') && initialKp) params.set('kpSlug', initialKp);
+    const effectiveMode = modeOverride ?? mode;
+    const effectiveDomain = domainOverride ?? domainSlug;
+    const params = new URLSearchParams({ mode: effectiveMode, count: '10' });
+    if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
+    if ((effectiveMode === 'kp' || effectiveMode === 'variant') && initialKp) params.set('kpSlug', initialKp);
     try {
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
@@ -271,7 +273,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
     <section>
       {!focus && (
         <div className="toolbar">
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select value={mode} onChange={(e) => { setMode(e.target.value); void load(e.target.value); }}>
             <option value="mixed">混合刷题</option>
             <option value="domain">按知识域</option>
             <option value="wrong">错题重做</option>
@@ -280,7 +282,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
             {initialKp && <option value="kp">本知识点变式</option>}
           </select>
           {mode === 'domain' && (
-            <select value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
+            <select value={domainSlug} onChange={(e) => { setDomainSlug(e.target.value); void load('domain', e.target.value); }}>
               <option value="">全部知识域</option>
               {domains.map((d) => <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>)}
             </select>

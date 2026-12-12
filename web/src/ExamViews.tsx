@@ -163,6 +163,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   };
 
   const submitted = sim?.status === 'submitted';
+  const inProgress = sim?.status === 'in_progress';
   const startedAtMs = sim ? parseStartedAt(sim.startedAt) : Number.NaN;
   const leftMs = sim && !submitted && activeDuration !== null
     ? remainingMs(startedAtMs, activeDuration, now)
@@ -231,7 +232,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={sim && !submitted ? sim.subject : subject} disabled={!!sim && !submitted} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
+        <select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
           <option value="comprehensive">综合知识（75 题）</option>
           <option value="case">案例分析（3 题）</option>
           <option value="essay">论文（1 题）</option>
@@ -239,15 +240,15 @@ export function SimulationView({ focus }: { focus: boolean }) {
         <label className="self-score">
           时长（分钟）
           <input
-            disabled={!!sim && !submitted}
+            disabled={inProgress}
             type="number" min={1} max={600} value={durationText ?? durations[subject]}
             onChange={(e) => changeDuration(e.target.value)}
             onBlur={() => setDurationText(null)}
             aria-label="模拟考时长（分钟）"
           />
         </label>
-        <button disabled={!!sim && !submitted} onClick={() => void start()}>开始模拟考</button>
-        {sim && !submitted && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
+        <button disabled={inProgress} onClick={() => void start()}>开始模拟考</button>
+        {inProgress && sim && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
         {sim && !submitted && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
@@ -313,7 +314,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                         : a.selected.includes(letter) ? 'option selected' : 'option';
                       return (
                         <button
-                          key={letter} className={cls} disabled={submitted}
+                          key={letter} className={cls} disabled={!inProgress}
                           onClick={() => setAnswers((prev) => ({
                             ...prev, [item.id]: { ...a, selected: [letter] },
                           }))}
@@ -328,7 +329,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                     <textarea
                       className="exam-text" rows={item.kind === 'essay' ? 14 : 8}
                       placeholder={item.kind === 'essay' ? '在此写作（摘要+正文）' : '在此作答'}
-                      value={a.answerText} disabled={submitted}
+                      value={a.answerText} disabled={!inProgress}
                       onChange={(e) => setAnswers((prev) => ({
                         ...prev, [item.id]: { ...a, answerText: e.target.value },
                       }))}

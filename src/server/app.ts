@@ -106,6 +106,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     return false;
   };
 
+  const mustChangeAllowed = (path: string) =>
+    path === '/api/auth/me' || path === '/api/auth/change-password' ||
+    path === '/api/auth/logout' || path === '/api/mobile/logout';
   const requireUser = async (
     c: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
@@ -117,6 +120,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
       if (!mobileAllowed(c.req.method, c.req.path)) {
         return c.json({ error: 'mobile_scope_forbidden' }, 403);
       }
+      if (user.mustChangePassword && !mustChangeAllowed(c.req.path)) {
+        return c.json({ error: 'must_change_password' }, 403);
+      }
       c.set('user', user);
       c.set('authKind', 'mobile');
       await next();
@@ -124,6 +130,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     }
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
+    if (user.mustChangePassword && !mustChangeAllowed(c.req.path)) {
+      return c.json({ error: 'must_change_password' }, 403);
+    }
     c.set('user', user);
     c.set('authKind', 'session');
     await next();
@@ -137,6 +146,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (bearerToken(c)) return c.json({ error: 'mobile_scope_forbidden' }, 403);
     const user = userForSession(db, getCookie(c, SESSION_COOKIE));
     if (!user) return c.json({ error: 'unauthorized' }, 401);
+    if (user.mustChangePassword) return c.json({ error: 'must_change_password' }, 403);
     if (user.role !== 'admin') return c.json({ error: 'forbidden' }, 403);
     c.set('user', user);
     await next();

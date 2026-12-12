@@ -170,3 +170,30 @@ describe('PR#11 测试退回修复', () => {
     expect(adminUpdateUser(db, admin.id, admin.id, { role: 'member' })).toBe('last_admin');
   });
 });
+
+describe('PR#11 复测修复', () => {
+  it('临时密码登录被服务端拦截，改密后放行', async () => {
+    const { db, admin, member, app } = setup();
+    const reset = adminResetPassword(db, admin.id, member.id)!;
+    const loginRes = await app.request('/api/auth/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'colleague', password: reset.temporaryPassword }),
+    });
+    expect(loginRes.status).toBe(200);
+    const cookie = loginRes.headers.get('set-cookie')!.split(';')[0];
+    for (const path of ['/api/dashboard', '/api/quiz/session?mode=mixed&count=2', '/api/admin/users']) {
+      const res = await app.request(path, { headers: { cookie } });
+      expect(res.status, path).toBe(403);
+      expect(((await res.json()) as { error: string }).error).toBe('must_change_password');
+    }
+    const me = await app.request('/api/auth/me', { headers: { cookie } });
+    expect(me.status).toBe(200);
+    const change = await app.request('/api/auth/change-password', {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ oldPassword: reset.temporaryPassword, newPassword: 'brand-new-pass-1' }),
+    });
+    expect(change.status).toBe(200);
+    const dash = await app.request('/api/dashboard', { headers: { cookie } });
+    expect(dash.status).toBe(200);
+  });
+});
