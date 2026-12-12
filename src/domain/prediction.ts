@@ -74,7 +74,7 @@ export function predictFromComponents(
   const low = round1(clampScore(estimate - half));
   const high = round1(clampScore(estimate + half));
   const confidence: SubjectPrediction['confidence'] =
-    sampleSize >= 120 && half <= 8 ? 'high' : sampleSize >= 30 ? 'medium' : 'low';
+    sampleSize >= 150 && half <= 8 ? 'high' : sampleSize >= 75 ? 'medium' : 'low';
   const confidenceLabel =
     confidence === 'high' ? '置信度高' : confidence === 'medium' ? '置信度中' : '置信度低（样本少，区间已放宽）';
   const passOutlook =
@@ -83,8 +83,8 @@ export function predictFromComponents(
       : high < PASS_SCORE
         ? '区间上限仍低于及格线，需要集中补强。'
         : estimate >= PASS_SCORE
-          ? '点估计过线但区间跨线，结果取决于临场与短板补强。'
-          : '点估计未过线但区间跨线，补强短板有机会过线。';
+          ? '当前样本下及格与否尚不确定。'
+          : '当前样本下及格与否尚不确定。';
   return {
     subject, label, score: round1(estimate), low, high,
     confidence, confidenceLabel, sampleSize, passOutlook,
