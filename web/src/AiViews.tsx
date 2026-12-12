@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, pct } from './api.js';
 import { useConfirm } from './ConfirmDialog.js';
+import { Select } from './Select.js';
 
 /**
  * M5 前端：AI 设置（admin）、诊断/计划/讲义、成就版图与五维画像、
@@ -501,15 +502,14 @@ export function AiSettingsView() {
         <h3>{form.id ? '编辑 provider' : '新增 provider'}</h3>
         <div className="toolbar">
           <label>服务商
-            <select value={PRESETS.some((p) => p.name === form.name) ? form.name : '自定义'}
-              onChange={(e) => {
-                const preset = PRESETS.find((p) => p.name === e.target.value);
+            <Select value={PRESETS.some((p) => p.name === form.name) ? form.name : '自定义'} ariaLabel="AI 服务商"
+              onChange={(v) => {
+                const preset = PRESETS.find((p) => p.name === v);
                 if (preset) setForm({ ...form, name: preset.name, baseUrl: preset.baseUrl, model: preset.model });
                 else setForm({ ...form, name: '自定义' });
-              }}>
-              {PRESETS.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-              <option value="自定义">自定义</option>
-            </select>
+              }}
+              options={[...PRESETS.map((p) => ({ value: p.name, label: p.name })),
+                { value: '自定义', label: '自定义' }]} />
           </label>
           <span className="muted">选通义千问自动填 DashScope 兼容地址与 qwen-plus，Key 请自填。</span>
         </div>
@@ -522,10 +522,14 @@ export function AiSettingsView() {
               onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
           </label>
           <label>模型（可下拉点选，也可手输）
-            <input value={form.model} list="ai-model-options" onChange={(e) => setForm({ ...form, model: e.target.value })} />
-            <datalist id="ai-model-options">
-              {[...new Set([form.model, ...models])].filter(Boolean).map((m) => <option key={m} value={m} />)}
-            </datalist>
+            <input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+            {models.length > 0 && (
+              <Select value={models.includes(form.model) ? form.model : ''} ariaLabel="模型下拉点选"
+                placeholder="下拉点选已拉取模型"
+                onChange={(v) => setForm({ ...form, model: v })}
+                options={[{ value: '', label: '下拉点选已拉取模型' },
+                  ...models.map((m) => ({ value: m, label: m }))]} />
+            )}
           </label>
           <label>API Key{form.id ? '（留空表示不修改）' : ''}
             <input type="password" value={form.apiKey} autoComplete="off"
@@ -615,11 +619,8 @@ export function AiSettingsView() {
       <div className="panel">
         <h3>AI 生成变式题（进入待审核池）</h3>
         <div className="toolbar">
-          <select value={kpSlug} onChange={(e) => setKpSlug(e.target.value)}>
-            {kpOptions.map((k) => (
-              <option key={k.slug} value={k.slug}>{k.name}</option>
-            ))}
-          </select>
+          <Select value={kpSlug} ariaLabel="知识点" onChange={setKpSlug}
+            options={kpOptions.map((k) => ({ value: k.slug, label: k.name }))} />
           <label className="self-score">
             数量
             <input type="number" min={1} max={10} value={genCount}

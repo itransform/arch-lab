@@ -67,6 +67,7 @@ interface QuestionRow {
   image_ref: string | null;
   bookmarked: number;
   flagged: number;
+  source_note: string | null;
 }
 
 const QUESTION_SELECT = `
@@ -273,6 +274,7 @@ export interface AnswerResult {
   explanation: string;
   structured: StructuredExplanation;
   badge: QuestionBadge;
+  sourceNote: string;
   queuedForReview: boolean;
 }
 
@@ -307,14 +309,14 @@ export function answerQuestion(
     storeIdempotent(db, userId, 'quiz-answer', input.clientId, {
       correct, answer, explanation: row.explanation,
       structured: structureExplanation(row.explanation, row.kp_name ?? ''),
-      badge: badgeOf(row), queuedForReview: !correct,
+      badge: badgeOf(row), sourceNote: row.source_note ?? '', queuedForReview: !correct,
     });
   });
   run();
   return {
     correct, answer, explanation: row.explanation,
     structured: structureExplanation(row.explanation, row.kp_name ?? ''),
-    badge: badgeOf(row), queuedForReview: !correct,
+    badge: badgeOf(row), sourceNote: row.source_note ?? '', queuedForReview: !correct,
   };
 }
 
