@@ -296,9 +296,10 @@ describe('论文与项目卡', () => {
 });
 
 describe('真题卷', () => {
-  it('无真题时空列表；导入真题后按年份自动组卷且不下发答案', () => {
+  it('种子真题按年份自动组卷，新增真题并入对应年份且不下发答案', () => {
     const { db, admin } = setup();
-    expect(listPapers(db)).toEqual([]);
+    // 内容包含 2020 下—2025 下共 8 期真题，自动组卷。
+    expect(listPapers(db)).toHaveLength(8);
     const insert = db.prepare(
       `INSERT INTO questions
          (stem, options_json, answer_json, explanation, provenance, review_status,
@@ -313,14 +314,12 @@ describe('真题卷', () => {
     ).run();
 
     const papers = listPapers(db);
-    expect(papers).toHaveLength(1);
-    expect(papers[0]).toMatchObject({
-      id: 'virtual-2023-autumn-comprehensive',
-      questionCount: 2,
-      virtual: true,
-    });
-    const detail = paperDetail(db, admin.id, papers[0].id);
-    expect(detail?.questions).toHaveLength(2);
+    expect(papers).toHaveLength(8);
+    const paper2023 = papers.find((p) => p.id === 'virtual-2023-autumn-comprehensive');
+    // 种子 2023 下已审核真题 73 道 + 新增 2 道（待审核题不计入）。
+    expect(paper2023).toMatchObject({ questionCount: 75, virtual: true });
+    const detail = paperDetail(db, admin.id, paper2023!.id);
+    expect(detail?.questions).toHaveLength(75);
     expect(detail?.questions[0]).not.toHaveProperty('answer');
     expect(paperDetail(db, admin.id, 'virtual-2020-spring-comprehensive')).toBeNull();
   });
@@ -367,7 +366,7 @@ describe('M3 API 冒烟', () => {
     const cases = await call('GET', '/api/cases', undefined, cookie);
     expect(cases.status).toBe(200);
     const papers = await call('GET', '/api/papers', undefined, cookie);
-    expect(((await papers.json()) as { papers: unknown[] }).papers).toEqual([]);
+    expect(((await papers.json()) as { papers: unknown[] }).papers).toHaveLength(8);
     const meta = await call('GET', '/api/essays/meta', undefined, cookie);
     expect(meta.status).toBe(200);
   });
