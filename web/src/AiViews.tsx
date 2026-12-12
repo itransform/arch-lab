@@ -2,6 +2,7 @@
 // Copyright (c) 2026 lutao. All rights reserved.
 import { useCallback, useEffect, useState } from 'react';
 import { api, pct } from './api.js';
+import { useConfirm } from './ConfirmDialog.js';
 
 /**
  * M5 前端：AI 设置（admin）、诊断/计划/讲义、成就版图与五维画像、
@@ -400,6 +401,7 @@ const PRESETS = [
 ];
 
 export function AiSettingsView() {
+  const { confirm, dialog } = useConfirm();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [usage, setUsage] = useState<{
     byUser: { username: string; calls: number; tokens: number }[];
@@ -486,6 +488,7 @@ export function AiSettingsView() {
 
   return (
     <section>
+      {dialog}
       <h2>AI 设置（管理员）</h2>
       <p className="muted">
         统一配置模型供全体成员使用，每人每日限额防滥用。Key 以 AES-256-GCM 加密存储；
@@ -599,9 +602,8 @@ export function AiSettingsView() {
             <button
               className="ghost small"
               onClick={() => {
-                if (window.confirm(`删除 provider「${p.name}」？`)) {
-                  void act(`/api/admin/llm-providers/${p.id}`, 'DELETE');
-                }
+                void confirm({ title: '删除服务商', message: `删除 provider「${p.name}」？其加密保存的 Key 将一并删除，AI 解析将回退演示模式。`, confirmLabel: '删除', danger: true })
+                  .then((ok) => { if (ok) void act(`/api/admin/llm-providers/${p.id}`, 'DELETE'); });
               }}
             >
               删除

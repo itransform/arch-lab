@@ -6,6 +6,7 @@ import {
   formatRemaining, isExpired, parseStartedAt, remainingMs, resolveDurations,
   sanitizeDurationMinutes, timerLevel, type ExamSubject,
 } from './examTimer.js';
+import { useConfirm } from './ConfirmDialog.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -41,6 +42,8 @@ function loadDurations(): Record<ExamSubject, number> {
 
 export function SimulationView({ focus }: { focus: boolean }) {
   const [subject, setSubject] = useState<ExamSubject>('comprehensive');
+  const { confirm, dialog } = useConfirm();
+  const itemsRef = useRef<HTMLDivElement>(null);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
@@ -122,8 +125,18 @@ export function SimulationView({ focus }: { focus: boolean }) {
     } catch (err) { setError(err instanceof Error ? err.message : '开考失败'); }
   };
   const open = async (id: number) => {
-    const data = await api<{ simulation: Simulation }>(`/api/simulations/${id}`);
-    adopt(data.simulation, durations);
+    setError('');
+    try {
+      const data = await api<{ simulation: Simulation }>(`/api/simulations/${id}`);
+      adopt(data.simulation, durations);
+      if (data.simulation.status === 'in_progress') {
+        setMsg('已恢复进行中试卷：题目、已答进度与剩余时间如下。');
+      }
+      // 题目区在记录列表上方，点「继续作答」后滚动定位，避免无反馈感。
+      requestAnimationFrame(() => itemsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    } catch (err) {
+      setError(err instanceof Error ? `打开试卷失败：${err.message}` : '打开试卷失败');
+    }
   };
   const payloadFrom = (source: typeof answers) =>
     Object.entries(source).map(([itemId, a]) => ({
@@ -158,7 +171,8 @@ export function SimulationView({ focus }: { focus: boolean }) {
     }
   }, [adopt, refreshHistory]);
   const submit = async () => {
-    if (!sim || !window.confirm('确认交卷？交卷后不可修改，将揭示答案与解析。')) return;
+    if (!sim) return;
+    if (!(await confirm({ title: '确认交卷', message: '交卷后不可修改，将立即判分并揭示答案与解析。未答题目按空答计。', confirmLabel: '交卷' }))) return;
     await doSubmit(sim, false);
   };
 
@@ -230,6 +244,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
 
   return (
     <section>
+      {dialog}
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
         <select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
@@ -249,15 +264,17 @@ export function SimulationView({ focus }: { focus: boolean }) {
         </label>
         <button disabled={inProgress} onClick={() => void start()}>开始模拟考</button>
         {inProgress && sim && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
-        {sim && !submitted && (
+        {inProgress && sim && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
             <button onClick={() => void submit()}>交卷</button>
             <button className="ghost" onClick={() => {
-              if (!window.confirm('放弃本卷？放弃不计分、不进预测。')) return;
+              void confirm({ title: '放弃本卷', message: '放弃后本卷不计分、不进三科预测，已答内容保留在记录中但不能继续作答。', confirmLabel: '放弃本卷', danger: true }).then((ok) => {
+              if (!ok) return;
               void api(`/api/simulations/${sim.id}/abandon`, { method: 'POST' })
                 .then(() => { setSim(null); setMsg('已放弃本卷，可重新选科开考。'); void refreshHistory(); })
                 .catch((err) => setError(err instanceof Error ? err.message : '放弃失败'));
+              });
             }}>放弃本卷</button>
             <span className="muted">已答 {answeredCount}/{sim.questionCount}</span>
             {Number.isFinite(leftMs) && (
@@ -281,7 +298,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
       {sim && (
-        <div>
+        <div ref={itemsRef}>
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
             {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
