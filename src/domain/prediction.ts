@@ -40,7 +40,7 @@ export interface SubjectPrediction {
 }
 
 const clampScore = (v: number) => Math.max(0, Math.min(FULL_SCORE, v));
-const round1 = (v: number) => Math.round(v * 10) / 10;
+const round1 = (v: number) => Math.round(v);
 
 /**
  * 纯函数：由加权分量合成区间预测。
@@ -74,7 +74,7 @@ export function predictFromComponents(
   const low = round1(clampScore(estimate - half));
   const high = round1(clampScore(estimate + half));
   const confidence: SubjectPrediction['confidence'] =
-    sampleSize >= 120 && half <= 8 ? 'high' : sampleSize >= 30 ? 'medium' : 'low';
+    sampleSize >= 150 && half <= 8 ? 'high' : sampleSize >= 75 ? 'medium' : 'low';
   const confidenceLabel =
     confidence === 'high' ? '置信度高' : confidence === 'medium' ? '置信度中' : '置信度低（样本少，区间已放宽）';
   const passOutlook =
@@ -83,14 +83,19 @@ export function predictFromComponents(
       : high < PASS_SCORE
         ? '区间上限仍低于及格线，需要集中补强。'
         : estimate >= PASS_SCORE
-          ? '点估计过线但区间跨线，结果取决于临场与短板补强。'
-          : '点估计未过线但区间跨线，补强短板有机会过线。';
+          ? '当前样本下及格与否尚不确定。'
+          : '当前样本下及格与否尚不确定。';
   return {
     subject, label, score: round1(estimate), low, high,
     confidence, confidenceLabel, sampleSize, passOutlook,
     components: usable.map((c) => ({ ...c, score: round1(clampScore(c.score)) })),
     suggestions,
   };
+}
+
+function insufficient(subject: SubjectPrediction['subject'], label: string, sampleSize: number, message: string): SubjectPrediction {
+  return { subject, label, score: null, low: 0, high: FULL_SCORE, confidence: 'insufficient',
+    confidenceLabel: '样本不足，暂不预测', sampleSize, passOutlook: message, components: [], suggestions: [message] };
 }
 
 /** 近期加权正确率：半衰期 14 天，返回折算分与有效样本。 */
@@ -136,7 +141,7 @@ function simComponent(
   });
   return {
     key: `sim-${subject}`, label: '模拟考', score: weighted / weights,
-    weight, sampleSize: rows.length * 20,
+    weight, sampleSize: rows.length,
   };
 }
 
@@ -176,12 +181,22 @@ export function predictScores(db: Db, userId: number) {
     comprehensiveComponents.push({
       key: 'mastery', label: '知识点掌握度',
       score: avgMastery * (0.5 + 0.5 * coverage) * FULL_SCORE,
-      weight: 0.2, sampleSize: masteryValues.length * 3,
+      weight: 0.2, sampleSize: 1,
     });
   }
   const compSim = simComponent(db, userId, 'comprehensive', 0.3);
   if (compSim) comprehensiveComponents.push(compSim);
-  const comprehensive = predictFromComponents(
+  const distinct = db.prepare(
+    `SELECT COUNT(DISTINCT a.question_id) AS n, COUNT(DISTINCT kp.domain_id) AS domains
+     FROM attempts a JOIN questions q ON q.id = a.question_id
+     LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
+     WHERE a.user_id = ? AND q.review_status = 'approved'`,
+  ).get(userId) as { n: number; domains: number };
+  const compUnlocked = (distinct.n >= 30 && distinct.domains >= 5) || !!compSim;
+  const comprehensive = !compUnlocked
+    ? insufficient('comprehensive', '综合知识', distinct.n,
+        `样本不足，暂不预测。已答 ${distinct.n}/30 题，还差 ${Math.max(0, 30 - distinct.n)} 题，需覆盖至少 5 个知识域，当前 ${distinct.domains} 个，或完成 1 次综合模拟后解锁。`)
+    : predictFromComponents(
     'comprehensive', '综合知识', comprehensiveComponents,
     [
       ...(weak.length
@@ -205,7 +220,7 @@ export function predictScores(db: Db, userId: number) {
       Math.max(1, drills.reduce((s, d) => s + d.max_score, 0));
     caseComponents.push({
       key: 'case-drills', label: '案例演练自评（打折）',
-      score: rate * 0.9 * FULL_SCORE, weight: 0.45, sampleSize: drills.length * 10,
+      score: rate * 0.9 * FULL_SCORE, weight: 0.45, sampleSize: drills.length,
     });
   }
   const caseSim = simComponent(db, userId, 'case', 0.4);
@@ -214,10 +229,13 @@ export function predictScores(db: Db, userId: number) {
   if (avgMastery !== null && caseComponents.length > 0) {
     caseComponents.push({
       key: 'mastery', label: '知识点掌握度',
-      score: avgMastery * FULL_SCORE, weight: 0.15, sampleSize: masteryValues.length * 2,
+      score: avgMastery * FULL_SCORE, weight: 0.15, sampleSize: 1,
     });
   }
-  const casePrediction = predictFromComponents(
+  const casePrediction = !(drills.length >= 3 || caseSim)
+    ? insufficient('case', '案例分析', drills.length,
+        `样本不足，暂不预测。已完成 ${drills.length}/3 道案例题，还差 ${Math.max(0, 3 - drills.length)} 道，或完成 1 次案例模拟后解锁。`)
+    : predictFromComponents(
     'case', '案例分析', caseComponents,
     drills.length
       ? ['对照参考要点复盘遗漏子问题，案例分主要丢在要点不全与缺少量化。']
@@ -243,12 +261,15 @@ export function predictScores(db: Db, userId: number) {
     });
     essayComponents.push({
       key: 'essay-reviews', label: '论文批改/自评（自评打折）',
-      score: weightedSum / weights, weight: 0.6, sampleSize: reviews.length * 15,
+      score: weightedSum / weights, weight: 0.6, sampleSize: reviews.length,
     });
   }
   const essaySim = simComponent(db, userId, 'essay', 0.4);
   if (essaySim) essayComponents.push(essaySim);
-  const essay = predictFromComponents(
+  const essay = !(reviews.length >= 1 || essaySim)
+    ? insufficient('essay', '论文', reviews.length,
+        '样本不足，暂不预测。完成至少 1 篇完整论文并评分后解锁。')
+    : predictFromComponents(
     'essay', '论文', essayComponents,
     reviews.length
       ? ['准备 2-3 个可复用的项目素材，摘要与量化效果提前打磨成模板。']
@@ -264,6 +285,13 @@ export function predictScores(db: Db, userId: number) {
     fullScore: FULL_SCORE,
     subjects,
     weakestSubject: weakest?.subject ?? null,
+    basis: {
+      updatedAt: new Date().toISOString().slice(0, 10),
+      distinctAnswered: distinct.n,
+      domainsCovered: distinct.domains,
+      recentAccuracy: weighted ? Math.round((weighted.score / FULL_SCORE) * 100) : null,
+      latestSimScore: compSim ? Math.round(compSim.score) : null,
+    },
     note: '预测为区间估计，样本越少区间越宽；不构成考试结果保证。',
   };
 }

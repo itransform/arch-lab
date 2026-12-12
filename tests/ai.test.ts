@@ -370,7 +370,7 @@ describe('三科分数预测', () => {
     ], []);
     expect(few.high - few.low).toBeGreaterThan(many.high - many.low);
     expect(many.confidence).toBe('high');
-    expect(few.passOutlook).toContain('跨线');
+    expect(few.passOutlook).toContain('尚不确定');
   });
 
   it('近期加权正确率：新答对权重高于旧答错', () => {
@@ -395,8 +395,8 @@ describe('三科分数预测', () => {
     }
     const prediction = predictScores(db, member.id);
     const comprehensive = prediction.subjects[0];
-    expect(comprehensive.score).not.toBeNull();
-    expect(comprehensive.score!).toBeGreaterThan(45);
+    expect(comprehensive.score).toBeNull();
+    expect(comprehensive.confidence).toBe('insufficient');
     expect(prediction.subjects[1].confidence).toBe('insufficient');
     expect(prediction.subjects[2].score).toBeNull();
     // 其他用户不受影响。

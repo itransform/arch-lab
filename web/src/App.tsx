@@ -126,8 +126,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
   const [overview, setOverview] = useState<{
-    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
-    weakTop5: { slug: string; name: string; mastery: number }[];
+    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null; attempts?: number }[];
+    weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
   } | null>(null);
@@ -352,13 +352,6 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       {dialog}
       {!focus && (
         <div className="toolbar">
-          <Select value={mode} ariaLabel="刷题来源" onChange={(v) => { setMode(v); void load(v); }}
-            options={[
-              { value: 'mixed', label: '混合刷题' }, { value: 'domain', label: '按知识域' },
-              { value: 'wrong', label: '错题重做' }, { value: 'bookmark', label: '我的收藏' },
-              { value: 'retest', label: '混合复测（7/14/30天前）' },
-              ...(initialKp ? [{ value: 'kp', label: '本知识点变式' }] : []),
-            ]} />
           {mode === 'domain' && (
             <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
               options={[{ value: '', label: '全部知识域' },
@@ -384,7 +377,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         </div>
       )}
       {!focus && (
-        <div className="mode-cards" role="group" aria-label="刷题模式选择">
+        <div className="mode-cards layout-cards" role="group" aria-label="刷题模式选择">
           {([
             ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
             ['sequence', '顺序刷题', '按知识点顺序，未做优先'],
@@ -411,7 +404,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       )}
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
-        <div className="quiz-layout">
+        <div className="quiz-layout layout-three">
         {!focus && overview && (
           <aside className="domain-progress" aria-label="领域进度">
             <strong>领域进度</strong>
@@ -420,7 +413,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 <button className="domain-row" aria-expanded={expandedDomain === d.slug}
                   onClick={() => { setExpandedDomain(expandedDomain === d.slug ? '' : d.slug); if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
                   <span>{expandedDomain === d.slug ? '▾ ' : '▸ '}{d.name}</span>
-                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                  <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : (d.attempts ?? d.done) < 5 ? '样本少' : `${Math.round(d.accuracy * 100)}%`}</span>
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
                 </button>
                 {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
@@ -545,7 +538,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                   {overview.weakTop5.map((w) => (
                     <li key={w.slug}>
                       <button className="link-button" onClick={() => { setMode('kp'); void load('kp', undefined, w.slug); }}>
-                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%
+                        {w.name} · 掌握度 {Math.round(w.mastery * 100)}%{w.attempts !== undefined ? ` · 样本 ${w.attempts} 次` : ''}
                       </button>
                     </li>
                   ))}
@@ -628,7 +621,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
         )}
       </div>
       {lesson ? (
-        <article className="panel lesson">
+        <article className="panel lesson layout-reading">
           <button className="ghost small" onClick={() => setLesson(null)}>← 返回列表</button>
           <h2>{lesson.title}</h2>
           <p className="muted">{lesson.domainName} · 第 {lesson.stage} 阶段</p>
@@ -914,7 +907,7 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
       )}
       {data.trend.length > 0 && (
         <div className="panel">
-          <h3>近 14 天答题趋势</h3>
+          <h3>近 14 天答题趋势</h3>{data.trend.length < 3 && <p className="muted">趋势点不足 3 个，暂不下趋势结论（当前 {data.trend.length} 个）。</p>}
           <div className="trend">
             {data.trend.map((t) => (
               <div key={t.day} className="trend-col" title={`${t.day}：${t.correct}/${t.total}`}>

@@ -42,6 +42,7 @@ export interface Prediction {
     suggestions: string[];
   }[];
   weakestSubject: string | null;
+  basis?: { updatedAt: string; distinctAnswered: number; domainsCovered: number; recentAccuracy: number | null; latestSimScore: number | null };
   note: string;
 }
 
@@ -84,6 +85,11 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
           </article>
         ))}
       </div>
+      {prediction.basis && (
+        <p className="muted">依据：更新 {prediction.basis.updatedAt} · 已答 {prediction.basis.distinctAnswered} 题 · 覆盖 {prediction.basis.domainsCovered} 域
+          {prediction.basis.recentAccuracy !== null ? ` · 近期准确率 ${prediction.basis.recentAccuracy}%` : ''}
+          {prediction.basis.latestSimScore !== null ? ` · 最近模拟 ${prediction.basis.latestSimScore} 分` : ''}</p>
+      )}
       <p className="muted">{prediction.note}</p>
     </div>
   );
@@ -282,7 +288,7 @@ export function GrowthView() {
   if (!data) return <p className="muted">加载中…</p>;
   return (
     <section>
-      <h2>成长与成就</h2>
+      <h2>成长与成就</h2><p className="muted">样本量：经验 {data.xp} · 连续 {data.streakDays} 天 · 成就 {data.achievements.length} 项（小样本时仅供参考）</p>
       {msg && <p className="hint">{msg}</p>}
       <div className="cards">
         <article>
