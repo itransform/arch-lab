@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","include":["mobile","vite.mobile.config.ts","capacitor.config.ts"]}

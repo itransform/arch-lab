@@ -18,6 +18,7 @@ import {
   markLessonStudied,
   quizSession,
   reviewCard,
+  setBookmark,
   toggleBookmark,
   type QuizMode,
 } from '../domain/learning.js';
@@ -71,6 +72,7 @@ export function registerLearningRoutes(
       selected: z.array(z.string().max(2)).min(1).max(8),
       durationMs: z.number().int().min(0).max(3600000).optional(),
       source: z.enum(['practice', 'variant', 'wrong', 'bookmark']).optional(),
+      clientId: z.string().min(8).max(128).optional(),
     });
     const parsed = schema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
@@ -83,6 +85,17 @@ export function registerLearningRoutes(
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id)) return c.json({ error: 'invalid_input' }, 400);
     const bookmarked = toggleBookmark(db, c.get('user').id, id);
+    if (bookmarked === null) return c.json({ error: 'not_found' }, 404);
+    return c.json({ bookmarked });
+  });
+
+  // 收藏目标状态设置：弱网重试同一请求结果不变（toggle 保留兼容桌面旧调用）。
+  app.put('/api/questions/:id/bookmark', requireUser, async (c) => {
+    const id = Number(c.req.param('id'));
+    const schema = z.object({ bookmarked: z.boolean() });
+    const parsed = schema.safeParse(await c.req.json().catch(() => null));
+    if (!Number.isInteger(id) || !parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    const bookmarked = setBookmark(db, c.get('user').id, id, parsed.data.bookmarked);
     if (bookmarked === null) return c.json({ error: 'not_found' }, 404);
     return c.json({ bookmarked });
   });
@@ -137,12 +150,12 @@ export function registerLearningRoutes(
 
   app.post('/api/cards/:id/review', requireUser, async (c) => {
     const id = Number(c.req.param('id'));
-    const schema = z.object({ grade: z.number().int().min(0).max(5) });
+    const schema = z.object({ grade: z.number().int().min(0).max(5), clientId: z.string().min(8).max(128).optional() });
     const parsed = schema.safeParse(await c.req.json().catch(() => null));
     if (!Number.isInteger(id) || !parsed.success) {
       return c.json({ error: 'invalid_input' }, 400);
     }
-    const result = reviewCard(db, c.get('user').id, id, parsed.data.grade);
+    const result = reviewCard(db, c.get('user').id, id, parsed.data.grade, parsed.data.clientId);
     if (!result) return c.json({ error: 'not_found' }, 404);
     return c.json(result);
   });

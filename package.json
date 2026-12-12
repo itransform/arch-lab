@@ -1,6 +1,9 @@
 {
   "author": "lutao",
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
     "@hono/node-server": "^1.19.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^12.4.1",
@@ -12,6 +15,8 @@
   },
   "description": "架构师学习台 ArchLab：软考系统架构设计师刷题与备考工作台",
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
@@ -40,11 +45,15 @@
     "dev:web": "vite",
     "start": "node dist/server/index.js",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.mobile.json --noEmit",
     "cli": "tsx src/cli.ts",
     "mcp": "node dist/mcp/index.js",
     "migrate-legacy": "tsx scripts/migrate-legacy.ts",
-    "soft-copyright": "node scripts/soft-copyright-materials.mjs"
+    "soft-copyright": "node scripts/soft-copyright-materials.mjs",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
+    "cap:sync": "pnpm build:mobile && cap sync android",
+    "android:debug": "pnpm cap:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "pnpm cap:sync && cd android && ./gradlew bundleRelease assembleRelease"
   },
   "type": "module",
   "version": "1.0.0",

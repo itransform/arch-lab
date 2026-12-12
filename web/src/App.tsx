@@ -66,6 +66,9 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
+  const [aiMock, setAiMock] = useState(false);
+  const [flagOpen, setFlagOpen] = useState(false);
+  const [flagReason, setFlagReason] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const startedAt = useRef(Date.now());
 
@@ -101,7 +104,7 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
   }, [question, selected, result, mode]);
 
   const next = useCallback(() => {
-    setIndex((i) => i + 1); setSelected([]); setResult(null); setAiText('');
+    setIndex((i) => i + 1); setSelected([]); setResult(null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
   }, []);
   const aiExplain = async () => {
@@ -111,9 +114,9 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
       const res = await api<{ mock: boolean; text: string }>('/api/ai/explain', {
         method: 'POST', body: JSON.stringify({ questionId: question.id }),
       });
-      setAiText(res.text);
+      setAiText(res.text); setAiMock(res.mock);
     } catch (err) {
-      setAiText(err instanceof Error ? err.message : 'AI 解析失败');
+      setAiText(err instanceof Error ? err.message : 'AI 解析失败'); setAiMock(false);
     } finally { setAiBusy(false); }
   };
   const aiTags = async () => {
@@ -123,9 +126,9 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
       const res = await api<{ mock: boolean; tags: string[]; text: string }>('/api/ai/error-tags', {
         method: 'POST', body: JSON.stringify({ questionId: question.id }),
       });
-      setAiText(res.tags.length ? `错因标签：${res.tags.join('、')}。${res.text}` : res.text);
+      setAiText(res.tags.length ? `错因标签：${res.tags.join('、')}。${res.text}` : res.text); setAiMock(res.mock);
     } catch (err) {
-      setAiText(err instanceof Error ? err.message : '错因分析失败');
+      setAiText(err instanceof Error ? err.message : '错因分析失败'); setAiMock(false);
     } finally { setAiBusy(false); }
   };
 
@@ -153,14 +156,18 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
 
   const toggleBookmark = async () => {
     if (!question) return;
-    const res = await api<{ bookmarked: boolean }>(`/api/questions/${question.id}/bookmark`, { method: 'POST' });
+    const res = await api<{ bookmarked: boolean }>(`/api/questions/${question.id}/bookmark`, {
+      method: 'PUT', body: JSON.stringify({ bookmarked: !question.bookmarked }),
+    });
     setQuestions((qs) => qs.map((q) => (q.id === question.id ? { ...q, bookmarked: res.bookmarked } : q)));
   };
   const flag = async () => {
     if (!question) return;
-    const reason = window.prompt('存疑原因（答案/解析可能有误之处）') ?? '';
-    await api(`/api/questions/${question.id}/flag`, { method: 'POST', body: JSON.stringify({ reason }) });
+    await api(`/api/questions/${question.id}/flag`, {
+      method: 'POST', body: JSON.stringify({ reason: flagReason }),
+    });
     setQuestions((qs) => qs.map((q) => (q.id === question.id ? { ...q, flagged: true } : q)));
+    setFlagOpen(false); setFlagReason('');
   };
 
   return (
@@ -198,17 +205,24 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
           <div className="quiz-meta">
             <span className={question.badge.unverified ? 'badge warn' : 'badge'}>{question.badge.text}</span>
             <span className="muted">{index + 1} / {questions.length}</span>
-            {!focus && (
-              <>
-                <button className="ghost small" onClick={() => void toggleBookmark()}>
-                  {question.bookmarked ? '★ 已收藏' : '☆ 收藏'}
-                </button>
-                <button className="ghost small" onClick={() => void flag()} disabled={question.flagged}>
-                  {question.flagged ? '已标记存疑' : '答案存疑'}
-                </button>
-              </>
-            )}
+            <button className="ghost small" onClick={() => void toggleBookmark()}>
+              {question.bookmarked ? '★ 已收藏' : '☆ 收藏'}
+            </button>
+            <button className="ghost small" onClick={() => setFlagOpen((v) => !v)} disabled={question.flagged}>
+              {question.flagged ? '已标记存疑' : '答案存疑'}
+            </button>
           </div>
+          {flagOpen && !question.flagged && (
+            <div className="toolbar">
+              <input
+                placeholder="存疑原因（答案/解析可能有误之处）"
+                value={flagReason}
+                onChange={(e) => setFlagReason(e.target.value)}
+              />
+              <button className="ghost" onClick={() => void flag()}>提交存疑</button>
+              <button className="ghost" onClick={() => setFlagOpen(false)}>取消</button>
+            </div>
+          )}
           <h2 className="stem">{question.stem}</h2>
           {question.imageRef && <img className="diagram" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" />}
           <div className="options">
@@ -246,7 +260,12 @@ function QuizView({ initialKp, focus }: { initialKp: string | null; focus: boole
                 )}
                 <button onClick={next}>下一题（Enter / 空格）</button>
               </div>
-              {aiText && <pre className="ai-text">{aiText}</pre>}
+              {aiText && (
+                <div className={aiMock ? 'ai-mock' : undefined}>
+                  {aiMock && <span className="badge warn">演示数据 · 未接入模型（Mock）</span>}
+                  <pre className="ai-text">{aiText}</pre>
+                </div>
+              )}
             </div>
           )}
           <p className="muted hint-keys">键盘：1-4 或 A-D 选答 · Enter 提交/下一题</p>

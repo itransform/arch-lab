@@ -531,4 +531,33 @@ ALTER TABLE lessons ADD COLUMN source_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE lessons ADD COLUMN essay_outline_md TEXT NOT NULL DEFAULT '';
 `,
   },
+  {
+    version: 8,
+    name: 'android-mobile-mvp',
+    sql: `
+-- 安卓端移动令牌：按设备签发、30 天过期、可单独吊销；库里只存摘要。
+CREATE TABLE mobile_tokens (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_name  TEXT NOT NULL DEFAULT '',
+  token_hash   TEXT NOT NULL UNIQUE,
+  expires_at   TEXT NOT NULL,
+  revoked_at   TEXT,
+  last_used_at TEXT,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_mobile_tokens_user ON mobile_tokens(user_id, revoked_at, expires_at);
+
+-- 弱网幂等台账：同一用户同一类操作同一客户端 ID 只执行一次，
+-- 重复请求返回首次结果，避免答题/记忆卡评分重复计数。
+CREATE TABLE idempotency_records (
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL,
+  client_id     TEXT NOT NULL,
+  response_json TEXT NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, kind, client_id)
+);
+`,
+  },
 ];
