@@ -6486,6 +6486,834 @@
       "sourceNote": "自编方向材料·待审核（非真题原文）",
       "stem": "团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪费。下列护栏设计最合理的是（ ）。",
       "subject": "comprehensive"
+    },
+    {
+      "contentKey": "variant-501-1",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某系统由两个部件串联，部件可靠度均为 0.9，系统可靠度为？",
+      "options": [
+        "0.9",
+        "0.81",
+        "0.99",
+        "1.8"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "串联可靠度为各部件之积 0.9×0.9=0.81。并联才是 1-(1-0.9)(1-0.9)=0.99。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-501-2",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "两部件并联冗余，各自可靠度 0.9，系统可靠度为？",
+      "options": [
+        "0.81",
+        "0.9",
+        "0.99",
+        "0.19"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "并联失效概率为两者同时失效 0.1×0.1=0.01，可靠度=0.99。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-501-3",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "M/M/1 队列到达率 λ=8/秒、服务率 μ=10/秒，平均响应时间为？",
+      "options": [
+        "0.1秒",
+        "0.5秒",
+        "1.25秒",
+        "0.8秒"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "平均响应时间=1/(μ-λ)=1/2=0.5秒。1/μ=0.1 只是平均服务时间。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-501-4",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "排队系统利用率 ρ 接近 1 时，响应时间表现为？",
+      "options": [
+        "线性缓慢增长",
+        "基本不变",
+        "急剧增长趋于无穷",
+        "反而下降"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "响应时间与 1/(1-ρ) 相关，ρ→1 时爆炸式增长，这是高负载延迟陡增的根源。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-501-5",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "项目网络图中决定最短工期的是？",
+      "options": [
+        "任务数最多的路径",
+        "关键路径（最长路径）",
+        "最短路径",
+        "资源最多的路径"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "关键路径是最长路径，其长度即最短工期，路径上任务浮动时间为零。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-501-6",
+      "kpSlug": "kp-501",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "线性规划最优解通常出现在？",
+      "options": [
+        "可行域内部任意点",
+        "可行域的顶点",
+        "坐标原点",
+        "目标函数等值线中点"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "线性目标在凸多边形可行域上的极值在顶点取得，这是单纯形法沿顶点搜索的依据。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-1",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "平均等待时间最短的调度算法是？",
+      "options": [
+        "先来先服务",
+        "短作业优先",
+        "时间片轮转",
+        "优先级调度"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "短作业优先让短作业先完成，平均等待最短，但长作业可能饥饿。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-2",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "死锁四个必要条件不包括？",
+      "options": [
+        "互斥",
+        "请求与保持",
+        "可剥夺",
+        "循环等待"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "四条件是互斥、请求与保持、不可剥夺、循环等待；可剥夺恰是破坏死锁的手段。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-3",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "银行家算法属于哪类死锁处理策略？",
+      "options": [
+        "预防",
+        "避免",
+        "检测",
+        "解除"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "银行家算法分配前做安全性检查，属于避免；预防是破坏四条件之一。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-4",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "资源分配图出现环时，下列说法正确的是？",
+      "options": [
+        "必然死锁",
+        "每类资源单实例时必然死锁",
+        "必然不死锁",
+        "与死锁无关"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "单实例时有环即死锁；多实例时有环只是可能死锁，需进一步检测。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-5",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "防止优先级调度饥饿的常用方法是？",
+      "options": [
+        "减小时间片",
+        "老化（随等待提升优先级）",
+        "改用先来先服务",
+        "增加内存"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "老化让久等进程优先级逐步升高，最终获得 CPU。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-502-6",
+      "kpSlug": "kp-502",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "时间片轮转中时间片过小的主要问题是？",
+      "options": [
+        "响应变慢",
+        "进程切换开销占比大",
+        "长作业饥饿",
+        "吞吐率必然提高"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "时间片太小，频繁上下文切换的开销吞噬有效计算。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-1",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分页与分段的根本区别是？",
+      "options": [
+        "分页按逻辑划分",
+        "分段页大小固定",
+        "分页物理划分等大、分段逻辑划分可变",
+        "两者无区别"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "分页是物理划分、页等大；分段按程序逻辑模块划分、段长可变。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-2",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "页面置换算法中会出现 Belady 异常的是？",
+      "options": [
+        "OPT",
+        "LRU",
+        "FIFO",
+        "Clock"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "FIFO 增加页框反而可能增加缺页，即 Belady 异常；LRU/OPT 是栈式算法无此问题。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-3",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "TLB 的作用是？",
+      "options": [
+        "缓存数据",
+        "缓存页表项加速地址转换",
+        "扩大内存",
+        "存放文件目录"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "TLB 缓存常用页表项，避免每次访存都查内存中的页表。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-4",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "逻辑地址 5000、页大小 1024，页号与页内偏移为？",
+      "options": [
+        "4 与 904",
+        "5 与 0",
+        "4 与 500",
+        "5 与 904"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "5000÷1024=4 余 904，页号 4、偏移 904。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-5",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "兼顾随机访问与避免外碎片的文件分配方式是？",
+      "options": [
+        "连续分配",
+        "链接分配",
+        "索引分配",
+        "顺序分配"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "索引分配用索引块记录各数据块位置，支持随机访问且无外碎片。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-503-6",
+      "kpSlug": "kp-503",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "LRU 置换淘汰的是？",
+      "options": [
+        "最先进入的页",
+        "最久未被使用的页",
+        "最大的页",
+        "引用次数最少的页"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "LRU 淘汰最久未用页，效果接近 OPT；引用次数最少是 LFU。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-1",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "TCP 流量控制与拥塞控制的区别是？",
+      "options": [
+        "两者相同",
+        "流量控制防接收方被淹没，拥塞控制防网络过载",
+        "流量控制由发送方决定网络状态",
+        "拥塞控制靠接收窗口"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "流量控制看接收方窗口，拥塞控制看网络状况调整拥塞窗口。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-2",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "适合用 UDP 的场景是？",
+      "options": [
+        "文件传输",
+        "实时音视频",
+        "银行转账",
+        "邮件发送"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "实时音视频容忍少量丢失但怕延迟，UDP 开销小；其余需可靠交付用 TCP。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-3",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "HTTPS 默认端口与 HTTP 默认端口分别是？",
+      "options": [
+        "443 与 80",
+        "80 与 443",
+        "8080 与 80",
+        "443 与 8080"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "HTTPS 443、HTTP 80。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-4",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "DNS 中把域名指向另一个域名的记录类型是？",
+      "options": [
+        "A",
+        "AAAA",
+        "CNAME",
+        "MX"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "CNAME 是别名记录；A/AAAA 是地址记录，MX 是邮件交换。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-5",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "TCP 实际发送窗口由什么决定？",
+      "options": [
+        "仅接收窗口",
+        "仅拥塞窗口",
+        "接收窗口与拥塞窗口的较小者",
+        "固定 64KB"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "发送窗口=min(接收窗口, 拥塞窗口)，同时受接收方与网络约束。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-504-6",
+      "kpSlug": "kp-504",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "HTTP 无状态意味着？",
+      "options": [
+        "不能传数据",
+        "服务器不保存请求间状态，会话靠 Cookie/Session 维持",
+        "只能用 GET",
+        "不加密"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "无状态指协议本身不记会话，应用层用 Cookie/Session 补。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-1",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "/26 子网可用主机数为？",
+      "options": [
+        "64",
+        "62",
+        "32",
+        "30"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "主机位 6 位，2^6-2=62，去掉网络与广播地址。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-2",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "RIP 与 OSPF 的区别是？",
+      "options": [
+        "RIP 链路状态、OSPF 距离向量",
+        "RIP 距离向量（跳数≤15）、OSPF 链路状态",
+        "两者相同",
+        "OSPF 只能静态配置"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "RIP 距离向量以跳数度量、上限 15；OSPF 链路状态全网拓扑一致收敛快。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-3",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "VLAN 的主要作用是？",
+      "options": [
+        "隔离冲突域",
+        "隔离广播域",
+        "提高带宽",
+        "替代路由器"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "VLAN 在二层逻辑隔离广播域，跨 VLAN 需三层设备转发。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-4",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "发送时延的计算公式是？",
+      "options": [
+        "距离/传播速度",
+        "报文长度/带宽",
+        "带宽×时延",
+        "往返时间/2"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "发送时延=报文长度/带宽；距离/传播速度是传播时延。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-5",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "192.168.1.130/26 的网络地址是？",
+      "options": [
+        "192.168.1.0",
+        "192.168.1.64",
+        "192.168.1.128",
+        "192.168.1.192"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "/26 每子网 64 地址，130 落在 128~191 段，网络地址 .128。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-505-6",
+      "kpSlug": "kp-505",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "带宽增大但传播时延不变时，下列说法正确的是？",
+      "options": [
+        "时延必然减半",
+        "发送时延减小、传播时延不变",
+        "所有时延都不变",
+        "吞吐不变"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "带宽影响发送时延，传播时延只取决于距离与介质速度。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-1",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "ERP、CRM、SCM 的管理对象分别是？",
+      "options": [
+        "客户、内部资源、供应链",
+        "内部资源、客户、供应链",
+        "供应链、客户、内部资源",
+        "内部资源、供应链、客户"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "ERP 管内部资源集成，CRM 管客户关系，SCM 管供应链协同。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-2",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "BSP 方法中划分子系统的工具是？",
+      "options": [
+        "数据流图",
+        "U/C 矩阵",
+        "甘特图",
+        "鱼骨图"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "U/C 矩阵以使用（U）与创建（C）关系聚类划分子系统。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-3",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "牛鞭效应的成因是？",
+      "options": [
+        "运输太慢",
+        "需求信息沿供应链传递时失真放大",
+        "库存太多",
+        "价格太低"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "各环节基于扭曲的需求信号订货，波动逐级放大；信息共享可缓解。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-4",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "BPR 与流程优化的区别是？",
+      "options": [
+        "完全相同",
+        "BPR 是根本性再设计，优化是渐进改进",
+        "BPR 只改 IT 系统",
+        "优化幅度更大"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "业务流程重组强调根本性、彻底性再设计，不同于小步优化。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-5",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "MRP→MRP II→ERP 的演进体现了？",
+      "options": [
+        "范围从物料计划扩展到企业资源全面集成",
+        "只增加了财务模块",
+        "从集成走向分散",
+        "与管理无关"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "从物料需求计划到制造资源计划再到企业资源计划，集成范围不断扩大。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-506-6",
+      "kpSlug": "kp-506",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "关键成功因素法（CSF）的核心是？",
+      "options": [
+        "先建数据库",
+        "识别决定组织成功的关键因素并围绕其规划系统",
+        "外包开发",
+        "只做财务系统"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "CSF 抓少数关键成功因素，信息系统优先支撑这些因素。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "reviewStatus": "pending",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
     }
   ]
 }

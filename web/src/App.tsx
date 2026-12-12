@@ -410,7 +410,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
 }
 
 function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
-  const [tab, setTab] = useState<'map' | 'path'>('path');
+  const [tab, setTab] = useState<'map' | 'path' | 'outline'>('path');
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   const [stages, setStages] = useState<{ stage: number; name: string; points: KnowledgePoint[] }[]>([]);
   const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);
@@ -461,6 +461,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
         <div className="segmented" role="tablist" aria-label="知识精讲视图">
           <button className={tab === 'path' ? 'active' : ''} onClick={() => { setTab('path'); setLesson(null); }}>学习路径</button>
           <button className={tab === 'map' ? 'active' : ''} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
+          <button className={tab === 'outline' ? 'active' : ''} onClick={() => { setTab('outline'); setLesson(null); }}>大纲视图</button>
         </div>
         <select value={freqFilter} onChange={(e) => setFreqFilter(e.target.value)} aria-label="按频率筛选">
           <option value="all">全部频率</option><option value="high">高频</option>
@@ -511,8 +512,29 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
             <div className="kp-grid">{s.points.filter((pt) => freqFilter === 'all' || pt.frequencyTier === freqFilter).map(pointCard)}</div>
           </div>
         ))
-      ) : (
+      ) : tab === 'map' ? (
         <div className="kp-grid">{points.filter((pt) => freqFilter === 'all' || pt.frequencyTier === freqFilter).map(pointCard)}</div>
+      ) : (
+        <>
+        <p className="muted">大纲视图按知识域盘点题量与学习进度；「题量待补/待学」是内容与进度提示，不代表已对照官方考纲全覆盖。</p>
+        {[...new Set(points.map((pt) => pt.domainName))].map((domain) => {
+          const inDomain = points.filter((pt) => pt.domainName === domain);
+          const gaps = inDomain.filter((pt) => pt.questionCount < 6);
+          const unstudied = inDomain.filter((pt) => !pt.studied);
+          return (
+            <div key={domain} className="stage-block">
+              <h3>{domain}（{inDomain.length} 点{gaps.length > 0 ? ` · 题量待补 ${gaps.length}` : ''}{unstudied.length > 0 ? ` · 待学 ${unstudied.length}` : ''}）</h3>
+              <div className="kp-grid">{inDomain.map((pt) => (
+                <span key={pt.slug} className="kp-card-wrap">
+                  {pointCard(pt)}
+                  {pt.questionCount < 6 && <span className="freq freq-medium">题量待补</span>}
+                  {!pt.studied && <span className="freq freq-low">待学</span>}
+                </span>
+              ))}</div>
+            </div>
+          );
+        })}
+        </>
       )}
     </section>
   );

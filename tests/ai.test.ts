@@ -428,7 +428,7 @@ describe('激励体系', () => {
     expect(view.xp).toBeGreaterThan(0);
     expect(view.achievements.find((a) => a.key === 'first-quiz')?.unlocked).toBe(true);
     expect(view.profile).toHaveLength(5);
-    expect(view.territory).toHaveLength(10);
+    expect(view.territory).toHaveLength(12);
 
     const daily = view.challenges.find((c) => c.key.endsWith('-quiz'))!;
     expect(daily.done).toBe(true);
