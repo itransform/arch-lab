@@ -389,8 +389,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               <strong>{label}</strong><span className="muted">{desc}</span>
             </button>
           ))}
-          <button className="mode-card" onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
-            <strong>我的收藏</strong><span className="muted">次级入口</span>
+          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
+            <strong>我的收藏</strong><span className="muted">收藏的题集中刷</span>
           </button>
         </div>
       )}
