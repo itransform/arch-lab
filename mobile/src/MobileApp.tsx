@@ -303,6 +303,8 @@ function MobileExtra({ api, section, goQuiz }: {
   const [detail, setDetail] = useState<any>(null);
   const [simPaper, setSimPaper] = useState<any>(null);
   const [simAnswers, setSimAnswers] = useState<Record<number, string[]>>({});
+  const [simTexts, setSimTexts] = useState<Record<number, string>>({});
+  const [confirmAction, setConfirmAction] = useState<'submit' | 'abandon' | null>(null);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const path = section === 'simulation' ? '/api/simulations'
@@ -320,7 +322,7 @@ function MobileExtra({ api, section, goQuiz }: {
           const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
           const last = sims.find((x: any) => x.subject === key && x.status === 'submitted');
           const locked = sims.some((x: any) => x.status === 'in_progress' && x.subject !== key);
-          const left = active ? Math.max(0, Math.round((new Date(active.startedAt.replace(' ', 'T') + 'Z').getTime() + [150, 90, 120][i] * 60000 - Date.now()) / 60000)) : null;
+          const snap = Number(localStorage.getItem(`archlab-exam-timer-${active?.id}`)); const mins = Number.isFinite(snap) && snap > 0 ? snap : [150, 90, 120][i]; const left = active ? Math.max(0, Math.round((new Date(active.startedAt.replace(' ', 'T') + 'Z').getTime() + mins * 60000 - Date.now()) / 60000)) : null;
           return (
             <div key={key} className="m-row static"><span>{label}</span>
               <span className="m-muted">{active ? `进行中 · 剩余约 ${left} 分钟` : last ? `上次 ${last.score}/${last.maxScore}` : '暂无成绩'}{locked ? ' · 其他科进行中已锁定' : ''}</span>
@@ -336,14 +338,18 @@ function MobileExtra({ api, section, goQuiz }: {
             const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
             const req = active ? api.request<any>(`/api/simulations/${active.id}`)
               : api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: key }) });
-            void req.then((d) => { setSimPaper(d.simulation); localStorage.setItem(`archlab-sim-snapshot-${d.simulation.id}`, String(Date.now())); })
+            void req.then((d) => { setSimPaper(d.simulation);
+              setSimAnswers(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.selected ?? []])));
+              setSimTexts(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.answerText ?? ''])));
+              if (!localStorage.getItem(`archlab-exam-timer-${d.simulation.id}`)) localStorage.setItem(`archlab-exam-timer-${d.simulation.id}`, String([150, 90, 120][['comprehensive', 'case', 'essay'].indexOf(key)]));
+            })
               .catch((e: any) => setNotice(e?.message ?? '开考失败'));
           }}>{key === 'comprehensive' ? '综合知识' : key === 'case' ? '案例分析' : '论文'} 开始/继续作答</button>
         ))}
         {notice && <p className="m-muted" role="status">{notice}</p>}
         {simPaper && (
           <div aria-label="模拟考作答区">
-            <h3>{simPaper.title}（App 内作答）</h3>
+            <h3>{simPaper.title}（App 内作答，已答 {Object.values(simAnswers).filter((v) => v.length).length + Object.values(simTexts).filter((v) => v.trim()).length}/{simPaper.items?.length ?? 0}）</h3>
             {(simPaper.items ?? []).slice(0, 75).map((item: any, idx: number) => (
               <div key={item.id} className="m-panel">
                 <p>{idx + 1}. {item.stem}</p>
@@ -352,11 +358,33 @@ function MobileExtra({ api, section, goQuiz }: {
                     {opt.key}. {opt.text}{(simAnswers[item.id] ?? []).includes(opt.key) ? ' ✓' : ''}
                   </button>
                 ))}
+                <textarea aria-label="文本作答" value={simTexts[item.id] ?? ''} rows={4}
+                  placeholder="案例/论文文本作答"
+                  onChange={(e) => setSimTexts({ ...simTexts, [item.id]: e.target.value })} />
+                <p className="m-muted">字数 {(simTexts[item.id] ?? '').length}</p>
               </div>
             ))}
-            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/answers`, { method: 'PUT', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: '' })) }) }).then(() => setNotice('草稿已保存')); }}>保存草稿</button>
-            <button className="m-primary m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/submit`, { method: 'POST', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: '' })) }) }).then((d) => setNotice(`已交卷 ${d.simulation.score}/${d.simulation.maxScore}`)); }}>交卷</button>
-            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/abandon`, { method: 'POST' }).then(() => { setSimPaper(null); setNotice('已放弃本卷（不计分）'); }); }}>放弃本卷</button>
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/answers`, { method: 'PUT', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: simTexts[Number(itemId)] ?? '' })) }) }).then(() => setNotice('草稿已保存')); }}>保存草稿</button>
+            <button className="m-primary m-block" onClick={() => setConfirmAction('submit')}>交卷</button>
+            <button className="m-ghost m-block" onClick={() => setConfirmAction('abandon')}>放弃本卷</button>
+            {confirmAction && (
+              <div className="m-drawer-backdrop" role="dialog" aria-modal="true" aria-label="确认操作">
+                <div className="m-drawer">
+                  <p>{confirmAction === 'submit' ? '交卷后不可修改，将立即判分。' : '放弃后本卷不计分，不能继续作答。'}</p>
+                  <button autoFocus className="m-ghost m-block" onClick={() => setConfirmAction(null)}>取消</button>
+                  <button className="m-primary m-block" onClick={() => {
+                    const action = confirmAction; setConfirmAction(null);
+                    if (action === 'submit') {
+                      void api.request<any>(`/api/simulations/${simPaper.id}/submit`, { method: 'POST', body: JSON.stringify({ answers: (simPaper.items ?? []).map((i: any) => ({ itemId: i.id, selected: simAnswers[i.id] ?? [], answerText: simTexts[i.id] ?? '' })) }) })
+                        .then((d) => setNotice(`已交卷 ${d.simulation.score}/${d.simulation.maxScore}`));
+                    } else {
+                      void api.request<any>(`/api/simulations/${simPaper.id}/abandon`, { method: 'POST' })
+                        .then(() => { setSimPaper(null); setNotice('已放弃本卷（不计分）'); });
+                    }
+                  }}>{confirmAction === 'submit' ? '确认交卷' : '确认放弃'}</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
