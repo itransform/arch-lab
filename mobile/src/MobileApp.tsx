@@ -51,7 +51,7 @@ interface Device {
   expiresAt: string; revokedAt: string | null; current: boolean;
 }
 
-type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more';
+type View = 'today' | 'quiz' | 'cards' | 'settings' | 'report' | 'more' | 'lesson' | 'simulation' | 'wrong';
 type ThemePref = 'light' | 'dark' | 'system';
 
 const MODES = [
@@ -219,6 +219,7 @@ export default function MobileApp() {
               setView('quiz');
             }}
             goCards={() => setView('cards')}
+            goLesson={() => setView('lesson')}
             goContinue={() => setView('quiz')}
             onUnauthorized={onUnauthorized}
           />
@@ -227,10 +228,18 @@ export default function MobileApp() {
           <QuizView api={api} serverUrl={serverUrl} user={user} onUnauthorized={onUnauthorized} />
         )}
         {view === 'cards' && <CardsView api={api} onUnauthorized={onUnauthorized} />}
+        {(view === 'lesson' || view === 'simulation' || view === 'wrong') && (
+          <MobileExtra api={api} section={view} goQuiz={(modePreset, kpSlug) => {
+            sessionStorage.setItem('archlab-preset-mode', modePreset);
+            if (kpSlug) sessionStorage.setItem('archlab-pending-kp', JSON.stringify({ kpSlug, kpName: kpSlug }));
+            setView('quiz');
+          }} />
+        )}
         {view === 'report' && (
           <section className="m-panel">
             <h2>学习报告</h2>
             <p className="m-muted">三科预估区间与置信、薄弱知识点与倒计时在今日页同源呈现（样本不足不预测）；完整趋势与成就在 PC 学习报告，数据同账号同步。</p>
+            <MobileExtra api={api} section="report" goQuiz={() => setView('quiz')} />
             <button className="m-primary m-block" onClick={() => setView('today')}>看今日摘要</button>
             <button className="m-ghost m-block" onClick={() => setView('settings')}>账号与改密码</button>
           </section>
@@ -273,13 +282,203 @@ export default function MobileApp() {
             onClick={(e) => e.stopPropagation()}>
             <div className="m-row"><strong>更多</strong>
               <button className="m-ghost" onClick={() => setMoreOpen(false)}>关闭</button></div>
-            <p className="m-muted">知识精讲、全真模拟、三科备考、真题与考点在 PC 端完整使用（App 二期补齐）；AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <p className="m-muted">AI 配置与题库管理为 PC 为主，App 只读状态与改密码。</p>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('lesson'); }}>知识精讲</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('simulation'); }}>全真模拟三科大卡</button>
+            <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('wrong'); }}>错题本分组</button>
             <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); setView('settings'); }}>设置（只读状态/改密码）</button>
             <button className="m-ghost m-block" onClick={() => { setMoreOpen(false); void onLogout(); }}>退出登录</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+
+function MobileExtra({ api, section, goQuiz }: {
+  api: MobileApi; section: string; goQuiz: (mode: string, kpSlug?: string) => void;
+}) {
+  const [data, setData] = useState<any>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [simPaper, setSimPaper] = useState<any>(null);
+  const [simAnswers, setSimAnswers] = useState<Record<number, string[]>>({});
+  const [simTexts, setSimTexts] = useState<Record<number, string>>({});
+  const [confirmAction, setConfirmAction] = useState<'submit' | 'abandon' | null>(null);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    const path = section === 'simulation' ? '/api/simulations'
+      : section === 'lesson' ? '/api/knowledge/map'
+      : section === 'report' ? '/api/dashboard' : '/api/quiz/overview';
+    api.request<any>(path).then(setData).catch(() => setData(null));
+  }, [section]);
+  if (!data) return <section className="m-panel"><p className="m-muted">加载中…</p></section>;
+  if (section === 'simulation') {
+    const sims = data.simulations ?? [];
+    return (
+      <section className="m-panel"><h2>全真模拟三科大卡</h2>
+        {(['comprehensive', 'case', 'essay'] as const).map((key, i) => {
+          const label = ['综合知识（75 题）', '案例分析（3 题）', '论文（1 题）'][i];
+          const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
+          const last = sims.find((x: any) => x.subject === key && x.status === 'submitted');
+          const locked = sims.some((x: any) => x.status === 'in_progress' && x.subject !== key);
+          const snap = Number(localStorage.getItem(`archlab-exam-timer-${active?.id}`)); const mins = Number.isFinite(snap) && snap > 0 ? snap : [150, 90, 120][i]; const left = active ? Math.max(0, Math.round((new Date(active.startedAt.replace(' ', 'T') + 'Z').getTime() + mins * 60000 - Date.now()) / 60000)) : null;
+          return (
+            <div key={key} className="m-row static"><span>{label}</span>
+              <span className="m-muted">{active ? `进行中 · 剩余约 ${left} 分钟` : last ? `上次 ${last.score}/${last.maxScore}` : '暂无成绩'}{locked ? ' · 其他科进行中已锁定' : ''}</span>
+            </div>
+          );
+        })}
+        {sims.map((x: any) => (
+          <div key={x.id} className="m-row static"><span>{x.subjectLabel} · {x.status === 'abandoned' ? '已放弃（不计分）' : x.status}</span>
+            <span className="m-muted">{x.score == null ? '' : `${x.score}/${x.maxScore}`}</span></div>
+        ))}
+        {(['comprehensive', 'case', 'essay'] as const).map((key) => (
+          <button key={key} className="m-primary m-block" onClick={() => {
+            const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
+            const req = active ? api.request<any>(`/api/simulations/${active.id}`)
+              : api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: key }) });
+            void req.then((d) => { setSimPaper(d.simulation);
+              setSimAnswers(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.selected ?? []])));
+              setSimTexts(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.answerText ?? ''])));
+              if (!localStorage.getItem(`archlab-exam-timer-${d.simulation.id}`)) localStorage.setItem(`archlab-exam-timer-${d.simulation.id}`, String([150, 90, 120][['comprehensive', 'case', 'essay'].indexOf(key)]));
+            })
+              .catch((e: any) => setNotice(e?.message ?? '开考失败'));
+          }}>{key === 'comprehensive' ? '综合知识' : key === 'case' ? '案例分析' : '论文'} 开始/继续作答</button>
+        ))}
+        {notice && <p className="m-muted" role="status">{notice}</p>}
+        {simPaper && (
+          <div aria-label="模拟考作答区">
+            <h3>{simPaper.title}（App 内作答，已答 {Object.values(simAnswers).filter((v) => v.length).length + Object.values(simTexts).filter((v) => v.trim()).length}/{simPaper.items?.length ?? 0}）</h3>
+            {(simPaper.items ?? []).slice(0, 75).map((item: any, idx: number) => (
+              <div key={item.id} className="m-panel">
+                <p>{idx + 1}. {item.stem}</p>
+                {(item.options ?? []).map((opt: any) => (
+                  <button key={opt.key} className="m-row" onClick={() => setSimAnswers({ ...simAnswers, [item.id]: [opt.key] })}>
+                    {opt.key}. {opt.text}{(simAnswers[item.id] ?? []).includes(opt.key) ? ' ✓' : ''}
+                  </button>
+                ))}
+                <textarea aria-label="文本作答" value={simTexts[item.id] ?? ''} rows={4}
+                  placeholder="案例/论文文本作答"
+                  onChange={(e) => setSimTexts({ ...simTexts, [item.id]: e.target.value })} />
+                <p className="m-muted">字数 {(simTexts[item.id] ?? '').length}</p>
+              </div>
+            ))}
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/simulations/${simPaper.id}/answers`, { method: 'PUT', body: JSON.stringify({ answers: Object.entries(simAnswers).map(([itemId, selected]) => ({ itemId: Number(itemId), selected, answerText: simTexts[Number(itemId)] ?? '' })) }) }).then(() => setNotice('草稿已保存')); }}>保存草稿</button>
+            <button className="m-primary m-block" onClick={() => setConfirmAction('submit')}>交卷</button>
+            <button className="m-ghost m-block" onClick={() => setConfirmAction('abandon')}>放弃本卷</button>
+            {confirmAction && (
+              <div className="m-drawer-backdrop" role="dialog" aria-modal="true" aria-label="确认操作">
+                <div className="m-drawer">
+                  <p>{confirmAction === 'submit' ? '交卷后不可修改，将立即判分。' : '放弃后本卷不计分，不能继续作答。'}</p>
+                  <button autoFocus className="m-ghost m-block" onClick={() => setConfirmAction(null)}>取消</button>
+                  <button className="m-primary m-block" onClick={() => {
+                    const action = confirmAction; setConfirmAction(null);
+                    if (action === 'submit') {
+                      void api.request<any>(`/api/simulations/${simPaper.id}/submit`, { method: 'POST', body: JSON.stringify({ answers: (simPaper.items ?? []).map((i: any) => ({ itemId: i.id, selected: simAnswers[i.id] ?? [], answerText: simTexts[i.id] ?? '' })) }) })
+                        .then((d) => setNotice(`已交卷 ${d.simulation.score}/${d.simulation.maxScore}`));
+                    } else {
+                      void api.request<any>(`/api/simulations/${simPaper.id}/abandon`, { method: 'POST' })
+                        .then(() => { setSimPaper(null); setNotice('已放弃本卷（不计分）'); });
+                    }
+                  }}>{confirmAction === 'submit' ? '确认交卷' : '确认放弃'}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+  if (section === 'lesson') {
+    const points = data.points ?? data.knowledgePoints ?? [];
+    return (
+      <section className="m-panel"><h2>知识精讲</h2>
+<p className="m-muted">覆盖地图/大纲分区：频率徽标、已学标记与掌握度；覆盖缺口如实标注，不冒充全覆盖。</p>
+        {detail && (
+          <article aria-label="精讲详情页">
+            <h3>{detail.title}</h3>
+            <p className="m-muted">{detail.frequencyTier ?? ''} · 掌握度 {Math.round((detail.mastery ?? 0) * 100)}% · {detail.studied ? '已学' : '未学'}</p>
+            <p>{detail.definition}</p><h4>为什么（原理）</h4><p>{detail.why}</p>
+            <h4>考试怎么考</h4><p>{detail.examFocus}</p>
+            {detail.diagramRef && <img src={`/api/diagrams/${detail.diagramRef}`} alt={detail.diagramCaption ?? ''} style={{ maxWidth: '100%' }} />}
+            <button className="m-ghost m-block" onClick={() => { void api.request<any>(`/api/lessons/${detail.slug}/studied`, { method: 'POST' }).then(() => setDetail({ ...detail, studied: true })); }}>标记已学</button>
+            <button className="m-primary m-block" onClick={() => goQuiz('kp', detail.slug)}>定向刷题</button>
+          </article>
+        )}
+        {points.slice(0, 60).map((pt: any) => (
+          <button key={pt.slug} className="m-row" onClick={() => { void api.request<any>(`/api/lessons/${pt.slug}`).then((d) => setDetail({ ...d.lesson, slug: pt.slug, mastery: pt.mastery, frequencyTier: pt.frequencyTier })); }}>
+            <span>{pt.name} · {pt.frequencyTier ?? ''}</span>
+            <span className="m-muted">掌握度 {Math.round((pt.mastery ?? 0) * 100)}%</span>
+          </button>
+        ))}
+      </section>
+    );
+  }
+  if (section === 'report') {
+    return (
+      <div>
+        <h3>三科预估详情</h3>
+        {(data.prediction?.subjects ?? []).map((sub: any) => (
+          <div key={sub.subject} className="m-row static"><span>{sub.label}</span>
+            <span className="m-muted">{sub.score === null ? '样本不足，暂不预测' : `${sub.low}–${sub.high} 分 · ${sub.confidenceLabel} · 样本 ${sub.sampleSize ?? '—'}`}</span>
+          </div>
+        ))}
+        <p className="m-muted">答题统计 {data.attemptsTotal ?? 0} 题 · 准确率 {data.accuracy == null ? '—' : `${Math.round(data.accuracy * 100)}%`} · 薄弱点 {(data.weakPoints ?? []).length} 个</p>
+        <h3>近14天趋势</h3>
+        {(data.trend ?? []).map((t: any) => <div key={t.day ?? t.date} className="m-row static"><span>{t.day ?? t.date}</span><span className="m-muted">{t.attempts ?? t.count ?? 0} 题</span></div>)}
+        <h3>成就画像</h3>
+        <p className="m-muted">精讲覆盖 {data.lessonsStudied ?? 0}/{data.totalLessons ?? 0} · 平均掌握度 {data.averageMastery == null ? '—' : `${Math.round(data.averageMastery * 100)}%`}</p>
+        <button className="m-ghost m-block" onClick={() => { void api.request<any>('/api/progress/export').then((d) => {
+          const blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          a.download = 'archlab-backup.json'; a.click(); setNotice('备份文件已导出');
+        }); }}>导出备份文件</button>
+        <label className="m-ghost m-block">导入备份文件
+          <input type="file" accept="application/json" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return;
+            void f.text().then(async (t) => { const payload = JSON.parse(t);
+              await api.request<any>('/api/progress/import/preview', { method: 'POST', body: JSON.stringify(payload) });
+              await api.request<any>('/api/progress/import/apply', { method: 'POST', body: JSON.stringify(payload) });
+              setNotice('备份已导入（经完整性校验）'); }).catch(() => setNotice('导入失败：文件不完整或校验未通过')); }} />
+        </label>
+        {notice && <p className="m-muted" role="status">{notice}</p>}
+      </div>
+    );
+  }
+  const groups = data.wrongGroups ?? [];
+  const domains = data.domains ?? [];
+  const weak = data.weakTop5 ?? [];
+  const points = data.points ?? [];
+  return (
+    <section className="m-panel"><h2>错题本（按知识点分组）</h2>
+      {groups.map((g: any) => (
+        <button key={g.slug} className="m-row" onClick={() => goQuiz('kp', g.slug)}>
+          <span>{g.name} · 错题 {g.wrongCount} 道</span><span className="m-muted">最近答错 {g.lastWrongAt}</span>
+        </button>
+      ))}
+      <button className="m-primary m-block" onClick={() => goQuiz('wrong')}>错题攻坚（预设）</button>
+      <button className="m-ghost m-block" onClick={() => goQuiz('variant')}>薄弱回炉：变式验证（预设）</button>
+      <h3>领域进度横滑条</h3>
+      <div style={{ display: 'flex', overflowX: 'auto', gap: 8 }}>
+        {domains.map((d: any) => (
+          <span key={d.slug} className="m-muted">{d.name} {d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+        ))}
+      </div>
+      <h3>薄弱 TOP5</h3>
+      {weak.length === 0 && <p className="m-muted">暂无薄弱数据，先刷一组题。</p>}
+      {weak.map((w: any) => (
+        <button key={w.slug} className="m-row" onClick={() => goQuiz('kp', w.slug)}>
+          <span>{w.name}</span><span className="m-muted">掌握度 {Math.round(w.mastery * 100)}%</span>
+        </button>
+      ))}
+      <h3>域内展开知识点</h3>
+      {points.slice(0, 60).map((pt: any) => (
+        <button key={pt.slug} className="m-row" onClick={() => goQuiz('kp', pt.slug)}>
+          <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
+          <span className="m-muted">{pt.done}/{pt.total} · {Math.round(pt.mastery * 100)}%</span>
+        </button>
+      ))}
+    </section>
   );
 }
 
@@ -357,11 +556,11 @@ function LoginView({
 
 // ------------------------------------------------------------------ 今日
 function TodayView({
-  api, serverUrl, user, lowKey, goQuiz, goCards, goContinue, onUnauthorized,
+  api, serverUrl, user, lowKey, goQuiz, goCards, goLesson, goContinue, onUnauthorized,
 }: {
   api: MobileApi; serverUrl: string; user: User; lowKey: boolean;
   goQuiz: (kpSlug: string, kpName: string) => void;
-  goCards: () => void; goContinue: () => void;
+  goCards: () => void; goLesson: () => void; goContinue: () => void;
   onUnauthorized: () => Promise<void>;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
@@ -406,9 +605,9 @@ function TodayView({
           <strong>今日防遗忘流程</strong>
           <p className="m-muted">{data.todayFlow.map((f) => `${f.done ? '✓' : '○'} ${f.title}（${f.count}）`).join(' → ')}</p>
           <button className="m-ghost m-block" onClick={goCards}>1 到期复习</button>
-          <button className="m-ghost m-block" onClick={goContinue}>2 错题/薄弱回炉</button>
-          <button className="m-ghost m-block" onClick={goContinue}>3 新精讲（刷题页知识点）</button>
-          <button className="m-ghost m-block" onClick={goContinue}>4 混合复测</button>
+          <button className="m-ghost m-block" onClick={() => { sessionStorage.setItem('archlab-preset-mode', 'wrong'); goContinue(); }}>2 错题/薄弱回炉（预设错题攻坚）</button>
+          <button className="m-ghost m-block" onClick={goLesson}>3 新精讲（直达精讲页）</button>
+          <button className="m-ghost m-block" onClick={() => { sessionStorage.setItem('archlab-preset-mode', 'smart'); goContinue(); }}>4 混合复测（预设智能推荐）</button>
           {data.reviewDue > 0 && <p className="m-muted">到期复习未清零，建议先复习再学新内容（不硬锁）。</p>}
         </div>
       )}
@@ -502,7 +701,10 @@ function QuizView({
   onUnauthorized: () => Promise<void>;
 }) {
   const [session, setSession] = useState<QuizSession | null>(null);
-  const [mode, setMode] = useState<string>('mixed');
+  const [mode, setMode] = useState<string>(() => sessionStorage.getItem('archlab-preset-mode') ?? 'mixed');
+  const [overview, setOverview] = useState<any>(null);
+  const [expandedDomain, setExpandedDomain] = useState('');
+  useEffect(() => { api.request<any>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null)); }, []);
   const [count, setCount] = useState(10);
   const [domainSlug, setDomainSlug] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
@@ -761,6 +963,30 @@ function QuizView({
             </button>
           ))}
         </div>
+{overview && (
+          <div aria-label="刷题页领域进度横滑条与薄弱TOP5">
+            <div style={{ display: 'flex', overflowX: 'auto', gap: 8 }}>
+              {(overview.domains ?? []).map((d: any) => (
+                <button key={d.slug} className="m-chip" aria-expanded={expandedDomain === d.slug}
+                  onClick={() => setExpandedDomain(expandedDomain === d.slug ? '' : d.slug)}>
+                  {d.name} {d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}
+                </button>
+              ))}
+            </div>
+            {expandedDomain && (overview.points ?? []).filter((pt: any) => pt.domainSlug === expandedDomain).map((pt: any) => (
+              <button key={pt.slug} className="m-row" onClick={() => { sessionStorage.setItem('archlab-pending-kp', JSON.stringify({ kpSlug: pt.slug, kpName: pt.name })); setMode('kp'); }}>
+                <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
+                <span className="m-muted">{pt.done}/{pt.total} · 掌握度 {Math.round(pt.mastery * 100)}%</span>
+              </button>
+            ))}
+            <strong>薄弱 TOP5</strong>
+            {(overview.weakTop5 ?? []).map((w: any) => (
+              <button key={w.slug} className="m-row" onClick={() => { sessionStorage.setItem('archlab-pending-kp', JSON.stringify({ kpSlug: w.slug, kpName: w.name })); setMode('kp'); }}>
+                <span>{w.name}</span><span className="m-muted">{Math.round(w.mastery * 100)}%</span>
+              </button>
+            ))}
+          </div>
+        )}
         {mode === 'domain' && (
           <MobileSelect value={domainSlug} ariaLabel="知识域" onChange={setDomainSlug}
             options={[{ value: '', label: '全部知识域' },

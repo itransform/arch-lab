@@ -103,6 +103,10 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
     if (/^\/api\/diagrams\/[a-z0-9-]+\.svg$/.test(path)) return true;
     if (path === '/api/ai/explain' || path === '/api/ai/error-tags') return true;
     if (path === '/api/prediction') return true;
+    if (path === '/api/simulations' || path === '/api/simulations/active' || path === '/api/progress/export') return true;
+    if (/^\/api\/simulations\/\d+(\/(answers|submit|abandon))?$/.test(path)) return true;
+    if (/^\/api\/lessons\/[a-z0-9-]+(\/studied)?$/.test(path)) return true;
+    if (path === '/api/progress/import/preview' || path === '/api/progress/import/apply') return true;
     return false;
   };
 
