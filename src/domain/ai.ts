@@ -131,9 +131,10 @@ host.endsWith('.local') ||
 host.endsWith('.internal') ||
 host === '::1' ||
 host === '0.0.0.0' ||
-host.startsWith('fe80:') ||
-host.startsWith('fc') ||
-host.startsWith('fd')
+// fc/fd/fe80 是 IPv6 前缀,只对含冒号的 IPv6 字面量生效,
+// 否则会误伤 fccloud.example.com 之类普通域名。
+(host.includes(':') &&
+(host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')))
 ) {
 return true;
 }
@@ -168,6 +169,9 @@ try {
 parsed = new URL(raw.trim());
 } catch {
 return { ok: false, error: 'invalid_base_url', message: 'baseURL 不是合法 URL。'};
+}
+if (parsed.search || parsed.hash) {
+return { ok: false, error: 'invalid_base_url', message: 'baseURL 不得包含查询参数或锚点。'};
 }
 if (parsed.username || parsed.password) {
 return { ok: false, error: 'invalid_base_url', message: 'baseURL 不得内嵌账号密码。'};
@@ -443,7 +447,7 @@ model: string;
 usage: { promptTokens: number; completionTokens: number; totalTokens: number};
 }
 | { status: 'mock'; reason: string}
-| { status: 'error'; error: string; message: string};
+| { status: 'error'; error: string; message: string; httpStatus: number};
 
 async function fetchWithTimeout(
 fetchImpl: FetchImpl,
@@ -513,12 +517,13 @@ allowLocal: opts.allowLocal,
 confirmCustomHost: true,
 });
 if (!checked.ok) {
-return { status: 'error', error: checked.error, message: checked.message};
+return { status: 'error', error: checked.error, message: checked.message, httpStatus: 500};
 }
 const quota = provider.daily_quota;
 if (quota!== null && usageToday(db, userId, provider.id) >= quota) {
 return {
 status: 'error',
+httpStatus: 429,
 error: 'quota_exceeded',
 message: `今日 AI 调用已达限额（${quota} 次/人/天），请明天再试或联系管理员调整。`,
 };
@@ -527,6 +532,7 @@ const apiKey = decryptApiKey(provider.api_key_cipher, resolveSecret(db, opts.sec
 if (!apiKey) {
 return {
 status: 'error',
+httpStatus: 500,
 error: 'key_decrypt_failed',
 message: 'API Key 无法解密（加密密钥可能已变更），请管理员重新填写 Key。',
 };
@@ -559,6 +565,7 @@ success: false, error: `HTTP ${res.status} ${detail}`,
 });
 return {
 status: 'error',
+httpStatus: 502,
 error: 'provider_error',
 message: `模型服务返回 HTTP ${res.status}，请检查模型名与 Key 是否有效。`,
 };
@@ -579,7 +586,7 @@ userId, providerId: provider.id, feature, model: provider.model,
 error: text? '': 'empty_response',
 });
 if (!text) {
-return { status: 'error', error: 'empty_response', message: '模型返回了空内容，请重试。'};
+return { status: 'error', error: 'empty_response', message: '模型返回了空内容，请重试。', httpStatus: 502};
 }
 return {
 status: 'ok', text, providerId: provider.id,
@@ -593,6 +600,7 @@ success: false, error: message,
 });
 return {
 status: 'error',
+httpStatus: 502,
 error: 'provider_unreachable',
 message: `无法连接模型服务（${message.slice(0, 120)}），请检查网络与 baseURL。`,
 };
@@ -730,7 +738,7 @@ options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n') +
 '请输出：1) 这题考的原理是什么；2) 为什么正确答案成立、其他选项错在哪；3) 换个问法时如何识别同类题；4) 一句记忆锚点。',
 },
 ], opts);
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return {
 mock: true,
@@ -766,7 +774,7 @@ const result = await chat(db, userId, 'tutor', [
 { role: 'system', content: SYSTEM_TUTOR},
 { role: 'user', content: `${input.message.slice(0, 4000)}${context}`},
 ], opts);
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return {
 mock: true,
@@ -816,7 +824,7 @@ options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n') +
 '输出 JSON：{"tags":["标签"],"reason":"一句话说明"}',
 },
 ], opts);
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return { mock: true, tags: [], text: MOCK_BANNER + '接入模型后将自动分类错因并写入作答记录；演示模式不写入。'};
 }
@@ -866,7 +874,7 @@ content:
 '答案分布尽量均匀，不要全部选 A。',
 },
 ], {...opts, temperature: 0.7, maxTokens: 4000});
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return {
 mock: true,
@@ -974,7 +982,7 @@ const result = await chat(db, userId, kind, [
 { role: 'system', content: SYSTEM_TUTOR},
 { role: 'user', content: prompt},
 ], {...opts, maxTokens: 4000});
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') return { mock: true, text: MOCK_BANNER + mockText};
 const info = db
 .prepare(
@@ -1102,7 +1110,7 @@ content:
 '输出 JSON：{"score":总分,"comment":"分项点评：每项得分理由、主要扣分点、改稿建议，300-600字"}',
 },
 ], {...opts, maxTokens: 3000});
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return {
 mock: true,
@@ -1167,7 +1175,7 @@ subQuestions.map((q, i) =>
 `\n输出 JSON：{"score":总分(满分${maxScore}),"comment":"逐题点评与改进建议","errorTags":["标签"]}`,
 },
 ], {...opts, maxTokens: 3000});
-if (result.status === 'error') return err(result.error, result.message, 502);
+if (result.status === 'error') return err(result.error, result.message, result.httpStatus);
 if (result.status === 'mock') {
 return {
 mock: true,

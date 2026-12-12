@@ -173,7 +173,7 @@ function makeFakeLegacy(path: string) {
   );
   q.run(1, '导入真题：CAP 中 C 指什么？', '["一致性","可用性"]', '["A"]', '解析', 'past_exam', 'approved', 2024, 'autumn', null);
   q.run(2, 'AI 生成题：微服务拆分原则？', '["按业务能力","按表"]', '["A"]', '', 'ai', 'pending', null, null, null);
-  q.run(3, '原作者种子题', '["甲","乙"]', '["A"]', '', 'seed', 'approved', null, null, null);
+  q.run(3, '旧版自带种子题', '["甲","乙"]', '["A"]', '', 'seed', 'approved', null, null, null);
   q.run(4, '变式题', '["甲","乙"]', '["B"]', '', 'variant', 'approved', null, null, null);
   const a = legacy.prepare('INSERT INTO attempts VALUES (?, ?, ?, ?, ?)');
   a.run(1, 1, '["A"]', 1, '2026-01-01 10:00:00');

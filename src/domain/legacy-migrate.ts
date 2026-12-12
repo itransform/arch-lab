@@ -10,7 +10,7 @@ import type { Db } from '../db/database.js';
  * 迁移：用户导入题、已审核 AI 题（待审核保持 pending）、答题、收藏、存疑、
  * SM-2 记忆卡、模拟考、案例演练、论文与项目卡、学习计划、设置、
  * LLM provider 的名称/baseURL/模型（API Key 明文不迁，需在新系统重新录入）。
- * 不迁移：原作者种子题与变式题（变式由内容包重新种子），其答题明细
+ * 不迁移：旧版自带种子题与变式题（变式由内容包重新种子），其答题明细
  * 转为聚合统计快照存入 system_settings；Mock 演示数据跳过。
  *
  * 幂等：题目按内容指纹（content_key）去重，其余记录登记 migration_records
@@ -62,6 +62,68 @@ function pick(row: Row, names: string[]): unknown {
   return undefined;
 }
 
+/** 枚举类字段统一去空白转小写，避免 ' seed ' / ' approved ' 绕过匹配。 */
+function norm(value: unknown): string {
+  return asText(value).trim().toLowerCase();
+}
+
+const SECRET_KEY_RE =
+  /(api[_-]?key|secret|password|passwd|access[_-]?token|refresh[_-]?token|auth[_-]?token|credential|authorization|^token$|^key$)/i;
+
+/** 递归剔除嵌套对象里的密钥字段，防止 settings/game_state 把 Key 明文带进新库。 */
+function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!SECRET_KEY_RE.test(k)) out[k] = redactSecrets(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** *_json 列必须是合法 JSON：合法则原样规范化，纯文本则包一层保留原文。 */
+function asJsonText(value: unknown): string {
+  const text = asText(value).trim();
+  if (!text) return '{}';
+  try {
+    return JSON.stringify(redactSecrets(JSON.parse(text) as unknown));
+  } catch {
+    return JSON.stringify({ legacyText: text });
+  }
+}
+
+/** 年份只接受 1900–2100 的整数（容忍 '2024年'），解析不出返回 null 而非 0。 */
+function asExamYear(value: unknown): number | null {
+  const match = asText(value).match(/(?:19|20|21)\d{2}/);
+  if (!match) return null;
+  const year = Number(match[0]);
+  return year >= 1900 && year <= 2100 ? year : null;
+}
+
+function asExamSession(value: unknown): string | null {
+  const text = norm(value);
+  if (text === 'spring' || text.includes('上半年') || text === '上') return 'spring';
+  if (text === 'autumn' || text === 'fall' || text.includes('下半年') || text === '下') {
+    return 'autumn';
+  }
+  return null;
+}
+
+/** base_url 若内嵌 user:pass@ 凭据，迁移前剔除。 */
+function stripUrlCredentials(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.username && !parsed.password) return url;
+    parsed.username = '';
+    parsed.password = '';
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return url;
+  }
+}
+
 class LegacyDb {
   private tables: Set<string>;
 
@@ -100,7 +162,13 @@ export function migrateLegacy(
     const source = new LegacyDb(legacy);
     const report: LegacyMigrationReport = {
       dryRun: options.dryRun ?? false,
-      categories: {},
+      categories: Object.fromEntries(
+        [
+          'questions', 'attempts', 'bookmarks', 'flags', 'reviewCards', 'simulations',
+          'projectCards', 'essays', 'caseDrills', 'plans', 'diagnoses', 'settings',
+          'gameState', 'llmProviders',
+        ].map((name) => [name, { migrated: 0, already: 0, skipped: 0 }]),
+      ),
       snapshot: { questions: 0, attempts: 0, correct: 0 },
       warnings: [],
     };
@@ -133,7 +201,7 @@ export function migrateLegacy(
       }
       for (const row of source.rows(['questions', 'question_bank'])) {
         const legacyId = asText(pick(row, ['id']));
-        const provenanceRaw = asText(pick(row, ['provenance', 'source', 'origin'])).toLowerCase();
+        const provenanceRaw = norm(pick(row, ['provenance', 'source', 'origin']));
         if (SKIP_PROVENANCE.has(provenanceRaw)) {
           skippedQuestionIds.add(legacyId);
           report.snapshot.questions += 1;
@@ -142,10 +210,17 @@ export function migrateLegacy(
         }
         const stem = asText(pick(row, ['stem', 'title', 'content', 'question'])).trim();
         const options = parseJsonArray(pick(row, ['options_json', 'options'])).map(asText);
-        const answer = parseJsonArray(
-          pick(row, ['answer_json', 'answer', 'correct_answer', 'answers']),
-        ).map((a) => asText(a).trim().toUpperCase());
-        if (!stem || options.length < 2 || answer.length === 0) {
+        const answer = [
+          ...new Set(
+            parseJsonArray(pick(row, ['answer_json', 'answer', 'correct_answer', 'answers'])).map(
+              (a) => asText(a).trim().toUpperCase(),
+            ),
+          ),
+        ];
+        const answerValid = answer.every(
+          (a) => /^[A-Z]$/.test(a) && a.charCodeAt(0) - 65 < options.length,
+        );
+        if (!stem || options.length < 2 || answer.length === 0 || !answerValid) {
           cat('questions').skipped += 1;
           continue;
         }
@@ -161,7 +236,7 @@ export function migrateLegacy(
           cat('questions').already += 1;
           continue;
         }
-        const statusRaw = asText(pick(row, ['review_status', 'status'])).toLowerCase();
+        const statusRaw = norm(pick(row, ['review_status', 'status']));
         const provenance = ['past_exam', 'import', 'ai', 'manual'].includes(provenanceRaw)
           ? provenanceRaw
           : provenanceRaw.includes('exam') || provenanceRaw.includes('真题')
@@ -172,7 +247,7 @@ export function migrateLegacy(
         // AI 题只有旧库已审核才保持 approved，其余一律 pending 进审核区。
         const reviewStatus =
           statusRaw === 'approved' || statusRaw === 'verified' ? 'approved' : 'pending';
-        const subjectRaw = asText(pick(row, ['subject'])).toLowerCase();
+        const subjectRaw = norm(pick(row, ['subject']));
         const subject = ['case', 'essay'].includes(subjectRaw) ? subjectRaw : 'comprehensive';
         const info = db
           .prepare(
@@ -192,10 +267,8 @@ export function migrateLegacy(
             kpIdBySlugOrName(pick(row, ['kp_slug', 'kp_name', 'knowledge_point', 'kp_id'])),
             provenance,
             reviewStatus,
-            pick(row, ['exam_year', 'year']) ? asNumber(pick(row, ['exam_year', 'year'])) : null,
-            ['spring', 'autumn'].includes(asText(pick(row, ['exam_session', 'session'])))
-              ? asText(pick(row, ['exam_session', 'session']))
-              : null,
+            asExamYear(pick(row, ['exam_year', 'year'])),
+            asExamSession(pick(row, ['exam_session', 'session'])),
             asText(pick(row, ['image_ref', 'image_url', 'image'])) || null,
             'legacy 数据迁移',
             userId,
@@ -255,6 +328,11 @@ export function migrateLegacy(
         cat('bookmarks')[info.changes > 0 ? 'migrated' : 'already'] += 1;
       }
       for (const row of source.rows(['flags', 'disputes', 'question_flags'])) {
+        // 旧库已解决的存疑不重开，避免审核闭环被迁移倒退。
+        if (['resolved', 'closed', 'done'].includes(norm(pick(row, ['status'])))) {
+          cat('flags').skipped += 1;
+          continue;
+        }
         const questionId = questionMap.get(asText(pick(row, ['question_id', 'qid'])));
         if (!questionId) {
           cat('flags').skipped += 1;
@@ -280,9 +358,17 @@ export function migrateLegacy(
           continue;
         }
         const cardKey = `legacy:card:${asText(pick(row, ['id']))}`;
-        const existing = db
-          .prepare('SELECT id FROM review_cards WHERE user_id = ? AND card_key = ?')
-          .get(userId, cardKey);
+        // 同一用户同一题在新库只有一张卡（UNIQUE(user_id, question_id)）：
+        // 旧库重复卡按 already 计，不能让整批迁移因唯一约束回滚。
+        const existing =
+          db
+            .prepare('SELECT id FROM review_cards WHERE user_id = ? AND card_key = ?')
+            .get(userId, cardKey) ??
+          (questionId
+            ? db
+                .prepare('SELECT id FROM review_cards WHERE user_id = ? AND question_id = ?')
+                .get(userId, questionId)
+            : undefined);
         if (existing) {
           cat('reviewCards').already += 1;
           continue;
@@ -298,10 +384,10 @@ export function migrateLegacy(
           kpIdBySlugOrName(pick(row, ['kp_slug', 'kp_name'])),
           front,
           back,
-          asNumber(pick(row, ['ease', 'ease_factor']), 2.5),
-          asNumber(pick(row, ['interval_days', 'interval'])),
-          asNumber(pick(row, ['repetitions', 'reps'])),
-          asNumber(pick(row, ['lapses'])),
+          Math.max(1.3, asNumber(pick(row, ['ease', 'ease_factor']), 2.5)),
+          Math.max(0, asNumber(pick(row, ['interval_days', 'interval']))),
+          Math.max(0, Math.trunc(asNumber(pick(row, ['repetitions', 'reps'])))),
+          Math.max(0, Math.trunc(asNumber(pick(row, ['lapses'])))),
           asText(pick(row, ['next_review_at', 'due_at', 'next_due'])) || null,
           asText(pick(row, ['last_reviewed_at', 'reviewed_at'])) || null,
           cardKey,
@@ -316,7 +402,7 @@ export function migrateLegacy(
           cat('simulations').already += 1;
           continue;
         }
-        const subjectRaw = asText(pick(row, ['subject'])).toLowerCase();
+        const subjectRaw = norm(pick(row, ['subject']));
         const info = db
           .prepare(
             `INSERT INTO simulations
@@ -328,7 +414,7 @@ export function migrateLegacy(
             ['case', 'essay'].includes(subjectRaw) ? subjectRaw : 'comprehensive',
             pick(row, ['score']) === undefined ? 'in_progress' : 'submitted',
             pick(row, ['score']) === undefined ? null : asNumber(pick(row, ['score'])),
-            asText(pick(row, ['payload_json', 'payload', 'detail_json'])) || '{}',
+            asJsonText(pick(row, ['payload_json', 'payload', 'detail_json'])),
             asText(pick(row, ['title'])) || 'legacy 模拟考',
             asText(pick(row, ['started_at', 'created_at'])) || null,
             asText(pick(row, ['submitted_at', 'finished_at'])) || null,
@@ -451,7 +537,7 @@ export function migrateLegacy(
           .run(
             userId,
             asText(pick(row, ['title', 'name'])),
-            asText(pick(row, ['body_json', 'body', 'content'])) || '{}',
+            asJsonText(pick(row, ['body_json', 'body', 'content'])),
           );
         record(key, 'plans', Number(info.lastInsertRowid));
         cat('plans').migrated += 1;
@@ -484,29 +570,35 @@ export function migrateLegacy(
         const rawValue = pick(row, ['value_json', 'value']);
         let valueJson: string;
         try {
-          valueJson = JSON.stringify(JSON.parse(asText(rawValue)) as unknown);
+          valueJson = JSON.stringify(redactSecrets(JSON.parse(asText(rawValue)) as unknown));
         } catch {
           valueJson = JSON.stringify(asText(rawValue));
         }
-        db.prepare(
-          `INSERT INTO settings (user_id, key, value_json) VALUES (?, ?, ?)
-           ON CONFLICT(user_id, key) DO NOTHING`,
-        ).run(userId, settingKey, valueJson);
-        cat('settings').migrated += 1;
+        const info = db
+          .prepare(
+            `INSERT INTO settings (user_id, key, value_json) VALUES (?, ?, ?)
+             ON CONFLICT(user_id, key) DO NOTHING`,
+          )
+          .run(userId, settingKey, valueJson);
+        cat('settings')[info.changes > 0 ? 'migrated' : 'already'] += 1;
       }
       const gameRows = source.rows(['game_state', 'gamification', 'user_game']);
       if (gameRows.length > 0) {
-        db.prepare(
-          `INSERT INTO settings (user_id, key, value_json) VALUES (?, 'legacyGameState', ?)
-           ON CONFLICT(user_id, key) DO NOTHING`,
-        ).run(userId, JSON.stringify(gameRows[0]));
-        cat('gameState').migrated += 1;
+        const info = db
+          .prepare(
+            `INSERT INTO settings (user_id, key, value_json) VALUES (?, 'legacyGameState', ?)
+             ON CONFLICT(user_id, key) DO NOTHING`,
+          )
+          .run(userId, JSON.stringify(redactSecrets(gameRows[0])));
+        cat('gameState')[info.changes > 0 ? 'migrated' : 'already'] += 1;
       }
 
       // ---- LLM provider（不迁 Key 明文）----
       for (const row of source.rows(['llm_providers', 'ai_providers', 'llm_configs'])) {
         const name = asText(pick(row, ['name', 'provider'])).trim();
-        const baseUrl = asText(pick(row, ['base_url', 'baseUrl', 'endpoint'])).trim();
+        const baseUrl = stripUrlCredentials(
+          asText(pick(row, ['base_url', 'baseUrl', 'endpoint'])).trim(),
+        );
         const model = asText(pick(row, ['model'])).trim();
         if (!name || !baseUrl || !model) {
           cat('llmProviders').skipped += 1;
@@ -530,11 +622,14 @@ export function migrateLegacy(
       }
 
       // ---- 聚合快照落库 ----
-      db.prepare(
-        `INSERT INTO system_settings (key, value_json) VALUES ('legacySnapshot', ?)
-         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json,
-           updated_at = datetime('now')`,
-      ).run(JSON.stringify({ ...report.snapshot, migratedForUser: userId }));
+      // 空库/无种子题时不写快照，避免把上一次迁移的聚合统计覆盖成 0。
+      if (report.snapshot.questions > 0) {
+        db.prepare(
+          `INSERT INTO system_settings (key, value_json) VALUES ('legacySnapshot', ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json,
+             updated_at = datetime('now')`,
+        ).run(JSON.stringify({ ...report.snapshot, migratedForUser: userId }));
+      }
     });
 
     if (options.dryRun) {
