@@ -152,3 +152,19 @@ h2 { font-size: 19px; margin: 22px 0 10px; font-weight: 600; line-height: 1.4; }
 .m-select-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50; margin: 0; padding: 4px; list-style: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(31, 60, 50, .18); max-height: 280px; overflow: auto; }
 .m-select-item { width: 100%; min-height: 48px; text-align: left; background: transparent; color: var(--ink); border: none; border-radius: 8px; padding: 10px 12px; font: inherit; }
 .m-select-item.selected { background: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; }
+
+/* 答题卡：底部进度条 + 抽屉（安全区、触控 ≥44px） */
+.m-answer-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--ink); border-top: 1px solid var(--border); }
+.m-answer-bar button { min-height: 44px; }
+.m-answer-progress { flex: 1; height: 6px; background: var(--track, #ece6d6); border-radius: 3px; overflow: hidden; }
+.m-answer-progress > span { display: block; height: 100%; background: var(--accent); }
+.m-drawer-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(18, 28, 23, .45); display: flex; align-items: flex-end; }
+.m-drawer { width: 100%; max-height: 75vh; overflow: auto; background: var(--surface); color: var(--ink); border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.m-answer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+.m-answer-cell { position: relative; min-height: 48px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--ink); font: inherit; }
+.m-answer-cell.answered { background: var(--accent-soft, #e4efe8); border-color: var(--accent); font-weight: 600; }
+.m-answer-cell.correct { background: var(--ok-soft, #dcebe2); border-color: var(--accent); }
+.m-answer-cell.wrong { background: var(--danger-soft, #f8e9e5); border-color: var(--danger, #a33b2e); color: var(--danger, #a33b2e); }
+.m-answer-cell.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+.m-answer-mark { position: absolute; right: 3px; bottom: 1px; font-size: 11px; }
+.m-answer-bookmark { position: absolute; left: 3px; top: 1px; font-size: 11px; }

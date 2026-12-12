@@ -8,6 +8,7 @@ import {
 } from './examTimer.js';
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
+import { AnswerCard } from './AnswerCard.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -45,6 +46,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   const [subject, setSubject] = useState<ExamSubject>('comprehensive');
   const { confirm, dialog } = useConfirm();
   const itemsRef = useRef<HTMLDivElement>(null);
+  const [currentItem, setCurrentItem] = useState(0);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
@@ -301,7 +303,8 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
       {sim && (
-        <div ref={itemsRef}>
+        <div className="quiz-layout">
+        <div ref={itemsRef} className="sim-items">
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
             {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
@@ -310,7 +313,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
           {sim.items.map((item) => {
             const a = answers[item.id] ?? { selected: [], answerText: '', selfScore: '' };
             return (
-              <article key={item.id} className="panel quiz-card">
+              <article key={item.id} id={`sim-item-${item.position}`} className="panel quiz-card">
                 <div className="quiz-meta">
                   <span className="badge">第 {item.position} 题 · {item.maxScore} 分</span>
                   {submitted && item.kind === 'choice' && (
@@ -373,6 +376,33 @@ export function SimulationView({ focus }: { focus: boolean }) {
               </article>
             );
           })}
+        </div>
+        <AnswerCard
+          items={sim.items.map((item) => {
+            const a = answers[item.id];
+            const done = !!a && (a.selected.length > 0 || a.answerText.trim() !== '');
+            if (submitted && item.kind === 'choice') {
+              return { state: item.correct ? 'correct' as const : done ? 'wrong' as const : 'unanswered' as const };
+            }
+            return { state: done ? 'answered' as const : 'unanswered' as const };
+          })}
+          current={currentItem}
+          onJump={(i) => {
+            setCurrentItem(i);
+            document.getElementById(`sim-item-${sim.items[i].position}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          onSubmit={inProgress ? () => void submit() : undefined}
+          submitLabel="交卷"
+          extra={(
+            <p className="muted">
+              {sim.subject === 'comprehensive' ? '综合知识' : sim.subject === 'case' ? '案例分析' : '论文'}
+              {inProgress && Number.isFinite(leftMs) && ` · 剩余 ${formatRemaining(leftMs)}`}
+              {submitted && ' · 已交卷（只读）'}
+              {sim.status === 'abandoned' && ' · 已放弃（只读）'}
+            </p>
+          )}
+        />
         </div>
       )}
       {history.length > 0 && (

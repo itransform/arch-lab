@@ -476,3 +476,29 @@ button.danger:hover:not(:disabled) { background: var(--danger); filter: brightne
 .arch-select-item { width: 100%; text-align: left; background: transparent; color: var(--ink); border: none; border-radius: var(--radius-sm); padding: 8px 10px; font: inherit; cursor: pointer; }
 .arch-select-item.highlight { background: var(--accent-soft); }
 .arch-select-item.selected { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* 答题卡（PC 右侧 sticky，专注模式中性配色随变量） */
+.quiz-layout { display: flex; gap: 16px; align-items: flex-start; }
+.quiz-layout > .quiz-card, .quiz-layout > .sim-items { flex: 1; min-width: 0; }
+.answer-card { position: sticky; top: 16px; width: 220px; flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.answer-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.answer-progress { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+.answer-progress > span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.answer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: 320px; overflow: auto; padding: 2px; }
+.answer-cell { position: relative; height: 36px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink-2); font: inherit; cursor: pointer; }
+.answer-cell.answered { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.answer-cell.correct { background: var(--ok-soft); border-color: var(--accent); color: var(--ink); }
+.answer-cell.wrong { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.answer-cell.current { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
+.answer-mark { position: absolute; right: 2px; bottom: 0; font-size: 10px; }
+.answer-bookmark { position: absolute; left: 2px; top: 0; font-size: 10px; color: var(--warn-ink); }
+.answer-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; margin-top: 10px; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 3px; border: 1px solid var(--border-strong); background: var(--surface-2); }
+.legend-dot.answered { background: var(--accent-soft); border-color: var(--accent); }
+.legend-dot.correct { background: var(--ok-soft); border-color: var(--accent); }
+.legend-dot.wrong { background: var(--danger-soft); border-color: var(--danger); }
+.answer-submit { width: 100%; margin-top: 12px; }
+@media (max-width: 900px) {
+  .quiz-layout { flex-direction: column; }
+  .answer-card { position: static; width: 100%; }
+}

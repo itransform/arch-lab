@@ -8,6 +8,7 @@ import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Predictio
 import { NavIcon, type IconName } from './icons.js';
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
+import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 
 type ThemePref = 'light' | 'dark' | 'system';
 const THEME_KEY = 'archlab-theme';
@@ -90,6 +91,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<AnswerResult | null>(null);
+  const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -129,7 +131,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
       setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
-      setAnswers({}); setBatch(null);
+      setAnswers({}); setBatch(null); setPracticeResults({});
       batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       localStorage.removeItem(draftKey);
       startedAt.current = Date.now();
@@ -169,6 +171,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       }),
     });
     setResult(res);
+    setPracticeResults((prev) => ({ ...prev, [question.id]: res }));
     setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), done: s.done + 1 }));
   }, [question, selected, result, mode]);
 
@@ -248,7 +251,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   };
   const submitBatch = async () => {
     const unanswered = questions.length - answeredCount;
-    if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答。交卷后不可修改，未答题目不计分，将揭示全部解析。`, confirmLabel: '交卷' }))) return;
+    if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答（第 ${questions.map((q, i) => ((answers[q.id]?.length ?? 0) > 0 ? null : i + 1)).filter(Boolean).join('、')} 题）。交卷后不可修改，未答题目不计分，将揭示全部解析。`, confirmLabel: '交卷' }))) return;
     if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
@@ -278,6 +281,29 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
     setFlagOpen(false); setFlagReason('');
   };
 
+  const jumpTo = (i: number) => {
+    setIndex(i);
+    setAiText(''); setAiMock(false); setFlagOpen(false);
+    if (quizMode === 'exam') {
+      setSelected(answers[questions[i]?.id] ?? []);
+    } else {
+      const r = practiceResults[questions[i]?.id];
+      setResult(r ?? null);
+      setSelected([]);
+    }
+    startedAt.current = Date.now();
+  };
+  const cardItems: AnswerCardItem[] = questions.map((q) => {
+    if (quizMode === 'exam') {
+      if (batch) {
+        const r = batch.results.find((x) => x.questionId === q.id);
+        return { state: r ? (r.correct ? 'correct' as const : 'wrong' as const) : 'unanswered' as const, bookmarked: q.bookmarked };
+      }
+      return { state: (answers[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
+    }
+    const r = practiceResults[q.id];
+    return { state: r ? (r.correct ? 'correct' as const : 'wrong' as const) : 'unanswered' as const, bookmarked: q.bookmarked };
+  });
   return (
     <section>
       {dialog}
@@ -320,6 +346,7 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       )}
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
+        <div className="quiz-layout">
         <article className="panel quiz-card">
           <div className="quiz-meta">
             <span className={question.badge.unverified ? 'badge warn' : 'badge'}>{question.badge.text}</span>
@@ -412,6 +439,10 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
           )}
           <p className="muted hint-keys">键盘：1-4 或 A-D 选答 · Enter 提交/下一题</p>
         </article>
+        <AnswerCard items={cardItems} current={index} onJump={jumpTo}
+          onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
+          submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        </div>
       )}
     </section>
   );
@@ -847,48 +878,32 @@ export default function App() {
 
   interface NavItem { view: View; label: string; icon: IconName }
   const navGroups: { title: string; items: NavItem[] }[] = [
-    {
-      title: '学习',
-      items: [
-        { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: 'dashboard' },
-        { view: 'quiz', label: '刷题', icon: 'quiz' },
-        { view: 'knowledge', label: '知识精讲', icon: 'knowledge' },
-        { view: 'cards', label: '记忆卡', icon: 'cards' },
-      ],
-    },
-    {
-      title: '考试',
-      items: [
-        { view: 'simulation', label: '全真模拟', icon: 'simulation' },
-        { view: 'case', label: '案例演练', icon: 'case' },
-        { view: 'essay', label: '论文', icon: 'essay' },
-        { view: 'papers', label: '真题卷', icon: 'papers' },
-      ],
-    },
-    {
-      title: '分析',
-      items: [
-        { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
-        { view: 'progress', label: '我的', icon: 'progress' },
-      ],
-    },
-    ...(!focus
-      ? [{
-          title: '管理',
-          items: [
-            ...(user.role === 'admin'
-              ? [
-                  { view: 'bank' as View, label: '题库', icon: 'bank' as IconName },
-                  { view: 'import' as View, label: '导入', icon: 'import' as IconName },
-                  { view: 'review' as View, label: '审核', icon: 'review' as IconName },
-                  { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
-                ]
-              : []),
-            ...(user.role === 'admin' ? [{ view: 'users' as View, label: '用户管理', icon: 'about' as IconName }] : []),
-            { view: 'about' as View, label: '关于', icon: 'about' as IconName },
-          ],
-        }]
-      : []),
+    { title: '学习', items: [
+      { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: 'dashboard' },
+      { view: 'quiz', label: '刷题', icon: 'quiz' },
+      { view: 'knowledge', label: '知识精讲', icon: 'knowledge' },
+      { view: 'cards', label: '记忆卡', icon: 'cards' },
+    ]},
+    { title: '考试', items: [
+      { view: 'simulation', label: '全真模拟', icon: 'simulation' },
+      { view: 'case', label: '案例演练', icon: 'case' },
+      { view: 'essay', label: '论文', icon: 'essay' },
+      { view: 'papers', label: '真题卷', icon: 'papers' },
+    ]},
+    { title: '分析', items: [
+      { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
+      { view: 'progress', label: '我的', icon: 'progress' },
+    ]},
+    ...(!focus ? [{ title: '管理', items: [
+      ...(user.role === 'admin' ? [
+        { view: 'bank' as View, label: '题库', icon: 'bank' as IconName },
+        { view: 'import' as View, label: '导入', icon: 'import' as IconName },
+        { view: 'review' as View, label: '审核', icon: 'review' as IconName },
+        { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
+        { view: 'users' as View, label: '用户管理', icon: 'about' as IconName },
+      ] : []),
+      { view: 'about' as View, label: '关于', icon: 'about' as IconName },
+    ]}] : []),
   ];
   const allNav = navGroups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.title })));
   const current = allNav.find((item) => item.view === view);

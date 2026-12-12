@@ -147,6 +147,8 @@ export default function MobileApp() {
   useEffect(() => {
     if (!isNative()) return;
     const handle = CapacitorApp.addListener('backButton', () => {
+      const closeDrawer = (window as unknown as { __archlabCloseDrawer?: () => boolean }).__archlabCloseDrawer;
+      if (closeDrawer?.()) return;
       if (viewRef.current !== 'today') setView('today');
       else void CapacitorApp.exitApp();
     });
@@ -474,6 +476,7 @@ function QuizView({
   const [flagReason, setFlagReason] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState<number | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
@@ -513,6 +516,14 @@ function QuizView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const w = window as unknown as { __archlabCloseDrawer?: () => boolean };
+    w.__archlabCloseDrawer = () => {
+      if (cardOpen) { setCardOpen(false); return true; }
+      return false;
+    };
+    return () => { w.__archlabCloseDrawer = undefined; };
+  }, [cardOpen]);
   const question = session?.questions[session.index];
   const result = question ? session?.results[question.id] : undefined;
   const selected = question ? (session?.selected[question.id] ?? []) : [];
@@ -876,6 +887,52 @@ function QuizView({
               {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
             </button>
           )}
+        </div>
+      )}
+      <div className="m-answer-bar">
+        <span>已答 {answeredCount}/{session.questions.length}</span>
+        <div className="m-answer-progress"><span style={{ width: `${(answeredCount / session.questions.length) * 100}%` }} /></div>
+        <button className="m-ghost" onClick={() => setCardOpen(true)}>答题卡</button>
+      </div>
+      {cardOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setCardOpen(false)}>
+          <div className="m-drawer" role="dialog" aria-modal="true" aria-label="答题卡"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="m-row">
+              <strong>答题卡</strong>
+              <span className="m-muted">已答 {answeredCount}/{session.questions.length}</span>
+              <button className="m-ghost" onClick={() => setCardOpen(false)}>关闭</button>
+            </div>
+            <div className="m-answer-grid">
+              {session.questions.map((q, i) => {
+                const r = session.results[q.id];
+                const done = (session.selected[q.id]?.length ?? 0) > 0;
+                const state = examMode && !session.submitted
+                  ? (done ? 'answered' : 'unanswered')
+                  : r ? (r.correct ? 'correct' : 'wrong') : done && session.submitted ? 'wrong' : 'unanswered';
+                const label = state === 'answered' ? '已答' : state === 'correct' ? '答对' : state === 'wrong' ? '答错' : '未答';
+                return (
+                  <button key={q.id} type="button"
+                    className={`m-answer-cell ${state}${i === session.index ? ' current' : ''}`}
+                    aria-label={`第 ${i + 1} 题，${label}${q.bookmarked ? '，已收藏' : ''}`}
+                    aria-current={i === session.index ? 'true' : undefined}
+                    onClick={() => { void persist({ ...session, index: i }); setCardOpen(false); }}>
+                    {i + 1}
+                    {(state === 'answered' || state === 'correct') && <span className="m-answer-mark">✓</span>}
+                    {state === 'wrong' && <span className="m-answer-mark">✗</span>}
+                    {q.bookmarked && <span className="m-answer-bookmark">★</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="m-muted">未答 · 已答✓ · 答对 · 答错✗ · ★收藏</p>
+            {examMode && !session.submitted && (
+              <button className="m-primary m-block" disabled={busy}
+                onClick={() => { setCardOpen(false); void submitBatch(); }}>
+                交卷（已答 {answeredCount}/{session.questions.length}）
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>
