@@ -17,3 +17,13 @@ describe('三科预测小样本门槛', () => {
     expect(Number.isInteger(p.low)).toBe(true);
   });
 });
+
+describe('置信分级行为', () => {
+  it('30低75中150高', () => {
+    const mk = (n: number) => predictFromComponents('comprehensive', '综合知识',
+      [{ key: 'a', label: 'x', score: 50, weight: 1, sampleSize: n }], []);
+    expect(mk(30).confidence).toBe('low');
+    expect(mk(75).confidence).toBe('medium');
+    expect(mk(200).confidence).toBe('high');
+  });
+});
