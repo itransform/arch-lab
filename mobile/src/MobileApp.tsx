@@ -419,6 +419,7 @@ function MobileExtra({ api, section, goQuiz }: {
     return (
       <div>
         <h3>三科预估详情</h3>
+        {data.prediction?.basis && <p className="m-muted">依据：更新 {data.prediction.basis.updatedAt} · 已答 {data.prediction.basis.distinctAnswered} 题 · 覆盖 {data.prediction.basis.domainsCovered} 域{data.prediction.basis.recentAccuracy !== null ? ` · 近期准确率 ${data.prediction.basis.recentAccuracy}%` : ''}{data.prediction.basis.latestSimScore !== null ? ` · 最近模拟 ${data.prediction.basis.latestSimScore} 分` : ''}</p>}
         {(data.prediction?.subjects ?? []).map((sub: any) => (
           <div key={sub.subject} className="m-row static"><span>{sub.label}</span>
             <span className="m-muted">{sub.score === null ? '样本不足，暂不预测' : `${sub.low}–${sub.high} 分 · ${sub.confidenceLabel} · 样本 ${sub.sampleSize ?? '—'}`}</span>
