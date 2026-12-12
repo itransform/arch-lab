@@ -18,5 +18,7 @@ describe('刷题页宽屏布局', () => {
     }
     expect(app).toContain('hashchange');
     expect(app).toContain('viewFromHash');
+    expect(app).toContain('链接无效，已回到今日学习');
+    expect(app).toContain('#/lessons/');
   });
 });

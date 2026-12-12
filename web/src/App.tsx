@@ -100,6 +100,7 @@ ROUTE_VIEW['#/settings/ai'] = 'settings';
 ROUTE_VIEW['#/settings/users'] = 'settings';
 function viewFromHash(): View {
   const hash = window.location.hash.split('?')[0];
+  if (hash.startsWith('#/lessons/')) return 'knowledge';
   const legacy: Record<string, View> = { '#dashboard': 'dashboard', '#quiz': 'quiz', '#knowledge': 'knowledge' };
   return ROUTE_VIEW[hash] ?? legacy[hash] ?? 'dashboard';
 }
@@ -921,7 +922,14 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
 }
 
 function SettingsHome({ user }: { user: User }) {
-  const [section, setSection] = useState<'home' | 'bank' | 'ai' | 'users'>('home');
+  const [section, setSectionState] = useState<'home' | 'bank' | 'ai' | 'users'>(() =>
+    window.location.hash === '#/settings/ai' ? 'ai'
+    : window.location.hash === '#/settings/users' ? 'users'
+    : window.location.hash === '#/settings/bank' ? 'bank' : 'home');
+  const setSection = (next: 'home' | 'bank' | 'ai' | 'users') => {
+    setSectionState(next);
+    if (next !== 'home') window.location.hash = `#/settings/${next}`;
+  };
   const [bankTab, setBankTab] = useState<'bank' | 'import' | 'review'>('bank');
   const admin = user.role === 'admin';
   if (!admin) return <section className="panel"><h2>设置</h2><p className="muted">题库、AI 设置与用户管理仅管理员可用；改密码在学习报告账号信息区。</p></section>;
@@ -957,6 +965,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [view, setView] = useState<View>(() => viewFromHash());
+  const [routeNotice, setRouteNotice] = useState('');
   const [quizKp, setQuizKp] = useState<string | null>(null);
   const [focus, setFocus] = useState(() => localStorage.getItem('archlab-focus') === '1');
   const [error, setError] = useState('');
@@ -1010,7 +1019,12 @@ export default function App() {
   const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const onHash = () => setView(viewFromHash());
+    const onHash = () => {
+      const hash = window.location.hash.split('?')[0];
+      const valid = hash === '' || hash in ROUTE_VIEW || hash.startsWith('#/lessons/');
+      setView(viewFromHash());
+      if (!valid) setRouteNotice('链接无效，已回到今日学习。');
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -1198,6 +1212,7 @@ export default function App() {
         <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
         <button onClick={() => go('report')}>去改密码</button></div>
       )}
+      {routeNotice && <p className="hint" role="status">{routeNotice}</p>}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
       {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
