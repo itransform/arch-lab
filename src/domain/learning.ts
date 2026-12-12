@@ -113,7 +113,7 @@ function toQuizQuestion(row: QuestionRow): QuizQuestion {
   };
 }
 
-export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'variant' | 'retest';
+export type QuizMode = 'mixed' | 'domain' | 'kp' | 'wrong' | 'bookmark' | 'variant' | 'retest' | 'smart' | 'sequence' | 'random';
 
 /**
  * 组卷抽题：只抽已审核（approved）题目，存疑/待审核题不进组卷。
@@ -156,7 +156,10 @@ export function quizSession(
         AND COALESCE(m.last_verified_at, m.updated_at) <= datetime('now', '-7 days'))`;
     order = 'RANDOM()';
   }
-  if (mode === 'mixed') {
+  if (mode === 'sequence') {
+    order = `(SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id) ASC, kp.sort_order ASC, q.id ASC`;
+  }
+  if (mode === 'mixed' || mode === 'smart') {
     // 未做过的优先，其次掌握度低的知识点，最后随机打散。
     order = `(
       SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id
@@ -170,6 +173,46 @@ export function quizSession(
     .prepare(`${QUESTION_SELECT} WHERE ${where} ORDER BY ${order} LIMIT @count`)
     .all(params) as unknown as QuestionRow[];
   return rows.map(toQuizQuestion);
+}
+
+
+/** 刷题页概览：领域进度（只计已审核可组卷题）、复习优先级、薄弱 TOP5。 */
+export function quizOverview(db: Db, userId: number) {
+  const domains = db.prepare(
+    `SELECT d.slug, d.name,
+       (SELECT COUNT(*) FROM questions q JOIN knowledge_points kp ON kp.id = q.kp_id
+        WHERE kp.domain_id = d.id AND q.review_status = 'approved') AS total,
+       (SELECT COUNT(DISTINCT a.question_id) FROM attempts a
+        JOIN questions q ON q.id = a.question_id JOIN knowledge_points kp ON kp.id = q.kp_id
+        WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND a.user_id = ?) AS done,
+       (SELECT COUNT(*) FROM attempts a JOIN questions q ON q.id = a.question_id
+        JOIN knowledge_points kp ON kp.id = q.kp_id
+        WHERE kp.domain_id = d.id AND a.user_id = ?) AS attempts,
+       (SELECT COUNT(*) FROM attempts a JOIN questions q ON q.id = a.question_id
+        JOIN knowledge_points kp ON kp.id = q.kp_id
+        WHERE kp.domain_id = d.id AND a.user_id = ? AND a.correct = 1) AS correct
+     FROM knowledge_domains d ORDER BY d.sort_order`,
+  ).all(userId, userId, userId) as { slug: string; name: string; total: number; done: number; attempts: number; correct: number }[];
+  const weak = db.prepare(
+    `SELECT kp.slug, kp.name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
+     FROM knowledge_points kp LEFT JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ?
+     ORDER BY mastery ASC, attempts DESC LIMIT 5`,
+  ).all(userId);
+  const due = db.prepare(
+    `SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')`,
+  ).get(userId) as { n: number };
+  const wrong = db.prepare(
+    `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a WHERE a.user_id = ? AND a.correct = 0
+     AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)`,
+  ).get(userId) as { n: number };
+  return {
+    domains: domains.map((d) => ({
+      ...d,
+      accuracy: d.attempts > 0 ? d.correct / d.attempts : null,
+    })),
+    weakTop5: weak,
+    reviewPriority: { dueCards: due.n, wrongQuestions: wrong.n },
+  };
 }
 
 /** 判分纯函数：所选字母集合与标准答案集合完全一致才算对。 */

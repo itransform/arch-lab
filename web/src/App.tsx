@@ -100,6 +100,14 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
+  const [overview, setOverview] = useState<{
+    domains: { slug: string; name: string; total: number; done: number; accuracy: number | null }[];
+    weakTop5: { slug: string; name: string; mastery: number }[];
+    reviewPriority: { dueCards: number; wrongQuestions: number };
+  } | null>(null);
+  useEffect(() => {
+    api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null));
+  }, []);
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -345,6 +353,24 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
           </span>
         </div>
       )}
+      {!focus && (
+        <div className="mode-cards" role="group" aria-label="刷题模式选择">
+          {([
+            ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
+            ['sequence', '顺序刷题', '按知识点顺序，未做优先'],
+            ['wrong', '错题攻坚', '最近答错的题'],
+            ['random', '随机刷题', '已审核题随机'],
+          ] as [string, string, string][]).map(([m, label, desc]) => (
+            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'}
+              onClick={() => { setMode(m); void load(m); }}>
+              <strong>{label}</strong><span className="muted">{desc}</span>
+            </button>
+          ))}
+          <button className="mode-card" onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
+            <strong>我的收藏</strong><span className="muted">次级入口</span>
+          </button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {!question && questions.length > 0 && (
         <div className="panel">
@@ -356,6 +382,18 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
       {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
       {question && (
         <div className="quiz-layout">
+        {!focus && overview && (
+          <aside className="domain-progress" aria-label="领域进度">
+            <strong>领域进度</strong>
+            {overview.domains.map((d) => (
+              <button key={d.slug} className="domain-row" onClick={() => { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); }}>
+                <span>{d.name}</span>
+                <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : `${Math.round(d.accuracy * 100)}%`}</span>
+                <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
+              </button>
+            ))}
+          </aside>
+        )}
         <article className="panel quiz-card">
           <div className="quiz-meta">
             <span className={question.badge.unverified ? 'badge warn' : 'badge'}>{question.badge.text}</span>
@@ -451,6 +489,18 @@ function QuizView({ initialKp, focus, username }: { initialKp: string | null; fo
         <AnswerCard items={cardItems} current={index} onJump={jumpTo}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
           submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        {!focus && overview && (
+          <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
+            <strong>复习优先级</strong>
+            <p className="muted">到期记忆卡 {overview.reviewPriority.dueCards} · 待攻坚错题 {overview.reviewPriority.wrongQuestions}</p>
+            <strong>薄弱考点 TOP5</strong>
+            <ul className="tasks">
+              {overview.weakTop5.map((w) => (
+                <li key={w.slug}>{w.name} · 掌握度 {Math.round(w.mastery * 100)}%</li>
+              ))}
+            </ul>
+          </aside>
+        )}
         </div>
       )}
     </section>
