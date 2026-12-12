@@ -605,3 +605,8 @@ footer { text-align: left; }
 .quiz-right-col .answer-card { position: static; width: auto; }
 @media (max-width: 1199px) { .quiz-right-col { grid-column: 2; } }
 @media (max-width: 899px) { .quiz-right-col { grid-column: 1; position: static; max-height: none; } }
+
+@media (max-width: 1500px) {
+  .quiz-layout, .layout-three { grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 16px; }
+  .quiz-right-col { grid-column: 3; }
+}
