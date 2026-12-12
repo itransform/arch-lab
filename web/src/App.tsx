@@ -1201,7 +1201,7 @@ export default function App() {
       {view === 'comprehensive' && (
         <section className="panel">
           <h2>综合知识</h2>
-          <p className="muted">掌握概览看学习报告；定向刷题、真题卷与综合模拟从这里聚合进入。</p>
+          <p className="muted">科目概览：掌握概览看学习报告；定向刷题、真题卷与综合模拟从这里聚合进入；三科预估样本不足不编造。</p>
           <div className="toolbar">
             <button onClick={() => go('quiz')}>定向刷题</button>
             <button className="ghost" onClick={() => go('papers')}>真题卷</button>
