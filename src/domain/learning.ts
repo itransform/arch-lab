@@ -205,7 +205,7 @@ export function quizOverview(db: Db, userId: number) {
   ).all(userId, userId, userId) as { slug: string; name: string; total: number; done: number; attempts: number; correct: number }[];
   const weak = db.prepare(
     `SELECT kp.slug, kp.name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
-     FROM knowledge_points kp JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ? AND m.attempts > 0
+     FROM knowledge_points kp JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ? AND m.attempts >= 5
      ORDER BY mastery ASC, attempts DESC LIMIT 5`,
   ).all(userId);
   const due = db.prepare(
@@ -868,7 +868,7 @@ export function dashboard(db: Db, userId: number) {
   const setting = db
     .prepare("SELECT value_json FROM settings WHERE user_id = ? AND key = 'examDate'")
     .get(userId) as { value_json: string } | undefined;
-  const examDate = setting ? (JSON.parse(setting.value_json) as string) : null;
+  const examDate = setting ? (JSON.parse(setting.value_json) as string) : '2027-05-22';
   const daysToExam = examDate
     ? Math.max(
         0,
