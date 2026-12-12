@@ -141,7 +141,7 @@ function simComponent(
   });
   return {
     key: `sim-${subject}`, label: '模拟考', score: weighted / weights,
-    weight, sampleSize: rows.length * 20,
+    weight, sampleSize: rows.length,
   };
 }
 
@@ -220,7 +220,7 @@ export function predictScores(db: Db, userId: number) {
       Math.max(1, drills.reduce((s, d) => s + d.max_score, 0));
     caseComponents.push({
       key: 'case-drills', label: '案例演练自评（打折）',
-      score: rate * 0.9 * FULL_SCORE, weight: 0.45, sampleSize: drills.length * 10,
+      score: rate * 0.9 * FULL_SCORE, weight: 0.45, sampleSize: drills.length,
     });
   }
   const caseSim = simComponent(db, userId, 'case', 0.4);
@@ -261,7 +261,7 @@ export function predictScores(db: Db, userId: number) {
     });
     essayComponents.push({
       key: 'essay-reviews', label: '论文批改/自评（自评打折）',
-      score: weightedSum / weights, weight: 0.6, sampleSize: reviews.length * 15,
+      score: weightedSum / weights, weight: 0.6, sampleSize: reviews.length,
     });
   }
   const essaySim = simComponent(db, userId, 'essay', 0.4);
