@@ -539,3 +539,11 @@ button.danger:hover:not(:disabled) { background: var(--danger); filter: brightne
   .quiz-layout { grid-template-columns: minmax(0, 1fr); }
   .answer-card, .weak-panel { grid-column: 1; width: 100%; }
 }
+
+/* 视觉走查修复：模拟双栏、密度与表单限宽 */
+.sim-layout { grid-template-columns: minmax(560px, 1fr) 300px; }
+.sim-layout .answer-card { grid-column: 2; }
+.panel { min-height: 0; }
+input, textarea { max-width: 720px; }
+@media (max-width: 1400px) { .sim-layout { grid-template-columns: minmax(540px, 1fr) 260px; } }
+@media (max-width: 899px) { .sim-layout { grid-template-columns: minmax(0, 1fr); } .sim-layout .answer-card { grid-column: 1; } }

@@ -352,7 +352,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
       {sim && (
-        <div className="quiz-layout">
+        <div className="quiz-layout sim-layout">
         <div ref={itemsRef} className="sim-items">
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
