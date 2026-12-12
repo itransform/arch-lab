@@ -593,3 +593,7 @@ figure figcaption { font-size: 13px; color: var(--muted); text-align: center; ma
 
 footer { text-align: left; }
 .lesson-grid article { display: flex; flex-direction: column; }
+
+.weak-panel { padding: 10px 12px; font-size: 13px; }
+.weak-panel ul, .weak-panel ol { margin: 6px 0; padding-left: 18px; }
+.cards article { padding: 12px 14px; }
