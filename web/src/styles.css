@@ -560,3 +560,8 @@ input, textarea { max-width: 720px; }
 /* 精讲详情字体配图与阅读限宽 */
 .diagram { max-width: 720px; display: block; margin: 12px auto; height: auto; }
 .lesson-body, .reading { max-width: 840px; margin: 0 auto; font-size: 16px; line-height: 1.75; }
+
+/* 题图限宽与解析分色 */
+.question-image, .quiz-card img { max-width: 640px; max-height: 420px; object-fit: contain; display: block; margin: 12px auto; }
+.explain-correct { color: #1a7f4b; } .explain-point { color: #2563eb; }
+.explain-wrong { color: #c2410c; } .explain-contrast { color: #7c3aed; }
