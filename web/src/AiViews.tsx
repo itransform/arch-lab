@@ -50,6 +50,9 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
   return (
     <div className="panel">
       <h3>三科分数预测（满分 75，及格 {prediction.passScore}）</h3>
+      {prediction.subjects.every((s) => s.score === null) && (
+        <p className="muted">样本不足，暂不预测。达到各科门槛后显示区间，下方为各科差额。</p>
+      )}
       <div className="prediction-grid">
         {prediction.subjects.map((s) => (
           <article key={s.subject} className="prediction-item">
@@ -60,7 +63,7 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
               )}
             </h4>
             {s.score === null ? (
-              <p className="muted">样本不足，暂不预测。</p>
+              <p className="muted">未达门槛</p>
             ) : (
               <>
                 <strong>{s.low} – {s.high} 分</strong>
