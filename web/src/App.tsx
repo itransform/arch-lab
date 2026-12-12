@@ -797,47 +797,35 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
   );
 }
 
-function SettingsHome({ user, go, themePref, setThemePref, focus }: {
-  user: User; go: (v: View) => void; themePref: ThemePref;
-  setThemePref: (p: ThemePref) => void; focus: boolean;
-}) {
-  const [section, setSection] = useState<'home' | 'ai' | 'bank' | 'import' | 'review' | 'users' | 'account' | 'about'>('home');
+function SettingsHome({ user }: { user: User }) {
+  const [section, setSection] = useState<'home' | 'bank' | 'ai' | 'users'>('home');
+  const [bankTab, setBankTab] = useState<'bank' | 'import' | 'review'>('bank');
   const admin = user.role === 'admin';
-  if (section === 'ai' && admin) return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><AiSettingsView /></>;
-  if (section === 'bank' && admin) return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><BankView /></>;
-  if (section === 'import' && admin) return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><ImportView /></>;
-  if (section === 'review' && admin) return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><ReviewView /></>;
-  if (section === 'users' && admin) return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><UsersView /></>;
-  if (section === 'account') return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><ProfileView user={user} focus={focus} go={go} /></>;
-  if (section === 'about') return (
-    <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button>
-    <section className="card">
-      <h2>关于 ArchLab</h2>
-      <p>架构师学习台 · ArchLab V1.0.0</p>
-      <p>作者：lutao © 2026，保留所有权利。第三方组件声明见 THIRD_PARTY_NOTICES.md。</p>
-    </section></>
+  if (!admin) return <section className="panel"><h2>设置</h2><p className="muted">题库、AI 设置与用户管理仅管理员可用；改密码在学习报告账号信息区。</p></section>;
+  if (section === 'ai') return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><AiSettingsView /></>;
+  if (section === 'users') return <><button className="ghost small" onClick={() => setSection('home')}>← 设置</button><UsersView /></>;
+  if (section === 'bank') return (
+    <>
+      <button className="ghost small" onClick={() => setSection('home')}>← 设置</button>
+      <div className="toolbar" role="group" aria-label="题库分区">
+        <button className={bankTab === 'bank' ? '' : 'ghost'} onClick={() => setBankTab('bank')}>题库管理</button>
+        <button className={bankTab === 'import' ? '' : 'ghost'} onClick={() => setBankTab('import')}>导入</button>
+        <button className={bankTab === 'review' ? '' : 'ghost'} onClick={() => setBankTab('review')}>审核</button>
+      </div>
+      {bankTab === 'bank' && <BankView />}
+      {bankTab === 'import' && <ImportView />}
+      {bankTab === 'review' && <ReviewView />}
+    </>
   );
   return (
     <section className="panel">
       <h2>设置</h2>
       <div className="toolbar">
-        {admin && <button className="ghost" onClick={() => setSection('ai')}>AI 模型（服务商/模型/Key 自填）</button>}
-        {admin && <button className="ghost" onClick={() => setSection('bank')}>题库管理</button>}
-        {admin && <button className="ghost" onClick={() => setSection('import')}>题库导入</button>}
-        {admin && <button className="ghost" onClick={() => setSection('review')}>审核区</button>}
-        {admin && <button className="ghost" onClick={() => setSection('users')}>用户管理</button>}
-        <button className="ghost" onClick={() => setSection('account')}>账号与改密码</button>
-        <button className="ghost" onClick={() => setSection('about')}>关于与许可</button>
+        <button className="ghost" onClick={() => setSection('bank')}>题库</button>
+        <button className="ghost" onClick={() => setSection('ai')}>AI 设置</button>
+        <button className="ghost" onClick={() => setSection('users')}>用户管理</button>
       </div>
-      <h3>外观</h3>
-      <div className="toolbar" role="group" aria-label="外观主题">
-        {(['light', 'dark', 'system'] as ThemePref[]).map((pref) => (
-          <button key={pref} className={themePref === pref ? '' : 'ghost'} onClick={() => setThemePref(pref)}>
-            {pref === 'light' ? '浅色' : pref === 'dark' ? '深色' : '跟随系统'}
-          </button>
-        ))}
-      </div>
-      <p className="muted">专注模式在顶栏开关；数据备份/导入在学习报告中。</p>
+      <p className="muted">导入与审核在题库页内分区；改密码、备份导入与关于许可在学习报告内；深色与专注开关在顶栏。</p>
     </section>
   );
 }
@@ -1074,9 +1062,9 @@ export default function App() {
           </div>
         </header>
         <div className="content">
-      {user.mustChangePassword && view !== 'settings' && (
+      {user.mustChangePassword && view !== 'report' && (
         <div className="panel"><p className="error">当前为临时密码，必须先修改密码后继续使用。</p>
-        <button onClick={() => go('settings')}>去改密码</button></div>
+        <button onClick={() => go('report')}>去改密码</button></div>
       )}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
       {view === 'quiz' && <QuizView key={quizKp ?? 'mixed'} initialKp={quizKp} focus={focus} username={user.username} />}
@@ -1146,10 +1134,16 @@ export default function App() {
           )}
           <ProfileView user={user} focus={focus} go={go} />
           {!focus && <GrowthView />}
+          {!focus && (
+            <section className="card">
+              <h3>关于与许可</h3>
+              <p>架构师学习台 · ArchLab V1.0.0，作者 lutao © 2026。第三方声明见 THIRD_PARTY_NOTICES.md。</p>
+            </section>
+          )}
         </section>
       )}
       {view === 'settings' && !focus && (
-        <SettingsHome user={user} go={go} themePref={themePref} setThemePref={setThemePref} focus={focus} />
+        <SettingsHome user={user} />
       )}
       {view === 'bank' && user.role === 'admin' && <BankView />}
       {view === 'import' && user.role === 'admin' && <ImportView />}
