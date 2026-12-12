@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "questions": [
     {
       "contentKey": "variant-301-1",
@@ -3444,6 +3444,2766 @@
         "B"
       ],
       "explanation": "GPL 要求衍生作品同许可证开源。MIT/Apache 则宽松得多。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-101-3",
+      "kpSlug": "kp-101",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "一条5段流水线各段时间依次为2、3、2、4、3ns，连续执行10条指令（无冲突停顿）总时间约为？",
+      "options": [
+        "56ns",
+        "40ns",
+        "70ns",
+        "140ns"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "流水线周期取最长段4ns；首条指令走完5段需5×4=20ns，其后9条每周期出一条需9×4=36ns，合计56ns，即(5+10-1)×4。其余选项为何错：B项错：40ns只算了10×4，漏掉首条指令填充流水线的4个周期；C项错：70ns是各段时间之和14ns乘5段，无此算法；D项错：140ns是非流水线串行执行10×14ns的时间，未计重叠收益。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-101-4",
+      "kpSlug": "kp-101",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某流水线周期为5ns且已稳定满载，其最大吞吐率约为？",
+      "options": [
+        "每秒2×10^7条",
+        "每秒2×10^8条",
+        "每秒5×10^8条",
+        "每秒1×10^9条"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "满载时每周期完成一条指令，吞吐率=1/周期=1/(5×10^-9s)=2×10^8条/秒；段数只影响填充延迟，不改变稳态出条速率。其余选项为何错：A项错：2×10^7比正确值小一个数量级，换算ns时少除了一位；C项错：5×10^8误把周期数值5直接当作频率系数；D项错：1×10^9对应1ns周期，与题干5ns不符。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-101-5",
+      "kpSlug": "kp-101",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "非流水线执行一条指令需20ns；改成5段等长流水线（每段4ns）执行100条指令，加速比约为？",
+      "options": [
+        "5.00",
+        "4.00",
+        "4.81",
+        "20.0"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "非流水线总时=100×20=2000ns；流水线总时=(5+100-1)×4=416ns；加速比=2000/416≈4.81。指令越多越接近段数5，但填充开销使之恒小于5。其余选项为何错：A项错：5.00是段数给出的理论上限，忽略了首条填充开销；B项错：4.00低估了重叠收益，无对应计算；D项错：20.0把单条指令时间误作加速比。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-101-6",
+      "kpSlug": "kp-101",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分支指令尚未确定跳转目标时，后续已取入流水线的指令可能被作废，这类停顿源于？",
+      "options": [
+        "数据冒险",
+        "结构冒险",
+        "资源冲突中的写后读",
+        "控制冒险"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "控制流方向未定导致预取指令失效，属于控制冒险，常用分支预测、延迟槽等缓解；它与操作数未就绪、硬件资源争用是不同成因。其余选项为何错：A项错：数据冒险指后条指令依赖前条尚未写回的结果；B项错：结构冒险指多条指令争用同一硬件部件；C项错：写后读是数据相关的一种，与跳转方向无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-102-3",
+      "kpSlug": "kp-102",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "进程甲持锁A等待锁B，进程乙持锁B等待锁A且均不释放。打破该死锁最直接的做法是？",
+      "options": [
+        "规定所有进程按统一顺序申请锁",
+        "提高两进程优先级",
+        "增大时间片",
+        "增加CPU核数"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "两进程形成循环等待。统一加锁顺序破坏了循环等待这一死锁必要条件，使等待关系不可能成环。其余选项为何错：B项错：提优先级不改变互相等待的资源关系；C项错：时间片长短只影响调度频率，锁仍互等；D项错：多核让两者并行跑，反而更容易同时持锁互等。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-102-4",
+      "kpSlug": "kp-102",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "生产者-消费者问题中，生产者应先P(empty)再P(mutex)，若顺序颠倒最可能发生？",
+      "options": [
+        "缓冲区溢出写",
+        "生产者持互斥锁阻塞等待空位，消费者无法进入取走数据而死锁",
+        "消费者读到重复数据",
+        "信号量值无限增大"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "先占互斥锁再等空位：缓冲区满时生产者持锁睡眠，消费者拿不到锁无法消费出空位，双方互等。故资源信号量应在互斥信号量之前申请。其余选项为何错：A项错：溢出由缺少empty约束造成，与申请顺序无关；C项错：重复读源于full计数错误，不是顺序问题；D项错：信号量值受初值与PV配对约束，不会无限增大。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-102-5",
+      "kpSlug": "kp-102",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "读者-写者问题采用读者优先策略时，长期运行最可能出现的副作用是？",
+      "options": [
+        "读者饥饿",
+        "数据被写坏",
+        "写者饥饿",
+        "死锁必然发生"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "只要不断有新读者进入，写者就一直被挡在外面，等待时间无上界，即写者饥饿；公平策略需让排队的写者优先于新读者。其余选项为何错：A项错：读者优先恰恰保障读者，不会使其饥饿；B项错：互斥仍保证写时无读者，不会写坏数据；D项错：饥饿不等于死锁，系统整体仍在推进。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-102-6",
+      "kpSlug": "kp-102",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "用信号量保证进程B在进程A完成某阶段后才继续，同步信号量初值与操作应为？",
+      "options": [
+        "初值1，A先P、B后V",
+        "初值1，双方都P",
+        "初值0，双方都V",
+        "初值0，A完成后V、B开始前P"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "初值0使B先执行P时阻塞；A完成阶段后V使其加一并唤醒B，实现前驱通知。同步信号量初值取0、互斥信号量初值取1是典型区别。其余选项为何错：A项错：初值1时B的P不会阻塞，起不到等待作用；B项错：双方都P只会互相阻塞，无人唤醒；C项错：双方都V从不等待，无法建立先后关系。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-103-3",
+      "kpSlug": "kp-103",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "TCP建立连接需要三次握手而非两次，关键原因是？",
+      "options": [
+        "防止失效的旧连接请求被服务器误认为新连接，并确认双方收发能力",
+        "加密协商必须三轮",
+        "两次握手无法分配端口",
+        "为了协商IP地址"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "第三次确认让服务器确认客户端确实收到了自己的响应，旧的延迟请求段得不到确认便不会建立半开连接；同时双方都验证了发送与接收通路。其余选项为何错：B项错：三次握手本身不做加密，加密由TLS等上层完成；C项错：端口在第一次请求时即可确定；D项错：IP地址在网络层已确定，与握手次数无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-103-4",
+      "kpSlug": "kp-103",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "同一台服务器上Web服务与邮件服务靠什么区分到达的数据应交给哪个进程？",
+      "options": [
+        "MAC地址",
+        "传输层端口号",
+        "IP地址",
+        "子网掩码"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "IP只定位到主机，端口号在传输层把数据分发给不同进程，这正是传输层复用/分用的作用。其余选项为何错：A项错：MAC地址只在本网段内定位网卡；C项错：IP地址只能定位主机，区分不了同机进程；D项错：子网掩码用于划分网络号与主机号。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-103-5",
+      "kpSlug": "kp-103",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某子网使用/26前缀（掩码255.255.255.192），该子网可分配给主机的地址数为？",
+      "options": [
+        "64",
+        "126",
+        "62",
+        "30"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "主机位=32-26=6位，共2^6=64个地址，扣除网络地址与广播地址后可用62个。其余选项为何错：A项错：64未扣除网络地址与广播地址；B项错：126对应/25的可用主机数；D项错：30对应/27的可用主机数。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-103-6",
+      "kpSlug": "kp-103",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "主机首次向同网段另一台主机发帧，只知道对方IP地址时，先用ARP的目的是？",
+      "options": [
+        "解析域名",
+        "申请IP地址",
+        "建立TCP连接",
+        "查询对方MAC地址以封装以太网帧"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "以太网帧需目的MAC地址，ARP在局域网内广播询问该IP对应的MAC，得到应答后才能成帧发送。其余选项为何错：A项错：域名解析是DNS的职责；B项错：动态申请IP是DHCP的职责；C项错：TCP连接在传输层建立，前提是帧已能送达。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-104-3",
+      "kpSlug": "kp-104",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "Cache命中时间1ns、命中率95%，未命中时额外访问主存需100ns，平均访问时间约为？",
+      "options": [
+        "6ns",
+        "1ns",
+        "95ns",
+        "101ns"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "平均访问时间=命中时间+(1-命中率)×未命中代价=1+0.05×100=6ns。命中率的小幅下降会被高昂的未命中代价放大。其余选项为何错：B项错：1ns忽略了5%未命中的代价；C项错：95ns误把命中率数值当作时间；D项错：101ns是每次都未命中时的单次时间，不是平均值。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-104-4",
+      "kpSlug": "kp-104",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "程序循环顺序扫描一个略大于Cache容量的数组多遍，LRU替换下命中率接近零的原因是？",
+      "options": [
+        "LRU实现有缺陷",
+        "每遍访问时最早装入的块恰好已被后续数据逐出，形成循环淘汰",
+        "数组元素不可缓存",
+        "Cache只能缓存指令"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "扫描型访问中每个块下次使用前要间隔整个数组，LRU按最近最少使用淘汰，轮到复用时它早已被逐出；这类场景需旁路或分块等针对性策略。其余选项为何错：A项错：这是访问模式与替换策略不匹配，非实现缺陷；C项错：数据块同样可缓存；D项错：数据Cache与指令Cache都存在，扫描数据走数据Cache。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-104-5",
+      "kpSlug": "kp-104",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "磁盘调度中SSTF（最短寻道优先）的主要风险是？",
+      "options": [
+        "平均寻道最长",
+        "磁头来回摆动最剧烈",
+        "远处磁道请求可能长期得不到服务而饥饿",
+        "不支持多请求队列"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "SSTF总挑离当前磁头最近的请求，若近处请求不断到达，远处请求可被无限推迟；SCAN用单向扫描换取公平与可预期等待。其余选项为何错：A项错：SSTF平均寻道通常较短，这正是其优点；B项错：来回摆动剧烈的是FCFS随机到达的情形；D项错：SSTF本就是队列调度算法之一。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-104-6",
+      "kpSlug": "kp-104",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "大块数据从磁盘读入内存时DMA方式比中断方式更省CPU，原因是？",
+      "options": [
+        "DMA不需要内存",
+        "DMA传输速度无限快",
+        "中断方式不能传大块数据",
+        "数据搬运由DMA控制器完成，CPU只做初始化并在整块完成时处理一次中断"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "中断方式每传一个字就打断CPU；DMA把整块搬运托管给控制器，CPU可并行做其他工作，仅在完成时被中断一次。其余选项为何错：A项错：DMA恰恰要在总线与内存之间搬运数据；B项错：DMA受总线带宽限制，并非无限快；C项错：中断方式能传，只是CPU开销随数据量线性增长。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-105-3",
+      "kpSlug": "kp-105",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "两个部件可靠度分别为0.9与0.8，串联构成系统（任一失效系统即失效），系统可靠度为？",
+      "options": [
+        "0.72",
+        "0.85",
+        "0.98",
+        "1.70"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "串联要求全部正常，可靠度相乘：0.9×0.8=0.72，低于任一部件，说明串联环节是可靠性的短板放大器。其余选项为何错：B项错：0.85是两者算术平均，无概率含义；C项错：0.98是并联(1-0.1×0.2)的结果，与串联相反；D项错：可靠度是概率，不可能大于1。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-105-4",
+      "kpSlug": "kp-105",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "部件A（可靠度0.9）与一个并联组串联，并联组由两个可靠度0.8的部件组成，系统可靠度为？",
+      "options": [
+        "0.576",
+        "0.864",
+        "0.96",
+        "0.99"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "先算并联组：1-(1-0.8)^2=1-0.04=0.96；再与A串联相乘：0.9×0.96=0.864。混合结构先化简局部再整体计算。其余选项为何错：A项错：0.576是把三者全部串联相乘的结果；C项错：0.96只算了并联组，漏掉与A的串联；D项错：0.99无对应计算路径。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-105-5",
+      "kpSlug": "kp-105",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某系统平均无故障时间199小时、平均修复时间1小时，其稳态可用性约为？",
+      "options": [
+        "99.0%",
+        "99.9%",
+        "99.5%",
+        "95.0%"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "可用性=MTBF/(MTBF+MTTR)=199/(199+1)=99.5%。缩短修复时间与延长无故障时间都能提升可用性。其余选项为何错：A项错：99.0%对应MTBF为99小时、MTTR为1小时的情形；B项错：99.9%需要MTTR约占总时千分之一；D项错：95.0%与给定数值不符。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-105-6",
+      "kpSlug": "kp-105",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "关键计算用三套独立实现同一规格的程序并表决输出，属于哪种容错思路？",
+      "options": [
+        "检查点恢复",
+        "冷备份",
+        "负载均衡",
+        "故障掩蔽的N版本编程"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "多版本独立开发使同一设计缺陷同时出现的概率降低，表决器掩蔽单个版本的错误输出，属于软件冗余的故障掩蔽。其余选项为何错：A项错：检查点恢复是出错后回滚重算，不做表决；B项错：冷备份是硬件待机切换，不解决软件设计缺陷；C项错：负载均衡分摊流量，不对结果表决纠错。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-106-3",
+      "kpSlug": "kp-106",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "传统单核处理器逐条取指执行一条指令流、处理一份数据流，属于Flynn分类的？",
+      "options": [
+        "SISD",
+        "SIMD",
+        "MISD",
+        "MIMD"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "单指令流单数据流即SISD，是冯·诺依曼单处理机的典型形态；流水线只是重叠执行，逻辑上仍是一条指令流。其余选项为何错：B项错：SIMD是一条指令同时作用于多份数据，如向量/GPU运算；C项错：MISD是多指令流处理同一数据，实际系统极少；D项错：MIMD要求多条独立指令流，如多核各跑不同程序。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-106-4",
+      "kpSlug": "kp-106",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "程序中80%的工作可并行、20%必须串行，用4个核加速，依Amdahl定律加速比约为？",
+      "options": [
+        "4.00",
+        "2.50",
+        "1.60",
+        "5.00"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "加速比=1/(0.2+0.8/4)=1/0.4=2.5。串行部分决定上限：核数趋于无穷时也只能到1/0.2=5倍。其余选项为何错：A项错：4.00假设全部工作可并行，忽略串行部分；C项错：1.60无对应计算；D项错：5.00是无限核数时的理论上限，不是4核的结果。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-106-5",
+      "kpSlug": "kp-106",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分布式内存多机系统与共享内存多核系统在编程模型上的关键区别是？",
+      "options": [
+        "前者不能并行",
+        "后者不需要同步",
+        "前者进程间靠消息传递交换数据，后者可直接读写共享变量",
+        "前者没有操作系统"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "分布式内存各节点地址空间独立，数据交换必须显式收发消息；共享内存可直接访问共同变量，但随之需要锁等同步防竞态。其余选项为何错：A项错：分布式内存正是大规模并行的主流形态；B项错：共享变量恰恰需要同步，否则出现竞态；D项错：每个节点都有自己的操作系统。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-106-6",
+      "kpSlug": "kp-106",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "超标量处理器一个周期能发射多条指令，它与多核处理器的区别是？",
+      "options": [
+        "超标量就是多核",
+        "多核不能并行执行",
+        "超标量不需要流水线",
+        "超标量在单个核内挖掘指令级并行，多核是多个独立核的线程级并行"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "超标量靠多条流水线在一个核内同周期发射无依赖指令；多核则复制整个核，各自独立取指，适合线程/进程级并行。其余选项为何错：A项错：两者是不同层次的并行手段，可叠加而非等同；B项错：多核的价值正是并行执行多线程；C项错：超标量以流水线为基础扩展发射宽度。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-107-3",
+      "kpSlug": "kp-107",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "源程序括号不匹配、缺少分号这类结构错误，主要由哪个阶段发现？",
+      "options": [
+        "语法分析",
+        "词法分析",
+        "代码优化",
+        "目标代码生成"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "语法分析按文法检查记号序列的结构是否合法，括号配对、语句构成都在此判定；词法只认单个记号是否合法。其余选项为何错：B项错：词法分析只切分记号，不判断记号间的结构关系；C项错：优化在已确认合法的中间代码上进行；D项错：目标代码生成时结构早已确定。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-107-4",
+      "kpSlug": "kp-107",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "语句 int x = \"hello\"; 语法无误却仍被编译器报错，检查发生在？",
+      "options": [
+        "词法分析",
+        "语义分析",
+        "语法分析",
+        "链接"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "类型不匹配、未声明标识符、作用域错误等需结合符号表判断，属于语义分析；文法只管形式，不管类型含义。其余选项为何错：A项错：词法阶段各记号本身都合法；C项错：语法结构完整，文法层面无错；D项错：链接处理多文件符号引用，不查类型。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-107-5",
+      "kpSlug": "kp-107",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "词法分析常用有限自动机、语法分析常用上下文无关文法，原因是？",
+      "options": [
+        "自动机速度更快",
+        "文法只能描述词法",
+        "记号是正规语言可由有限自动机识别，而嵌套结构需要栈式记忆，超出有限自动机能力",
+        "两者可任意互换"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "标识符、数字等记号模式是正规的；括号嵌套、表达式递归需要记录任意深度，有限状态记不住，必须用上下文无关文法（下推自动机）。其余选项为何错：A项错：选择依据是表达能力而非速度；B项错：上下文无关文法恰是为语法结构服务的；D项错：表达能力不同，不能互换。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-107-6",
+      "kpSlug": "kp-107",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "编译器引入与目标机无关的中间代码，主要好处是？",
+      "options": [
+        "运行速度翻倍",
+        "省去语法分析",
+        "不再需要符号表",
+        "前端与后端解耦，同一前端可配不同后端、优化可跨平台复用"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "中间代码是前后端的契约：换目标机只重写后端，换源语言只重写前端，机器无关优化写一次多处受益。其余选项为何错：A项错：中间代码不直接决定运行速度；B项错：前端各阶段仍不可省略；C项错：符号表贯穿编译全程，仍需保留。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-201-3",
+      "kpSlug": "kp-201",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "关系R(A,B,C,D)有函数依赖A→B、B→C、A→D，R的候选键是？",
+      "options": [
+        "A",
+        "AB",
+        "AD",
+        "ABC"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "A的闭包：由A→B、A→D得ABD，再由B→C得ABCD，A能决定全部属性且单属性不可再约，故候选键为A。其余选项为何错：B项错：AB含冗余属性B，不是最小的键；C项错：AD中D可由A决定，同样不最小；D项错：ABC更非最小决定集。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-201-4",
+      "kpSlug": "kp-201",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "关系中存在非主属性对候选键的传递依赖、但无部分依赖，它最高满足？",
+      "options": [
+        "1NF",
+        "2NF",
+        "3NF",
+        "BCNF"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "无部分依赖满足2NF；传递依赖（如键→X→非主属性）违反3NF要求，故最高为2NF，消除传递依赖后才达3NF。其余选项为何错：A项错：1NF只要求属性不可分，题干条件已超出1NF；C项错：存在传递依赖即不满足3NF；D项错：BCNF比3NF更严，同样不满足。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-201-5",
+      "kpSlug": "kp-201",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "为提升报表查询速度，设计者在订单表中冗余存放客户姓名（反规范化），必须接受的代价是？",
+      "options": [
+        "查询变慢",
+        "无法建索引",
+        "客户改名时多处冗余需同步更新，否则数据不一致",
+        "违反1NF"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "反规范化以空间与更新一致性换查询性能：冗余副本越多，更新异常风险越大，需靠应用逻辑或触发器维护一致。其余选项为何错：A项错：冗余的目的正是免连接、加快查询；B项错：冗余字段照样可建索引；D项错：属性仍不可再分，不违反1NF。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-201-6",
+      "kpSlug": "kp-201",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "关系模式设计中，函数依赖X→Y的含义是？",
+      "options": [
+        "X与Y数值相等",
+        "Y能决定X",
+        "X是主键",
+        "任意两元组若X值相同则Y值必相同"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "函数依赖是语义约束：X的取值唯一确定Y的取值，与具体数据实例无关，是范式判定与键推导的基础。其余选项为何错：A项错：依赖讲的是决定关系，不是数值相等；B项错：方向不可颠倒，Y→X是另一条依赖；C项错：决定因素不必是主键，BCNF讨论的正是此点。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-202-5",
+      "kpSlug": "kp-202",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "事务T1读到T2尚未提交的数据，随后T2回滚，T1读到的便是无效数据。这属于哪种并发问题、哪级隔离可避免？",
+      "options": [
+        "脏读，读已提交及以上可避免",
+        "幻读，读已提交可避免",
+        "不可重复读，串行化才可避免",
+        "丢失更新，读未提交可避免"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "读未提交数据即脏读；读已提交要求只能读已提交版本，正好杜绝脏读，但仍可能不可重复读与幻读。其余选项为何错：B项错：幻读指两次范围查询行数变化，与读未提交无关；C项错：不可重复读指同一行两次读值不同，场景不符；D项错：读未提交正是产生脏读的级别，不能避免任何问题。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-202-6",
+      "kpSlug": "kp-202",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "对列name建了普通索引，查询WHERE UPPER(name)='TOM'走不了该索引，原因是？",
+      "options": [
+        "索引太小",
+        "函数作用在列上改变了索引键的组织方式，优化器无法用原索引定位",
+        "字符串列不能建索引",
+        "等值查询不能用索引"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "索引按name原值排序，UPPER(name)是另一组值，无函数索引时只能全表扫描；改写为范围条件或建函数索引可解。其余选项为何错：A项错：与索引大小无关；C项错：字符串列完全可以建索引；D项错：等值查询恰是索引最擅长的场景。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-203-5",
+      "kpSlug": "kp-203",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "Cache Aside模式更新数据时推荐“先更新数据库、再删除缓存”，而非“先删缓存、再更新数据库”，主要是为了？",
+      "options": [
+        "减少一次网络请求",
+        "让缓存永不过期",
+        "缩小并发下旧值被重新写入缓存的窗口",
+        "避免使用锁"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "先删缓存时，并发读可能在数据库更新完成前把旧值又填回缓存且长期不失效；先写库再删缓存，竞态窗口小得多，残余风险靠过期时间兜底。其余选项为何错：A项错：两种顺序请求次数相同；B项错：过期策略与更新顺序无关；D项错：该模式本就不依赖分布式锁。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-203-6",
+      "kpSlug": "kp-203",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "消息队列在网络抖动时可能重复投递同一消息，消费端保证业务不重复执行的关键手段是？",
+      "options": [
+        "调大消费线程数",
+        "关闭重试",
+        "改用同步调用",
+        "以业务唯一键做幂等校验（去重表/唯一约束）"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "至少一次投递语义下重复不可避免，消费端必须幂等：用订单号等唯一键落去重记录，重复消息直接跳过。其余选项为何错：A项错：线程数与重复执行无关；B项错：关闭重试会把重复问题换成丢失问题；C项错：同步调用改变架构且仍有超时重试的重复风险。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-204-5",
+      "kpSlug": "kp-204",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分库分表后主键不宜再用各库自增ID、改用雪花算法等全局ID，主要原因是？",
+      "options": [
+        "各分片自增序列相互冲突，且无法保证全局唯一与大致有序",
+        "自增ID太短",
+        "雪花ID占用空间更小",
+        "自增ID不能建索引"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "每个分片独立自增必然产生相同ID；雪花ID把时间戳、机器位、序列拼成全局唯一且趋势递增的ID，兼顾索引友好。其余选项为何错：B项错：长度不是问题，冲突才是；C项错：雪花ID为64位，未必比自增更省空间；D项错：自增ID本就是经典索引主键。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-204-6",
+      "kpSlug": "kp-204",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分片扩容迁移数据时采用双写+校验+切流的渐进方案，而非停机一次性搬迁，主要是为了？",
+      "options": [
+        "节省磁盘",
+        "迁移期间业务不停服，且可校验一致性、失败可回退",
+        "让代码更简单",
+        "避免备份"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "双写保证新旧分片数据同步，校验通过后再切读流量，任一步失败都能退回旧分片；停机搬迁则把风险与停机时长都拉满。其余选项为何错：A项错：双写反而多占一份存储；C项错：渐进方案代码更复杂，换的是可用性；D项错：备份仍不可省，与迁移方式无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-205-5",
+      "kpSlug": "kp-205",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "银行核心账务坚持用关系数据库而非最终一致的NoSQL，决定性因素是？",
+      "options": [
+        "关系库更便宜",
+        "NoSQL不能存数字",
+        "账务要求强一致事务与复杂约束校验，容不得短暂不一致",
+        "关系库扩展性更好"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "转账借贷必须原子且立即可见，关系库的ACID事务与约束正是为此设计；NoSQL的水平扩展优势在核心账务场景让位于一致性。其余选项为何错：A项错：成本不是决定因素；B项错：NoSQL完全能存数值；D项错：水平扩展恰是NoSQL的长项。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-205-6",
+      "kpSlug": "kp-205",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "电商商品搜索要支持关键词分词、相关性排序与多维筛选，最适合引入？",
+      "options": [
+        "图数据库",
+        "键值缓存",
+        "列族数据库",
+        "搜索引擎（倒排索引）"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "倒排索引把词项映射到文档列表，天然支持分词检索与相关性打分；关系库的LIKE模糊匹配既慢又无法排序。其余选项为何错：A项错：图数据库擅长关系遍历，不做全文相关性排序；B项错：键值缓存只做点查；C项错：列族擅长海量写入与范围扫描，非全文检索。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-206-3",
+      "kpSlug": "kp-206",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "数据湖采用ELT（先加载原始数据、分析时再转换）而非传统ETL，主要是为了？",
+      "options": [
+        "保留原始数据全貌，支持事后按新需求灵活建模与探索",
+        "省存储",
+        "查询必然更快",
+        "免去数据治理"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "先入湖保留原始粒度，转换推迟到使用时，需求变化不必回源重抽；代价是治理与质量控制更依赖规范，否则成数据沼泽。其余选项为何错：B项错：原始数据全量保留通常更占存储；C项错：查询速度取决于建模与引擎，非ELT必然更快；D项错：治理反而更重要，缺失即成沼泽。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-206-4",
+      "kpSlug": "kp-206",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "事实表设计中“粒度”指的是一行数据代表的业务细节层次，粒度越细则？",
+      "options": [
+        "数据量越小",
+        "能回答的问题越灵活，但行数与存储越大",
+        "聚合越快",
+        "维度越少"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "细粒度保留原始事件，可上卷出任意汇总；粗粒度预聚合省空间但丢细节，无法下钻。粒度选择是灵活性与成本的权衡。其余选项为何错：A项错：粒度越细行数越多，数据量越大；C项错：预聚合的粗粒度查询通常更快；D项错：维度多少与粒度是两个独立设计点。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-206-5",
+      "kpSlug": "kp-206",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "客户地址变更后报表仍需按变更前后的地址分别统计历史订单，应采用哪种缓慢变化维处理？",
+      "options": [
+        "直接覆盖旧值（1型）",
+        "删除该客户维度",
+        "新增一行保留历史版本并标记生效期（2型）",
+        "把地址存入事实表"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "2型缓慢变化维为每次变更插新行、用生效/失效日期区分版本，事实表关联当时版本即可还原历史口径。其余选项为何错：A项错：覆盖旧值会丢失历史，旧订单被算到新地址；B项错：删除维度破坏引用完整性；D项错：地址是维度属性，塞进事实表造成冗余且难维护。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-206-6",
+      "kpSlug": "kp-206",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "数据仓库与业务数据库在数据组织上的典型区别是？",
+      "options": [
+        "数仓只存一天数据",
+        "业务库不允许更新",
+        "两者结构完全相同",
+        "数仓面向主题、集成且保留历史，业务库面向交易、当前值为主"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "数仓按主题整合多源数据并保留历史快照供分析；业务库服务在线交易，以当前状态与高并发小事务为中心。其余选项为何错：A项错：数仓恰恰长期保留历史数据；B项错：业务库以频繁更新为常态；C项错：组织目标不同，结构设计随之不同。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-207-5",
+      "kpSlug": "kp-207",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "CAP定理的准确含义是？",
+      "options": [
+        "发生网络分区时，一致性与可用性必须二选一；无分区时可同时追求两者",
+        "三者永远只能取其一",
+        "可用性与分区容错不可兼得",
+        "强一致系统不能联网"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "分区在分布式系统中不可避免地会发生，CAP说的是分区发生那一刻的取舍；正常时期一致与可用可以兼得，误读为永远三选一是常见错误。其余选项为何错：B项错：无分区时三者可同时满足，并非永远取一；C项错：取舍发生在一致性与可用性之间，分区容错是前提；D项错：强一致系统可联网，只是分区时选择拒绝服务。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-207-6",
+      "kpSlug": "kp-207",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "副本数N=3的存储系统采用写Quorum W=2、读Quorum R=2，能保证读到最新写入的原因是？",
+      "options": [
+        "读写都走主节点",
+        "R+W>N使读写集合必有交集，读到的副本中至少一个含最新值",
+        "副本自动同步瞬间完成",
+        "读时随机选副本"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "R+W=4>3，任意读集合与写集合至少重叠一个节点，比较版本取最新即可；这就是Quorum机制的一致性原理。其余选项为何错：A项错：Quorum系统通常无固定主节点概念；C项错：异步复制存在延迟，不能假设瞬间同步；D项错：随机读单副本可能读到旧值。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-301-5",
+      "kpSlug": "kp-301",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "多个独立工具围绕一个共享数据库协作，工具间不直接通信、只通过读写共享数据交互，属于？",
+      "options": [
+        "管道-过滤器",
+        "事件驱动",
+        "以数据为中心（仓库）风格",
+        "解释器风格"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "共享数据仓库是系统中心，独立构件通过它交换信息，新增工具只需接入仓库；典型如IDE围绕项目数据库集成编译、调试工具。其余选项为何错：A项错：管道-过滤器是数据流经变换链，无中心仓库；B项错：事件驱动靠事件通知而非共享数据；D项错：解释器风格靠虚拟机执行规则/脚本。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-301-6",
+      "kpSlug": "kp-301",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "规则引擎把业务规则写成可配置脚本、由引擎解释执行，属于哪种风格、换来什么？",
+      "options": [
+        "黑板风格，换来多知识源协作",
+        "分层风格，换来可修改性",
+        "C/S风格，换来部署便利",
+        "解释器风格，以性能代价换规则可动态变更"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "解释器风格用虚拟机/引擎执行自定义语言或规则，规则变更不用改代码重发布，代价是解释执行慢于编译代码。其余选项为何错：A项错：黑板靠共享知识源协作求解，不是规则解释；B项错：分层不涉及脚本解释执行；C项错：C/S是部署形态，与规则执行无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-302-5",
+      "kpSlug": "kp-302",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "ATAM评估要召集开发、运维、业务等多方利益相关者共同参与，根本原因是？",
+      "options": [
+        "质量属性的优先级是业务取舍，不同角色的场景与权重必须当面权衡",
+        "凑够人数",
+        "评估工具要求",
+        "为了写会议纪要"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "性能与成本、安全与便利的取舍没有纯技术答案；ATAM的价值正在于让各方场景摆上台面，按重要性排序后暴露权衡点。其余选项为何错：B项错：人数本身不是目的；C项错：ATAM是方法而非工具强制流程；D项错：纪要是副产品，不是召集多方的原因。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-302-6",
+      "kpSlug": "kp-302",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "ATAM中“风险点”指的是？",
+      "options": [
+        "已确认的缺陷",
+        "可能引发质量属性问题、需进一步关注的设计决策",
+        "项目进度风险",
+        "人员离职风险"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "风险点是评估中识别出的、可能导致某质量属性不达标的架构决策，尚需验证或缓解；它不是已证实的缺陷。其余选项为何错：A项错：风险是潜在问题，未必已成缺陷；C项错：ATAM聚焦架构质量属性，非进度管理；D项错：人员风险不在架构评估范围。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-303-5",
+      "kpSlug": "kp-303",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "服务本地事务内同时写业务表与发件箱表，再由投递程序把事件发到消息队列（Outbox模式），解决的是？",
+      "options": [
+        "查询性能",
+        "服务注册",
+        "数据库提交与消息发送无法原子完成、可能丢消息或发幻影消息的问题",
+        "接口限流"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "写库与发消息是两个系统，无法同事务：先发后回滚成幻影、先提交后崩溃丢消息。Outbox把事件落入本地事务，投递可重试，配合消费幂等实现可靠最终一致。其余选项为何错：A项错：Outbox不优化查询；B项错：注册发现是注册中心的职责；D项错：限流是网关/治理层职责。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-303-6",
+      "kpSlug": "kp-303",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "把系统拆成几十个细粒度微服务后反而交付变慢，常见原因是？",
+      "options": [
+        "微服务天生慢",
+        "数据库不够大",
+        "容器太多",
+        "跨服务调用、分布式事务、联调与运维成本随服务数上升，拆分粒度过细"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "拆分收益是独立部署与扩展，代价是网络调用、数据一致性、版本协调。边界应沿业务能力切，粒度以团队可自治为准绳而非越细越好。其余选项为何错：A项错：微服务本身不必然慢，问题在粒度与边界；B项错：扩容数据库解决不了协调成本；C项错：容器数量是结果而非根源。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-304-5",
+      "kpSlug": "kp-304",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "为应对突发流量，系统引入请求队列削峰并对非核心请求排队等待，这属于哪类战术、原理是？",
+      "options": [
+        "性能战术，靠资源管理把瞬时需求摊平到处理能力之内",
+        "可用性战术，靠冗余",
+        "安全性战术，靠审计",
+        "可修改性战术，靠抽象"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "队列把到达速率与处理速率解耦，突发被缓冲吸收，属于性能战术中的资源调度/需求管理；代价是排队延迟增加。其余选项为何错：B项错：冗余解决故障而非流量突发；C项错：审计记录行为，不处理流量；D项错：抽象服务于变更，不应对峰值。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-304-6",
+      "kpSlug": "kp-304",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "系统要求“攻击者尝试暴力破解时，系统能检测并锁定账户且全程留痕”，这组战术主要服务于？",
+      "options": [
+        "性能",
+        "安全性（入侵检测、抵抗攻击与审计）",
+        "可用性",
+        "易用性"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "检测异常、抵抗攻击、记录审计是典型安全战术组合；场景中的刺激是攻击、响应是锁定与留痕，指向安全性。其余选项为何错：A项错：锁定账户不提升响应速度；C项错：可用性关注故障恢复而非攻击防御；D项错：易用性关注学习与操作成本。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-305-5",
+      "kpSlug": "kp-305",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "CBAM在ATAM基础上进一步引入成本与收益分析，其决策依据是？",
+      "options": [
+        "只看技术先进性",
+        "看团队喜好",
+        "比较各架构策略的效用增益与实现成本，选投资回报最优者",
+        "看供应商报价"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "CBAM把质量属性场景的效用量化，与策略成本对照算ROI，帮助管理层在有限预算下决定先做哪些架构改进。其余选项为何错：A项错：技术先进不等于值得投入；B项错：喜好不是量化决策依据；D项错：报价只是成本的一部分，不含效用侧。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-305-6",
+      "kpSlug": "kp-305",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "SAAM与ATAM的主要区别是？",
+      "options": [
+        "SAAM不用场景",
+        "ATAM只看性能",
+        "两者完全相同",
+        "SAAM以场景分析可修改性为主、较轻量；ATAM系统评估多质量属性及其权衡"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "SAAM起源于分析架构对变更场景的适应性；ATAM扩展到多质量属性、效用树与权衡点识别，流程更重、覆盖更全。其余选项为何错：A项错：SAAM同样以场景为核心活动；B项错：ATAM覆盖可用性、安全等多属性；C项错：覆盖范围与流程深度均不同。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-306-5",
+      "kpSlug": "kp-306",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "严格分层要求每层只能调用相邻下层、松散分层允许跨层调用，松散分层的主要代价是？",
+      "options": [
+        "层间耦合增加，下层变更的影响面扩大、可修改性受损",
+        "性能必然下降",
+        "无法部署",
+        "不能使用接口"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "跨层调用绕过了中间层的隔离，上层直接依赖更深层实现，变更传播范围变大；换来的是少一层转发、效率或便利的提升。其余选项为何错：B项错：少转发层通常性能不降反升；C项错：分层是逻辑划分，不影响部署；D项错：接口使用与跨层调用并不冲突。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-306-6",
+      "kpSlug": "kp-306",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "MVC中Model应独立于View与Controller，原因是？",
+      "options": [
+        "Model负责渲染",
+        "同一业务模型可被多个视图复用，界面更换不牵动业务逻辑",
+        "Controller不能写逻辑",
+        "View需要访问数据库"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "模型封装业务数据与规则并通知变化，视图只负责呈现；解耦后换界面、加移动端视图都不必改业务核心。其余选项为何错：A项错：渲染是View的职责；C项错：Controller承担协调逻辑；D项错：View经Controller/Model获取数据，不应直连数据库。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-307-5",
+      "kpSlug": "kp-307",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "事件驱动中“事件通知”与“事件携带状态转移”的区别是？",
+      "options": [
+        "前者更快且无缺点",
+        "后者不能用消息队列",
+        "前者只发事件标识、接收方需回查数据；后者事件内含足够数据，接收方无需回调",
+        "两者无区别"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "事件通知耦合低但接收方回查增加负载且可能查到更新后的状态；携带状态转移自包含、抗源系统故障，代价是事件体积与数据冗余。其余选项为何错：A项错：回查带来额外请求与一致性问题，并非无缺点；B项错：携带状态的事件同样经队列投递；D项错：数据携带方式不同，耦合与可用性随之不同。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-307-6",
+      "kpSlug": "kp-307",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "订单状态变更消息必须按订单维度有序消费，消息队列侧的正确做法是？",
+      "options": [
+        "增加消费者数量",
+        "关闭持久化",
+        "随机分发",
+        "以订单号为分区键，同一订单消息落入同一分区顺序消费"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "全局有序代价极高，业务通常只需单聚合内有序：相同分区键保证同订单消息进同一分区由单消费者顺序处理，不同订单仍可并行。其余选项为何错：A项错：加消费者会加剧乱序；B项错：持久化与顺序无关；C项错：随机分发正是乱序的来源。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-308-5",
+      "kpSlug": "kp-308",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "Kubernetes采用声明式API（提交期望状态、控制器持续调谐），相比命令式脚本运维的优势是？",
+      "options": [
+        "系统自愈：实际状态偏离期望时控制器自动纠正，无需人工盯守",
+        "执行更快",
+        "不需要容器镜像",
+        "省去网络配置"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "声明式把“要什么样”与“怎么达成”分离，控制器循环比对并修复漂移，节点故障后自动重调度；命令式脚本只执行一次，偏离无人纠正。其余选项为何错：B项错：调谐是持续循环，不以单次速度见长；C项错：镜像仍是部署单元；D项错：网络仍需配置，只是同样声明式管理。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-308-6",
+      "kpSlug": "kp-308",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "生产环境禁止直接SSH进容器改文件、要求改镜像重新发布，体现的原则是？",
+      "options": [
+        "最小权限",
+        "不可变基础设施：环境由镜像定义、可复现，杜绝配置漂移",
+        "纵深防御",
+        "读写分离"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "手改容器使线上环境与镜像不一致、无法复现与回滚；不可变原则要求一切变更经镜像构建发布，实例只替换不修补。其余选项为何错：A项错：最小权限管的是访问授权范围；C项错：纵深防御是多层安全防护；D项错：读写分离是数据访问模式。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-309-5",
+      "kpSlug": "kp-309",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "主备切换时旧主节点网络隔离但进程仍活，若不做隔离（fencing）最可能发生？",
+      "options": [
+        "切换更快",
+        "备份自动完成",
+        "双主同时写数据导致脑裂与数据分叉",
+        "流量自动均衡"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "旧主未被确认停写就提升新主，两边同时接受写入，数据分叉难以合并；fencing通过断电、撤权等方式确保旧主真正停写。其余选项为何错：A项错：隔离是安全步骤，不为提速；B项错：备份与切换隔离无关；D项错：双主写不是流量均衡。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-309-6",
+      "kpSlug": "kp-309",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "容灾演练中发现备份文件损坏无法恢复，这说明备份策略缺失的关键环节是？",
+      "options": [
+        "备份频率",
+        "备份介质",
+        "备份加密",
+        "恢复验证：定期实际演练恢复，备份的价值以可恢复为准"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "未验证的备份等于没有备份；只有定期真实恢复演练才能暴露损坏、缺失与流程问题，并验证RTO/RPO是否达标。其余选项为何错：A项错：频率再高，坏备份仍不可用；B项错：介质选择不解决可恢复性验证；C项错：加密防泄漏，不保证可恢复。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-310-5",
+      "kpSlug": "kp-310",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某接口平均响应时间0.5秒、稳定承接200请求/秒，依Little定律系统内平均并发请求数约为？",
+      "options": [
+        "100",
+        "50",
+        "400",
+        "200"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "Little定律L=λW=200×0.5=100，即平均有100个请求在系统中处理；容量规划据此估算线程池与连接数。其余选项为何错：B项错：50是把响应时间误作0.25秒的结果；C项错：400是λ/W的错误算法；D项错：200只取了到达率，漏乘响应时间。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-310-6",
+      "kpSlug": "kp-310",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "监控显示平均延迟很低但用户投诉卡顿，应重点看哪个指标？",
+      "options": [
+        "平均值再算一遍",
+        "P99等尾部延迟：少数慢请求被平均掩盖却真实影响用户",
+        "CPU型号",
+        "日志条数"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "延迟分布长尾时平均值被大量快请求拉低，P99反映最慢1%请求的体验，往往对应超时与投诉；容量与优化应盯尾部。其余选项为何错：A项错：重算平均仍掩盖长尾；C项错：硬件型号不反映请求体验；D项错：日志量与延迟分布无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-311-5",
+      "kpSlug": "kp-311",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "权限需根据“部门、数据密级、访问时间”多属性组合动态判定，适合的授权模型是？",
+      "options": [
+        "RBAC",
+        "ACL逐用户罗列",
+        "ABAC（基于属性）",
+        "共享管理员账号"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "RBAC按角色静态授权，属性组合爆炸时角色数量失控；ABAC以主体/资源/环境属性写策略，动态判定，适合细粒度场景。其余选项为何错：A项错：RBAC适合职责稳定的粗粒度授权；B项错：逐用户ACL维护成本高且易出错；D项错：共享账号破坏审计与最小权限。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-311-6",
+      "kpSlug": "kp-311",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "财务系统要求制单人与审核人不能是同一人，体现的安全原则是？",
+      "options": [
+        "最小权限",
+        "纵深防御",
+        "零信任",
+        "职责分离"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "职责分离把关键操作拆给不同角色互相制衡，防止单人舞弊或误操作贯穿全程；最小权限管的是权限范围大小。其余选项为何错：A项错：最小权限不解决同一人包办全程的问题；B项错：纵深防御指多层防护叠加；C项错：零信任指不默认信任任何请求。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-312-5",
+      "kpSlug": "kp-312",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "支付接口因超时被客户端重试，为避免重复扣款，服务端应支持？",
+      "options": [
+        "幂等键：相同键的请求只执行一次并返回同一结果",
+        "增大超时时间",
+        "关闭重试",
+        "改用GET"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "超时不等于未执行，重试可能重复扣款；客户端携带唯一幂等键，服务端记录执行结果，重复请求直接返回首次结果。其余选项为何错：B项错：调超时不能消除网络不确定性；C项错：禁重试会降低成功率且治标不治本；D项错：GET语义为安全方法，不应用于扣款。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-312-6",
+      "kpSlug": "kp-312",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "大列表接口用游标分页替代偏移量（offset）分页，主要解决？",
+      "options": [
+        "返回字段太多",
+        "深分页扫描成本高且数据增删时出现重复/漏读",
+        "不支持排序",
+        "无法鉴权"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "offset越大数据库要扫描丢弃的行越多，且翻页间插入新数据会使窗口滑动造成重复漏读；游标以最后一条的键定位，稳定且高效。其余选项为何错：A项错：字段多少与分页方式无关；C项错：游标分页同样支持按key排序；D项错：鉴权与分页无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-313-5",
+      "kpSlug": "kp-313",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "DDD中聚合之间应通过ID引用而非直接持有对象引用，原因是？",
+      "options": [
+        "节省内存",
+        "ID查询更快",
+        "保持聚合边界清晰、避免跨聚合强一致事务与级联加载",
+        "对象引用不合法"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "聚合是事务一致性边界，直接引用会诱使跨聚合改数据、破坏边界；以ID引用并通过仓储加载，跨聚合一致性走领域事件最终达成。其余选项为何错：A项错：内存不是主要考量；B项错：按ID加载多一次查询，未必更快；D项错：语言层面引用合法，问题在建模边界。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-313-6",
+      "kpSlug": "kp-313",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "DDD强调与业务专家共建“统一语言”，其直接作用是？",
+      "options": [
+        "统一编程语言",
+        "统一数据库",
+        "生成文档",
+        "让代码命名与业务概念一致，减少翻译损耗与误解"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "统一语言使需求、对话与代码使用同一套术语，模型即业务的准确表达；概念歧义在建模时暴露而非上线后。其余选项为何错：A项错：统一语言指业务术语而非编程语言；B项错：与数据库选型无关；C项错：文档是副产品，核心是沟通与建模准确。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-314-5",
+      "kpSlug": "kp-314",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "遗留系统迁移中引入影子流量（复制真实请求到新系统但不返回其结果），目的是？",
+      "options": [
+        "用真实流量验证新系统正确性与性能，风险隔离",
+        "分担生产负载",
+        "做负载均衡",
+        "备份数据"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "影子流量让新系统在真实负载下暴露问题，结果与旧系统比对而用户无感知；验证充分后再逐步切真实流量。其余选项为何错：B项错：影子请求是额外负载，不分担生产；C项错：均衡是把流量分给多实例共同服务；D项错：目的是验证而非备份。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-314-6",
+      "kpSlug": "kp-314",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "用功能开关（Feature Flag）发布新功能的主要价值是？",
+      "options": [
+        "代码更少",
+        "发布与上线解耦：可灰度开启、出问题秒级关闭回退",
+        "免测试",
+        "自动修复缺陷"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "开关把部署和功能生效分离，支持按用户比例灰度、A/B验证，异常时关开关即回退，无需重新发版。其余选项为何错：A项错：开关反而增加分支代码，需及时清理；C项错：灰度不替代测试；D项错：开关只能关闭功能，不能修复缺陷。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-315-3",
+      "kpSlug": "kp-315",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "工厂设备传感器先在网关侧做异常过滤、只把异常与汇总数据上送云端，体现的是？",
+      "options": [
+        "云端集中处理",
+        "区块链存证",
+        "边缘计算：近源预处理降延迟与带宽，云端做全局分析",
+        "离线批处理"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "海量原始数据全上云既费带宽又延迟高；边缘侧过滤聚合后只传有价值数据，云端负责训练与全局优化，边云协同。其余选项为何错：A项错：恰恰把处理下沉到边缘而非集中云端；B项错：与区块链无关；D项错：边缘处理是实时过滤而非离线批处理。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-315-4",
+      "kpSlug": "kp-315",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "物联网设备资源受限、网络不稳定，设备与平台通信常选MQTT而非HTTP，原因是？",
+      "options": [
+        "MQTT加密更强",
+        "HTTP不能传数据",
+        "MQTT不需要网络",
+        "MQTT协议头小、发布订阅模型适合低带宽与间歇连接"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "MQTT报文开销小、支持QoS与遗嘱消息，专为受限设备与不可靠网络设计；HTTP请求-响应模型开销大且不擅长下行推送。其余选项为何错：A项错：加密靠TLS，两者都可叠加；B项错：HTTP当然能传数据，只是开销与模型不适配；C项错：任何协议都需要网络连接。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-315-5",
+      "kpSlug": "kp-315",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "把用户个人隐私数据直接写入区块链的根本冲突是？",
+      "options": [
+        "区块链不可篡改/难删除与隐私数据可更正、可删除的合规要求相冲突",
+        "链上空间太贵",
+        "区块链不能存文本",
+        "写入速度太慢"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "上链数据难以修改删除，而隐私法规赋予用户更正与删除权；常见做法是链上只存哈希存证、原文链下存储。其余选项为何错：B项错：成本是次要问题，合规冲突才是根本；C项错：链上可存任意数据；D项错：速度问题可通过选型缓解，合规冲突不能。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-315-6",
+      "kpSlug": "kp-315",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "物联网架构中感知层、网络层、平台层、应用层的职责顺序是？",
+      "options": [
+        "应用、平台、网络、感知",
+        "感知采集→网络传输→平台管理分析→应用服务",
+        "网络、感知、应用、平台",
+        "平台、感知、网络、应用"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "数据自下而上流动：感知层采集物理世界数据，网络层传输，平台层做设备管理与数据处理，应用层面向业务提供服务。其余选项为何错：A项错：顺序颠倒，应用层在最上层；C项错：感知应在网络之前；D项错：平台层在网络层之上。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-316-5",
+      "kpSlug": "kp-316",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "后端实例处理长连接且单请求耗时差异大，负载均衡算法宜选？",
+      "options": [
+        "轮询",
+        "随机",
+        "最少连接：把新请求发给当前连接数最少的实例",
+        "源IP哈希"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "轮询假设请求同质，长连接下各实例实际负载差异大；最少连接按当前活跃连接动态分发，更贴近真实负载。其余选项为何错：A项错：轮询不感知连接时长差异；B项错：随机同样不感知负载；D项错：源IP哈希为会话保持，不解决负载不均。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-316-6",
+      "kpSlug": "kp-316",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "为实现服务无状态化，把会话数据从单机内存移到共享存储（如Redis），换来的是？",
+      "options": [
+        "单机性能提升",
+        "不再需要负载均衡",
+        "数据永不丢失",
+        "任意实例可处理任意请求，负载均衡与扩缩容不再受会话粘滞束缚"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "会话外置后请求不绑定特定实例，均衡策略自由、实例可随时增减；代价是多一次共享存储访问与一致性维护。其余选项为何错：A项错：多一次远程访问，单机性能略降；B项错：无状态更需要均衡分发；C项错：共享存储仍需自身高可用保障。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-317-5",
+      "kpSlug": "kp-317",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "SLI/SLO与错误预算的管理方式是？",
+      "options": [
+        "设定可用性目标（如99.9%），预算内可快速迭代、预算耗尽则冻结变更优先修稳定性",
+        "追求100%可用",
+        "只统计故障次数",
+        "SLO由开发随意定"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "100%可用成本无限且阻碍迭代；错误预算把可靠性量化成可消费额度，平衡发布速度与稳定性，预算状态决定变更节奏。其余选项为何错：B项错：SLO恰恰承认不完美并量化容忍度；C项错：故障次数不反映影响时长与范围；D项错：SLO应与业务共同制定。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-317-6",
+      "kpSlug": "kp-317",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "链路追踪全量采样成本过高，尾部采样相比头部采样的优势是？",
+      "options": [
+        "实现更简单",
+        "先缓存整条链路、按是否出错/慢决定保留，重要链路不被随机丢弃",
+        "不需要存储",
+        "采样率更高"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "头部采样在请求开始随机决定，慢请求大概率被丢；尾部采样等链路结束再按结果筛选，保留出错与高延迟链路，代价是需缓冲存储。其余选项为何错：A项错：尾部采样实现更复杂；C项错：需要缓冲整条链路数据；D项错：优势在保留质量而非采样率。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-318-5",
+      "kpSlug": "kp-318",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "Raft中跟随者发现自己日志与领导者不一致时的处理方式是？",
+      "options": [
+        "保留自己的日志并拒绝同步",
+        "双方合并日志",
+        "以领导者日志为准，删除冲突条目并复制领导者条目",
+        "重新选举"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "Raft保证领导者日志最全且只追加，跟随者强制与领导者一致：回退到最后一致位置后复制其后条目，保证日志匹配特性。其余选项为何错：A项错：保留冲突日志会破坏一致性；B项错：日志不做合并，以领导者为准；D项错：不一致不触发选举，靠日志复制修复。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-318-6",
+      "kpSlug": "kp-318",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "分布式锁持有者因GC停顿超时、锁被他人获得后原持有者继续写数据，防此问题需？",
+      "options": [
+        "延长锁时间",
+        "多加几把锁",
+        "关闭GC",
+        "fencing token：每次加锁发递增令牌，资源端拒绝旧令牌的写入"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "锁过期无法感知持有者是否还活着；递增令牌让存储端能识别并拒绝过期持有者的写，锁本身之外还需资源端校验。其余选项为何错：A项错：延长只是降低概率，停顿可任意长；B项错：多把锁不解决过期持有者写入；C项错：GC无法关闭且停顿成因不止于此。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-319-5",
+      "kpSlug": "kp-319",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "统计每5分钟不重叠窗口的订单量与统计最近5分钟滑动窗口量的区别是？",
+      "options": [
+        "滚动窗口互不重叠、每事件只属一个窗口；滑动窗口重叠、事件属多个窗口",
+        "无区别",
+        "滑动窗口不需状态",
+        "滚动窗口更实时"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "滚动（tumbling）窗口把时间切成互斥段，适合周期报表；滑动窗口步长小于窗长，输出更平滑频繁但状态与计算成本更高。其余选项为何错：B项错：窗口划分方式不同，结果与成本都不同；C项错：滑动窗口状态更重；D项错：实时性取决于触发策略，非窗口类型本身。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-319-6",
+      "kpSlug": "kp-319",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "流处理中某热门key数据量占九成导致单个并行子任务过载（数据倾斜），常用缓解是？",
+      "options": [
+        "增加窗口长度",
+        "对热点key加盐打散到多子任务、再二次聚合",
+        "关闭状态后端",
+        "改用批处理"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "按key分区使热点key全压在一个子任务；加盐把其拆到多个子任务并行预聚合，再汇总去盐，以额外聚合换并行度。其余选项为何错：A项错：窗口长度不改变key分布倾斜；C项错：状态后端与倾斜无关；D项错：换批处理回避问题且失去实时性。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-320-5",
+      "kpSlug": "kp-320",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "大模型推理服务把多个请求攒批（batching）一起推理，权衡是？",
+      "options": [
+        "延迟与吞吐双降",
+        "只影响显存",
+        "吞吐提升（GPU利用率高）但单请求要等攒批、延迟增加",
+        "无代价"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "GPU擅长并行矩阵运算，攒批提高利用率与总吞吐；但请求需等待凑批，尾延迟上升，需设最大等待时间平衡。其余选项为何错：A项错：吞吐是提升而非下降；B项错：影响核心是延迟-吞吐权衡；D项错：等待攒批即代价。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-320-6",
+      "kpSlug": "kp-320",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "RAG系统上线后答案质量下降，排查时应先区分？",
+      "options": [
+        "模型参数量",
+        "服务器品牌",
+        "提示词长度",
+        "检索是否召回相关文档与生成是否忠实引用，两段问题修法不同"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "RAG质量=检索质量×生成质量：召回不到是切分/向量/重排问题，召回了却答错是提示与模型问题，分段评估才能对症下药。其余选项为何错：A项错：参数量不解释上线后退化；B项错：硬件与答案质量无直接关系；C项错：长度只是生成侧一个因素。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-401-5",
+      "kpSlug": "kp-401",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "V模型强调测试与开发阶段的对应关系，其核心思想是？",
+      "options": [
+        "每个开发阶段都有对应测试级别，测试设计与开发同步进行",
+        "测试全在最后做",
+        "不需要验收测试",
+        "只做单元测试"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "需求对应验收测试、设计对应系统/集成测试、编码对应单元测试，V模型把验证活动前置规划，而非编码完才想怎么测。其余选项为何错：B项错：测试后置是瀑布的常见误用；C项错：验收测试对应需求阶段，不可省；D项错：各级别测试都有对应阶段。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-401-6",
+      "kpSlug": "kp-401",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "需求不明确时先做抛弃型原型的主要目的是？",
+      "options": [
+        "直接交付上线",
+        "快速验证需求理解、降低做错产品的风险，验证后丢弃重做",
+        "节省全部开发成本",
+        "替代架构设计"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "抛弃型原型以最低成本让用户确认需求，代码质量不达生产标准，验证完丢弃；演化型原型才逐步长成产品。其余选项为何错：A项错：原型代码通常不可直接上线；C项错：原型是额外投入，省的是返工成本；D项错：原型验证需求，不替代架构设计。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-402-5",
+      "kpSlug": "kp-402",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "工厂方法与抽象工厂的区别是？",
+      "options": [
+        "无区别",
+        "抽象工厂只能创建一个对象",
+        "工厂方法创建一种产品（子类决定具体类），抽象工厂创建一族相关产品",
+        "工厂方法不用继承"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "工厂方法把单个产品的创建推迟到子类；抽象工厂提供接口创建整套配套产品（如一套UI组件族），保证族内一致性。其余选项为何错：A项错：创建范围与结构均不同；B项错：抽象工厂恰是创建一族多个产品；D项错：工厂方法正是靠子类重写创建方法。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-402-6",
+      "kpSlug": "kp-402",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "组合模式把单个对象与对象组合统一对待，适合的场景是？",
+      "options": [
+        "算法切换",
+        "接口转换",
+        "访问控制",
+        "树形结构中整体与部分操作一致，如文件与文件夹统一计算大小"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "组合模式让客户无需区分叶子与容器，递归处理树形结构；代价是类型约束变松，叶子可能被迫实现无意义操作。其余选项为何错：A项错：算法切换是策略模式；B项错：接口转换是适配器模式；C项错：访问控制是代理模式。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-403-5",
+      "kpSlug": "kp-403",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "存储用户口令时用加盐慢哈希（如bcrypt）而非普通SHA-256，原因是？",
+      "options": [
+        "盐使相同口令哈希不同防彩虹表，慢速计算抬高离线暴力破解成本",
+        "慢哈希更短",
+        "SHA-256已被攻破",
+        "口令需要可逆解密"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "口令存储防的是库泄漏后离线破解：每用户独立盐废掉预计算彩虹表，故意放慢的哈希让逐个猜测成本极高。其余选项为何错：B项错：长度不是考量；C项错：SHA-256本身安全，问题在速度太快利于爆破；D项错：口令只验证不解密，存哈希即可。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-403-6",
+      "kpSlug": "kp-403",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "数字签名中私钥签名、公钥验签；若反过来用公钥加密、私钥解密，实现的是？",
+      "options": [
+        "签名",
+        "保密通信：只有私钥持有者能读",
+        "哈希",
+        "证书签发"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "公钥公开，任何人可加密，但只有对应私钥能解密，实现保密；签名则相反，用私钥产生、公钥验证以证明来源与完整性。其余选项为何错：A项错：签名方向是私钥签、公钥验；C项错：哈希无密钥参与；D项错：证书签发是CA用其私钥签名。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-404-3",
+      "kpSlug": "kp-404",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "项目活动：A需3天，B在A后需4天，C在A后需2天，D在B、C都完成后需3天。项目最短工期为？",
+      "options": [
+        "9天",
+        "12天",
+        "10天",
+        "7天"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "两条路径：A-B-D=3+4+3=10天，A-C-D=3+2+3=8天，关键路径取最长10天，即最短工期。其余选项为何错：A项错：9天无对应路径；B项错：12天是把所有活动串行相加；D项错：7天漏算了前置活动。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-404-4",
+      "kpSlug": "kp-404",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "活动C在关键路径之外，其总浮动时间3天、自由浮动时间1天，含义是？",
+      "options": [
+        "C可任意推迟",
+        "C推迟3天不影响后继",
+        "浮动时间越大越关键",
+        "C推迟不超过1天不影响后继最早开始，推迟不超过3天不影响项目总工期"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "自由浮动以不影响紧后活动最早开始为界，总浮动以不影响项目完工为界；总浮动为零者即关键活动。其余选项为何错：A项错：推迟有上限，超总浮动即拖期；B项错：3天是总浮动界限，超1天已影响后继；C项错：关键活动浮动为零，浮动大反而不关键。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-404-5",
+      "kpSlug": "kp-404",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "工期紧张时“赶工（crashing）”与“快速跟进（fast tracking）”的区别是？",
+      "options": [
+        "赶工是加资源压缩关键活动（增成本），快速跟进是把串行活动改并行（增风险与返工）",
+        "无区别",
+        "快速跟进加人",
+        "赶工改顺序"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "赶工用钱买时间、只对关键路径有效；快速跟进靠活动重叠省时，但后继在前置未完成时开工，返工风险上升。其余选项为何错：B项错：手段与代价完全不同；C项错：加资源是赶工的特征；D项错：改逻辑顺序是快速跟进的特征。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-404-6",
+      "kpSlug": "kp-404",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某时点挣值EV=80、计划价值PV=100、实际成本AC=100（万元），项目状态是？",
+      "options": [
+        "进度提前、成本节约",
+        "进度落后且成本超支（SPI=0.8、CPI=0.8）",
+        "进度落后、成本节约",
+        "进度提前、成本超支"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "SPI=EV/PV=0.8<1进度落后；CPI=EV/AC=0.8<1成本超支。挣值法用完成工作的预算价值同时衡量进度与成本偏差。其余选项为何错：A项错：两项指标均小于1，方向相反；C项错：CPI小于1说明超支而非节约；D项错：SPI小于1说明落后而非提前。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-405-5",
+      "kpSlug": "kp-405",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "需求工程中“验证（verification）”与“确认（validation）”的区别是？",
+      "options": [
+        "无区别",
+        "确认查代码",
+        "验证查规格是否正确完整地写了需求，确认查需求是否真是用户想要的",
+        "验证在上线后"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "验证问“规格写对没有”（一致性、完整性），确认问“是不是对的产品”（用户评审、原型）；做对规格却做错产品是经典失败。其余选项为何错：A项错：两者对象不同；B项错：确认对象是需求而非代码；D项错：验证在需求阶段即进行。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-405-6",
+      "kpSlug": "kp-405",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "用MoSCoW法排需求优先级时，Won't have类别的价值是？",
+      "options": [
+        "表示永远不做",
+        "表示优先级最高",
+        "可有可无",
+        "明确本期不做的范围，防止范围蔓延与预期错位"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "显式声明不做什么与声明做什么同样重要：划清本期边界，避免干系人默认某功能包含在内而后期扯皮。其余选项为何错：A项错：Won't指本期不做，未来可重估；B项错：最高优先级是Must have；C项错：可有可无对应Could have。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-406-3",
+      "kpSlug": "kp-406",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "缺陷密度为每千行代码缺陷数，某模块5000行发现25个缺陷，其缺陷密度为？",
+      "options": [
+        "5个/千行",
+        "0.5个/千行",
+        "25个/千行",
+        "125个/千行"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "缺陷密度=25/(5000/1000)=5个/千行。用规模归一化后才能跨模块比较质量，绝对缺陷数受代码量影响不可比。其余选项为何错：B项错：0.5是把5000行误作50000行的结果；C项错：25未做规模归一化；D项错：125是乘法误算。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-406-4",
+      "kpSlug": "kp-406",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "静态分析工具与动态测试在缺陷发现上的互补关系是？",
+      "options": [
+        "静态可完全替代动态",
+        "静态不运行代码查编码规范与潜在缺陷，动态靠运行暴露行为与性能问题",
+        "动态不需测试用例",
+        "静态只能查格式"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "静态分析覆盖面广、发现早，但对运行时行为无能为力；动态测试验证真实行为却受用例覆盖限制，两者叠加才完整。其余选项为何错：A项错：运行时缺陷静态分析发现不了；C项错：动态测试正依赖用例驱动；D项错：静态还能查空指针、资源泄漏等潜在缺陷。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-407-5",
+      "kpSlug": "kp-407",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "描述系统运行时线程、进程间的并发与通信关系，属于4+1视图的？",
+      "options": [
+        "逻辑视图",
+        "开发视图",
+        "进程视图",
+        "物理视图"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "进程视图关注运行时并发结构：进程/线程划分、通信与同步；逻辑视图管功能分解，物理视图管部署节点。其余选项为何错：A项错：逻辑视图描述类与对象等功能结构；B项错：开发视图描述模块与包的组织；D项错：物理视图描述硬件部署拓扑。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-407-6",
+      "kpSlug": "kp-407",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "逻辑视图主要服务于哪类干系人、回答什么问题？",
+      "options": [
+        "运维，部署在哪",
+        "项目经理，进度如何",
+        "测试，覆盖率多少",
+        "最终用户与设计者，系统提供什么功能、由哪些关键抽象构成"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "逻辑视图用类图等描述功能需求分解与关键抽象，是用户理解系统功能、设计者划分职责的依据。其余选项为何错：A项错：部署问题归物理视图；B项错：进度不在4+1视图范围；C项错：覆盖率是测试度量，非架构视图。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-408-3",
+      "kpSlug": "kp-408",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "三点估算中乐观6天、最可能12天、悲观30天，PERT期望工期为？",
+      "options": [
+        "14天",
+        "16天",
+        "12天",
+        "24天"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "PERT期望=(乐观+4×最可能+悲观)/6=(6+48+30)/6=14天，最可能值权重最大，悲观尾部把期望拉到最可能之上。其余选项为何错：B项错：16天是三者简单平均；C项错：12天只取最可能值，忽略不确定性；D项错：24天无对应公式。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-408-4",
+      "kpSlug": "kp-408",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "COCOMO模型中工作量随规模超线性增长（指数大于1），反映的现实是？",
+      "options": [
+        "大项目更高效",
+        "规模增大带来沟通协调等额外开销，单位规模成本上升",
+        "代码越多越便宜",
+        "估算必然不准"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "指数大于1刻画规模不经济：人员沟通路径、集成复杂度随规模加速增长，这也是拆分大项目、控制单体规模的经济学理由。其余选项为何错：A项错：超线性意味着大项目单位成本更高；C项错：与结论相反；D项错：模型刻画的是成本规律，非精度问题。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-408-5",
+      "kpSlug": "kp-408",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "类比估算可靠的前提是？",
+      "options": [
+        "历史项目越大越好",
+        "专家经验丰富",
+        "历史项目与新项目在领域、规模、技术上足够相似且有实际数据",
+        "使用最新工具"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "类比法把历史项目的实际工作量按差异调整，前提是可比性：领域、规模、技术栈越接近，调整越可信；无可比项目时误差失控。其余选项为何错：A项错：大小不是关键，可比性才是；B项错：那是专家估算的依据；D项错：工具不决定类比有效性。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-408-6",
+      "kpSlug": "kp-408",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "功能点计数中，系统引用外部系统维护的汇率表进行查询，该数据功能属于？",
+      "options": [
+        "内部逻辑文件ILF",
+        "外部输入EI",
+        "外部查询EQ",
+        "外部接口文件EIF"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "由外部系统维护、本系统仅引用的数据组是外部接口文件EIF；本系统维护的是ILF，EI/EQ是事务功能而非数据功能。其余选项为何错：A项错：ILF须由本系统维护；B项错：EI是输入事务，不是数据文件；C项错：EQ是查询事务，不是被引用的数据组。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-409-5",
+      "kpSlug": "kp-409",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "主干开发（Trunk-Based）相比长寿命功能分支的优势是？",
+      "options": [
+        "频繁小步合入主干，集成冲突小而早暴露，配合开关控制未完成功能",
+        "分支越多越好",
+        "不需要代码评审",
+        "免去测试"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "长分支与主干分叉越久合并越痛苦；主干开发以小批量高频集成把冲突摊薄，未完成代码用功能开关隐藏。其余选项为何错：B项错：长寿命分支正是集成痛苦的来源；C项错：评审仍需，只是批量更小；D项错：高频集成更依赖自动化测试。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-409-6",
+      "kpSlug": "kp-409",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "蓝绿部署与金丝雀发布的区别是？",
+      "options": [
+        "无区别",
+        "蓝绿是新旧两套环境整体切换，金丝雀是先放小比例流量验证再逐步扩大",
+        "金丝雀不需要监控",
+        "蓝绿不能回滚"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "蓝绿切换干脆、回滚切回旧环境，但新版本一上来承接全量；金丝雀以小流量试探、靠监控决定扩量，风险暴露更渐进。其余选项为何错：A项错：切换粒度与风险暴露方式不同；C项错：金丝雀恰恰依赖监控指标决策；D项错：蓝绿回滚只需切回旧环境，是其优点。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-410-3",
+      "kpSlug": "kp-410",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "黑盒复用与白盒复用的区别是？",
+      "options": [
+        "黑盒要改源码",
+        "白盒不能商用",
+        "黑盒只用构件接口不改内部，白盒需理解并修改源码适配",
+        "黑盒复用率必然低"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "黑盒复用把构件当成品通过接口使用，升级替换容易；白盒改源码灵活性高但与原实现耦合，维护与升级成本随之上升。其余选项为何错：A项错：改源码是白盒的特征；B项错：商用与否由许可证决定；D项错：复用效果取决于构件质量与适配度。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-410-4",
+      "kpSlug": "kp-410",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "引入商用现成软件（COTS）替代自研，决策时除功能匹配外还须重点评估？",
+      "options": [
+        "界面颜色",
+        "代码行数",
+        "开发语言是否流行",
+        "供应商持续性、许可成本、与现有系统集成及退出代价"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "COTS省开发时间，但把命运系于供应商：其停产、涨价、接口变更都影响系统，评估须含全生命周期成本与迁移退出方案。其余选项为何错：A项错：界面可配置，非决定因素；B项错：COTS无源码，行数无从谈起；C项错：语言流行度不决定适配与风险。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-410-5",
+      "kpSlug": "kp-410",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "软件产品线工程中“领域工程”与“应用工程”的分工是？",
+      "options": [
+        "领域工程建核心资产与可变性模型，应用工程据此派生具体产品",
+        "领域工程做单个产品",
+        "两者同时做同一产品",
+        "应用工程负责市场"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "先投资领域工程沉淀共性资产与变化点，再在应用工程中选配派生各产品，复用是系统化预先规划的，而非事后抄代码。其余选项为何错：B项错：单个产品是应用工程的产出；C项错：分工是资产生产与产品派生的上下游；D项错：应用工程是工程活动而非市场职能。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-410-6",
+      "kpSlug": "kp-410",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "构件能被插拔替换的前提是？",
+      "options": [
+        "代码写得短",
+        "接口与契约标准化：功能、协议、质量属性都有明确约定",
+        "使用同一语言",
+        "由同一团队开发"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "可替换性来自契约而非实现：接口签名、交互协议、性能与异常约定明确，新构件满足契约即可替换，内部实现可任意变化。其余选项为何错：A项错：代码长短与可替换性无关；C项错：跨语言可经标准协议互操作；D项错：不同团队按同一契约开发的构件照样可换。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-411-3",
+      "kpSlug": "kp-411",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "某公司独创的调度算法思想想获得排他保护、防止他人实施，适宜申请？",
+      "options": [
+        "软件著作权",
+        "商标",
+        "发明专利（保护技术方案）",
+        "域名"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "专利保护技术方案本身，授权后他人未经许可不得实施；著作权只保护代码表达，别人独立写出相同算法不侵权。其余选项为何错：A项错：著作权不保护思想与算法本身；B项错：商标保护商品标识；D项错：域名只是网络地址标识。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-411-4",
+      "kpSlug": "kp-411",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "商标保护的对象与核心作用是？",
+      "options": [
+        "技术方案",
+        "代码表达",
+        "商业秘密",
+        "商品/服务标识，帮助消费者区分来源"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "商标保护名称、图形等标识的识别功能，防止混淆来源；它不保护产品功能与技术，过期需续展、可长期持有。其余选项为何错：A项错：技术方案归专利保护；B项错：代码表达归著作权保护；C项错：商业秘密靠保密措施而非注册。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-411-5",
+      "kpSlug": "kp-411",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "使用Apache-2.0开源组件再分发时，合规要点是？",
+      "options": [
+        "保留许可证与版权声明、标注修改，不强制自有代码开源",
+        "必须把自有代码也开源",
+        "禁止商用",
+        "删除原作者声明"
+      ],
+      "answer": [
+        "A"
+      ],
+      "explanation": "Apache-2.0是宽松许可证：可商用、可闭源分发，但须保留LICENSE/NOTICE与版权声明并说明改动；与GPL的传染性形成对比。其余选项为何错：B项错：强制开源是GPL等著佐权许可证的要求；C项错：Apache-2.0明确允许商用；D项错：删除声明恰恰违反许可证。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-411-6",
+      "kpSlug": "kp-411",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "委托他人开发软件，合同未约定著作权归属时，按我国著作权法默认归？",
+      "options": [
+        "委托方",
+        "受托方（实际创作人）",
+        "双方共有",
+        "国家"
+      ],
+      "answer": [
+        "B"
+      ],
+      "explanation": "委托作品权利归属由合同约定，未约定或约定不明的归受托人；这正是外包开发必须在合同中写明权利归属的原因。其余选项为何错：A项错：委托方出资不自动取得著作权；C项错：默认不共有，需合同约定；D项错：与国家无关。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-406-5",
+      "kpSlug": "kp-406",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "系统上线后改一个报表字段要牵动多处代码且回归范围难定，按ISO/IEC 25010质量模型这反映哪项特性弱？",
+      "options": [
+        "性能效率",
+        "兼容性",
+        "可维护性（模块化/可分析性/可修改性）",
+        "易用性"
+      ],
+      "answer": [
+        "C"
+      ],
+      "explanation": "变更影响面大、难以定位，说明模块化与可分析性不足，属可维护性问题；架构上靠高内聚低耦合、信息隐藏改善。其余选项为何错：A项错：性能效率关注响应时间与资源利用；B项错：兼容性关注与外部系统共存互操作；D项错：易用性关注用户学习与操作。",
+      "provenance": "variant",
+      "sourceNote": "自编变式题",
+      "reviewStatus": "approved",
+      "examYear": null,
+      "examSession": null,
+      "imageRef": null
+    },
+    {
+      "contentKey": "variant-406-6",
+      "kpSlug": "kp-406",
+      "subject": "comprehensive",
+      "qtype": "single",
+      "stem": "缺陷分析发现八成线上故障源于两类根因，质量改进的正确打法是？",
+      "options": [
+        "平均用力全面整改",
+        "只增加测试人数",
+        "推迟发布",
+        "用帕累托分析聚焦少数关键根因做缺陷预防，收益最大"
+      ],
+      "answer": [
+        "D"
+      ],
+      "explanation": "缺陷分布通常服从帕累托规律：少数根因造成多数故障。先定位并预防这两类根因，比均匀投入或单纯加测更有效。其余选项为何错：A项错：平均用力稀释资源，关键根因未必解决；B项错：加测试只能发现不能预防根因；C项错：推迟发布不改变缺陷成因。",
       "provenance": "variant",
       "sourceNote": "自编变式题",
       "reviewStatus": "approved",
