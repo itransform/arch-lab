@@ -7,6 +7,8 @@ import {
   sanitizeDurationMinutes, timerLevel, type ExamSubject,
 } from './examTimer.js';
 import { useConfirm } from './ConfirmDialog.js';
+import { Select } from './Select.js';
+import { AnswerCard } from './AnswerCard.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -44,6 +46,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   const [subject, setSubject] = useState<ExamSubject>('comprehensive');
   const { confirm, dialog } = useConfirm();
   const itemsRef = useRef<HTMLDivElement>(null);
+  const [currentItem, setCurrentItem] = useState(0);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
@@ -247,11 +250,13 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {dialog}
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
-          <option value="comprehensive">综合知识（75 题）</option>
-          <option value="case">案例分析（3 题）</option>
-          <option value="essay">论文（1 题）</option>
-        </select>
+        <Select value={sim && !submitted ? sim.subject : subject} disabled={inProgress} ariaLabel="模拟考科目"
+          onChange={(v) => { setSubject(v as ExamSubject); setDurationText(null); }}
+          options={[
+            { value: 'comprehensive', label: '综合知识（75 题）' },
+            { value: 'case', label: '案例分析（3 题）' },
+            { value: 'essay', label: '论文（1 题）' },
+          ]} />
         <label className="self-score">
           时长（分钟）
           <input
@@ -298,7 +303,8 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
       {sim && (
-        <div ref={itemsRef}>
+        <div className="quiz-layout">
+        <div ref={itemsRef} className="sim-items">
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
             {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
@@ -307,7 +313,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
           {sim.items.map((item) => {
             const a = answers[item.id] ?? { selected: [], answerText: '', selfScore: '' };
             return (
-              <article key={item.id} className="panel quiz-card">
+              <article key={item.id} id={`sim-item-${item.position}`} className="panel quiz-card">
                 <div className="quiz-meta">
                   <span className="badge">第 {item.position} 题 · {item.maxScore} 分</span>
                   {submitted && item.kind === 'choice' && (
@@ -370,6 +376,33 @@ export function SimulationView({ focus }: { focus: boolean }) {
               </article>
             );
           })}
+        </div>
+        <AnswerCard
+          items={sim.items.map((item) => {
+            const a = answers[item.id];
+            const done = !!a && (a.selected.length > 0 || a.answerText.trim() !== '');
+            if (submitted && item.kind === 'choice') {
+              return { state: item.correct ? 'correct' as const : done ? 'wrong' as const : 'unanswered' as const };
+            }
+            return { state: done ? 'answered' as const : 'unanswered' as const };
+          })}
+          current={currentItem}
+          onJump={(i) => {
+            setCurrentItem(i);
+            document.getElementById(`sim-item-${sim.items[i].position}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          onSubmit={inProgress ? () => void submit() : undefined}
+          submitLabel="交卷"
+          extra={(
+            <p className="muted">
+              {sim.subject === 'comprehensive' ? '综合知识' : sim.subject === 'case' ? '案例分析' : '论文'}
+              {inProgress && Number.isFinite(leftMs) && ` · 剩余 ${formatRemaining(leftMs)}`}
+              {submitted && ' · 已交卷（只读）'}
+              {sim.status === 'abandoned' && ' · 已放弃（只读）'}
+            </p>
+          )}
+        />
         </div>
       )}
       {history.length > 0 && (
@@ -639,14 +672,13 @@ export function EssayView({ focus }: { focus: boolean }) {
       <div className="panel">
         <h3>写作</h3>
         <div className="toolbar">
-          <select value={essayForm.topic} onChange={(e) => setEssayForm({ ...essayForm, topic: e.target.value })}>
-            <option value="">选择论文题目</option>
-            {topics.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select value={essayForm.projectCardId} onChange={(e) => setEssayForm({ ...essayForm, projectCardId: e.target.value })}>
-            <option value="">关联项目卡（可选）</option>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
+          <Select value={essayForm.topic} ariaLabel="论文题目" placeholder="选择论文题目"
+            onChange={(v) => setEssayForm({ ...essayForm, topic: v })}
+            options={[{ value: '', label: '选择论文题目' }, ...topics.map((t) => ({ value: t, label: t }))]} />
+          <Select value={essayForm.projectCardId} ariaLabel="关联项目卡" placeholder="关联项目卡（可选）"
+            onChange={(v) => setEssayForm({ ...essayForm, projectCardId: v })}
+            options={[{ value: '', label: '关联项目卡（可选）' },
+              ...cards.map((c) => ({ value: String(c.id), label: c.title }))]} />
           <input
             placeholder="论文标题" value={essayForm.title}
             onChange={(e) => setEssayForm({ ...essayForm, title: e.target.value })}

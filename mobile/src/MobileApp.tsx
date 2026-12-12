@@ -33,7 +33,7 @@ interface QuizQuestion {
   badge: { text: string; unverified: boolean };
 }
 interface AnswerResult {
-  correct: boolean; answer: string[]; explanation: string; queuedForReview: boolean;
+  correct: boolean; answer: string[]; explanation: string; sourceNote?: string; queuedForReview: boolean;
   structured?: { point: string; principle: string; correctWhy: string; wrongWhy: string[]; confusion: string; variantHint: string };
 }
 interface QuizSession {
@@ -147,6 +147,8 @@ export default function MobileApp() {
   useEffect(() => {
     if (!isNative()) return;
     const handle = CapacitorApp.addListener('backButton', () => {
+      const closeDrawer = (window as unknown as { __archlabCloseDrawer?: () => boolean }).__archlabCloseDrawer;
+      if (closeDrawer?.()) return;
       if (viewRef.current !== 'today') setView('today');
       else void CapacitorApp.exitApp();
     });
@@ -421,6 +423,39 @@ function TodayView({
 }
 
 // ------------------------------------------------------------------ 刷题
+
+/** 自有下拉（与 PC 同风格，替代原生 select，触控 ≥48px）。 */
+function MobileSelect({ value, options, onChange, ariaLabel }: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value);
+  return (
+    <div className="m-select-wrap">
+      <button type="button" className="m-select-btn" aria-haspopup="listbox" aria-expanded={open}
+        aria-label={ariaLabel} onClick={() => setOpen((v) => !v)}>
+        <span>{selected?.label ?? value}</span><span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <ul className="m-select-list" role="listbox" aria-label={ariaLabel}>
+          {options.map((o) => (
+            <li key={o.value}>
+              <button type="button" role="option" aria-selected={o.value === value}
+                className={o.value === value ? 'm-select-item selected' : 'm-select-item'}
+                onClick={() => { onChange(o.value); setOpen(false); }}>
+                {o.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function QuizView({
   api, serverUrl, user, onUnauthorized,
 }: {
@@ -441,6 +476,7 @@ function QuizView({
   const [flagReason, setFlagReason] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState<number | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   const [diagramUrl, setDiagramUrl] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
@@ -480,6 +516,14 @@ function QuizView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const w = window as unknown as { __archlabCloseDrawer?: () => boolean };
+    w.__archlabCloseDrawer = () => {
+      if (cardOpen) { setCardOpen(false); return true; }
+      return false;
+    };
+    return () => { w.__archlabCloseDrawer = undefined; };
+  }, [cardOpen]);
   const question = session?.questions[session.index];
   const result = question ? session?.results[question.id] : undefined;
   const selected = question ? (session?.selected[question.id] ?? []) : [];
@@ -679,12 +723,9 @@ function QuizView({
           ))}
         </div>
         {mode === 'domain' && (
-          <select className="m-select" value={domainSlug} onChange={(e) => setDomainSlug(e.target.value)}>
-            <option value="">全部知识域</option>
-            {domains.map((d) => (
-              <option key={d.slug} value={d.slug}>{d.name}（{d.question_count} 题）</option>
-            ))}
-          </select>
+          <MobileSelect value={domainSlug} ariaLabel="知识域" onChange={setDomainSlug}
+            options={[{ value: '', label: '全部知识域' },
+              ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
         )}
         {mode === 'variant' && !kp && (
           <p className="m-muted">从今日页点击薄弱知识点进入该知识点变式；未选择时出全部变式题。</p>
@@ -817,6 +858,12 @@ function QuizView({
               {result.structured.confusion && <p><strong>易混点：</strong>{result.structured.confusion}</p>}
             </div>
           ) : <p>{result.explanation}</p>}
+          {result.sourceNote && (
+            <p className="m-muted">
+              {result.sourceNote.includes('AI 辅助待审核') && <span className="m-badge warn">解析 AI 辅助待审核</span>}{' '}
+              来源：{result.sourceNote}
+            </p>
+          )}
           <div className="m-actions">
             <button className="m-ghost" disabled={busy} onClick={() => void aiCall('explain')}>AI 解析</button>
             {!result.correct && (
@@ -840,6 +887,52 @@ function QuizView({
               {session.index + 1 >= session.questions.length ? '查看小结' : '下一题'}
             </button>
           )}
+        </div>
+      )}
+      <div className="m-answer-bar">
+        <span>已答 {answeredCount}/{session.questions.length}</span>
+        <div className="m-answer-progress"><span style={{ width: `${(answeredCount / session.questions.length) * 100}%` }} /></div>
+        <button className="m-ghost" onClick={() => setCardOpen(true)}>答题卡</button>
+      </div>
+      {cardOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setCardOpen(false)}>
+          <div className="m-drawer" role="dialog" aria-modal="true" aria-label="答题卡"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="m-row">
+              <strong>答题卡</strong>
+              <span className="m-muted">已答 {answeredCount}/{session.questions.length}</span>
+              <button className="m-ghost" onClick={() => setCardOpen(false)}>关闭</button>
+            </div>
+            <div className="m-answer-grid">
+              {session.questions.map((q, i) => {
+                const r = session.results[q.id];
+                const done = (session.selected[q.id]?.length ?? 0) > 0;
+                const state = examMode && !session.submitted
+                  ? (done ? 'answered' : 'unanswered')
+                  : r ? (r.correct ? 'correct' : 'wrong') : done && session.submitted ? 'wrong' : 'unanswered';
+                const label = state === 'answered' ? '已答' : state === 'correct' ? '答对' : state === 'wrong' ? '答错' : '未答';
+                return (
+                  <button key={q.id} type="button"
+                    className={`m-answer-cell ${state}${i === session.index ? ' current' : ''}`}
+                    aria-label={`第 ${i + 1} 题，${label}${q.bookmarked ? '，已收藏' : ''}`}
+                    aria-current={i === session.index ? 'true' : undefined}
+                    onClick={() => { void persist({ ...session, index: i }); setCardOpen(false); }}>
+                    {i + 1}
+                    {(state === 'answered' || state === 'correct') && <span className="m-answer-mark">✓</span>}
+                    {state === 'wrong' && <span className="m-answer-mark">✗</span>}
+                    {q.bookmarked && <span className="m-answer-bookmark">★</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="m-muted">未答 · 已答✓ · 答对 · 答错✗ · ★收藏</p>
+            {examMode && !session.submitted && (
+              <button className="m-primary m-block" disabled={busy}
+                onClick={() => { setCardOpen(false); void submitBatch(); }}>
+                交卷（已答 {answeredCount}/{session.questions.length}）
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>
