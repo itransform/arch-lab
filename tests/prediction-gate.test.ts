@@ -73,3 +73,30 @@ describe('预测门槛集成行为', () => {
     expect(quizOverview(db, user.id).weakTop5).toEqual([]);
   });
 });
+
+describe('覆盖域不足与模拟解锁', () => {
+  it('30题但覆盖域<5不解锁；1次模拟解锁', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const user = createUser(db, { username: 'gate2', password: 'password-1', role: 'member' });
+    const rows = db.prepare(
+      `SELECT q.id FROM questions q JOIN knowledge_points kp ON kp.id = q.kp_id
+       WHERE q.review_status = 'approved' AND kp.domain_id = (
+         SELECT domain_id FROM knowledge_points GROUP BY domain_id
+         ORDER BY COUNT(*) DESC LIMIT 1)
+       LIMIT 30`,
+    ).all() as { id: number }[];
+    const insert = db.prepare(
+      "INSERT INTO attempts (user_id, question_id, selected_json, correct) VALUES (?, ?, '[]', 1)",
+    );
+    for (const r of rows) insert.run(user.id, r.id);
+    const before = predictScores(db, user.id).subjects[0];
+    expect(rows.length).toBe(30);
+    expect(before.score).toBeNull();
+    db.prepare(
+      "INSERT INTO simulations (user_id, subject, status, score, max_score) VALUES (?, 'comprehensive', 'submitted', 50, 75)",
+    ).run(user.id);
+    const after = predictScores(db, user.id).subjects[0];
+    expect(after.score).not.toBeNull();
+  });
+});
