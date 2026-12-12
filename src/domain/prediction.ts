@@ -181,7 +181,7 @@ export function predictScores(db: Db, userId: number) {
     comprehensiveComponents.push({
       key: 'mastery', label: '知识点掌握度',
       score: avgMastery * (0.5 + 0.5 * coverage) * FULL_SCORE,
-      weight: 0.2, sampleSize: masteryValues.length * 3,
+      weight: 0.2, sampleSize: 1,
     });
   }
   const compSim = simComponent(db, userId, 'comprehensive', 0.3);
@@ -229,7 +229,7 @@ export function predictScores(db: Db, userId: number) {
   if (avgMastery !== null && caseComponents.length > 0) {
     caseComponents.push({
       key: 'mastery', label: '知识点掌握度',
-      score: avgMastery * FULL_SCORE, weight: 0.15, sampleSize: masteryValues.length * 2,
+      score: avgMastery * FULL_SCORE, weight: 0.15, sampleSize: 1,
     });
   }
   const casePrediction = !(drills.length >= 3 || caseSim)
