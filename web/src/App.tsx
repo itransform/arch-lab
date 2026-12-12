@@ -5,6 +5,18 @@ import { api, pct } from './api.js';
 import { CaseView, EssayView, PapersView, SimulationView } from './ExamViews.js';
 import { BankView, ImportView, ProgressView, ReviewView } from './AdminViews.js';
 import { AiSettingsView, GrowthView, InsightView, PredictionCard, type Prediction } from './AiViews.js';
+import { NavIcon, type IconName } from './icons.js';
+
+type ThemePref = 'light' | 'dark' | 'system';
+const THEME_KEY = 'archlab-theme';
+function loadThemePref(): ThemePref {
+  const saved = localStorage.getItem(THEME_KEY);
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+}
+function resolveTheme(pref: ThemePref): 'light' | 'dark' {
+  if (pref !== 'system') return pref;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 interface User { id: number; username: string; displayName: string; role: 'admin' | 'member' }
 interface QuizQuestion {
@@ -482,6 +494,7 @@ export default function App() {
   const [form, setForm] = useState({ username: '', password: '', inviteCode: '' });
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [navOpen, setNavOpen] = useState(false);
+  const [themePref, setThemePref] = useState<ThemePref>(loadThemePref);
   const [search, setSearch] = useState('');
 
   const refresh = useCallback(async () => {
@@ -495,6 +508,15 @@ export default function App() {
     } catch { setUser(null); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    localStorage.setItem(THEME_KEY, themePref);
+    const apply = () => { document.documentElement.dataset.theme = resolveTheme(themePref); };
+    apply();
+    if (themePref !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [themePref]);
   useEffect(() => {
     document.title = focus ? '学习笔记' : '架构师学习台 · ArchLab';
     localStorage.setItem('archlab-focus', focus ? '1' : '0');
@@ -557,31 +579,31 @@ export default function App() {
     );
   }
 
-  interface NavItem { view: View; label: string; icon: string }
+  interface NavItem { view: View; label: string; icon: IconName }
   const navGroups: { title: string; items: NavItem[] }[] = [
     {
       title: '学习',
       items: [
-        { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: '◈' },
-        { view: 'quiz', label: '刷题', icon: '✎' },
-        { view: 'knowledge', label: '知识精讲', icon: '❧' },
-        { view: 'cards', label: '记忆卡', icon: '▤' },
+        { view: 'dashboard', label: focus ? '概览' : '今日学习', icon: 'dashboard' },
+        { view: 'quiz', label: '刷题', icon: 'quiz' },
+        { view: 'knowledge', label: '知识精讲', icon: 'knowledge' },
+        { view: 'cards', label: '记忆卡', icon: 'cards' },
       ],
     },
     {
       title: '考试',
       items: [
-        { view: 'simulation', label: '全真模拟', icon: '◷' },
-        { view: 'case', label: '案例演练', icon: '▦' },
-        { view: 'essay', label: '论文', icon: '¶' },
-        { view: 'papers', label: '真题卷', icon: '▥' },
+        { view: 'simulation', label: '全真模拟', icon: 'simulation' },
+        { view: 'case', label: '案例演练', icon: 'case' },
+        { view: 'essay', label: '论文', icon: 'essay' },
+        { view: 'papers', label: '真题卷', icon: 'papers' },
       ],
     },
     {
       title: '分析',
       items: [
-        { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: '✦' },
-        ...(!focus ? [{ view: 'growth' as View, label: '成长成就', icon: '❀' }] : []),
+        { view: 'insight', label: focus ? '辅导' : 'AI 辅导', icon: 'insight' },
+        ...(!focus ? [{ view: 'growth' as View, label: '成长成就', icon: 'growth' as IconName }] : []),
       ],
     },
     ...(!focus
@@ -590,14 +612,14 @@ export default function App() {
           items: [
             ...(user.role === 'admin'
               ? [
-                  { view: 'bank' as View, label: '题库', icon: '▧' },
-                  { view: 'import' as View, label: '导入', icon: '⇥' },
-                  { view: 'review' as View, label: '审核', icon: '✓' },
-                  { view: 'aisettings' as View, label: 'AI 设置', icon: '⚙' },
+                  { view: 'bank' as View, label: '题库', icon: 'bank' as IconName },
+                  { view: 'import' as View, label: '导入', icon: 'import' as IconName },
+                  { view: 'review' as View, label: '审核', icon: 'review' as IconName },
+                  { view: 'aisettings' as View, label: 'AI 设置', icon: 'aisettings' as IconName },
                 ]
               : []),
-            { view: 'progress' as View, label: '我的进度', icon: '↗' },
-            { view: 'about' as View, label: '关于', icon: 'ℹ' },
+            { view: 'progress' as View, label: '我的进度', icon: 'progress' as IconName },
+            { view: 'about' as View, label: '关于', icon: 'about' as IconName },
           ],
         }]
       : []),
@@ -626,7 +648,7 @@ export default function App() {
                   aria-current={view === item.view ? 'page' : undefined}
                   onClick={() => go(item.view)}
                 >
-                  <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="nav-icon"><NavIcon name={item.icon} /></span>
                   {item.label}
                 </button>
               ))}
@@ -637,13 +659,31 @@ export default function App() {
           {!focus && (
             <div className="who">{user.displayName || user.username}（{user.role === 'admin' ? '管理员' : '成员'}）</div>
           )}
+          <div className="theme-switch" role="group" aria-label="外观主题">
+            {([
+              { pref: 'light', label: '浅色', icon: 'sun' },
+              { pref: 'dark', label: '深色', icon: 'moon' },
+              { pref: 'system', label: '跟随系统', icon: 'monitor' },
+            ] as { pref: ThemePref; label: string; icon: IconName }[]).map((option) => (
+              <button
+                key={option.pref}
+                className={themePref === option.pref ? 'theme-option active' : 'theme-option'}
+                aria-pressed={themePref === option.pref}
+                title={option.label}
+                onClick={() => setThemePref(option.pref)}
+              >
+                <NavIcon name={option.icon} />
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
           <button className="nav" onClick={() => void toggleFocus()}>
-            <span className="nav-icon" aria-hidden="true">◎</span>
+            <span className="nav-icon"><NavIcon name="focus" /></span>
             {focus ? '退出专注模式' : '专注模式'}
           </button>
           {!focus && (
             <button className="nav" onClick={() => void logout()}>
-              <span className="nav-icon" aria-hidden="true">⇤</span>
+              <span className="nav-icon"><NavIcon name="logout" /></span>
               退出登录
             </button>
           )}
@@ -651,7 +691,7 @@ export default function App() {
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <button className="ghost small menu-button" aria-label="打开导航" onClick={() => setNavOpen(true)}>☰</button>
+          <button className="ghost small menu-button" aria-label="打开导航" onClick={() => setNavOpen(true)}><NavIcon name="menu" /></button>
           <div className="breadcrumb">
             {current && <span className="crumb-group">{current.group} / </span>}
             {current?.label ?? '学习笔记'}

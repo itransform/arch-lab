@@ -104,10 +104,17 @@ export function registerAiRoutes(
     return c.json({ ok: true });
   });
   app.post('/api/admin/llm-providers/:id/activate', requireAdmin, (c) => {
-    if (!activateProvider(db, Number(c.req.param('id')))) {
+    const id = Number(c.req.param('id'));
+    if (!activateProvider(db, id)) {
       return c.json({ error: 'not_found' }, 404);
     }
-    return c.json({ ok: true, providers: listProviders(db, aiOptions) });
+    const providers = listProviders(db, aiOptions);
+    const active = providers.find((p) => p.id === id);
+    // 无 Key 激活后仍是 Mock 演示模式,必须明说,免得管理员以为已接入真实模型。
+    const message = active && !active.hasKey
+      ? `已激活「${active.name}」，但尚未填写 API Key，AI 功能仍为演示（Mock）模式，填好 Key 后才走真实模型。`
+      : undefined;
+    return c.json({ ok: true, providers, ...(message ? { message } : {}) });
   });
   app.post('/api/admin/llm-providers/:id/test', requireAdmin, async (c) => {
     const result = await testProvider(db, Number(c.req.param('id')), aiOptions);

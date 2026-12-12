@@ -1,7 +1,11 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, pct } from './api.js';
+import {
+  formatRemaining, isExpired, parseStartedAt, remainingMs, resolveDurations,
+  sanitizeDurationMinutes, timerLevel, type ExamSubject,
+} from './examTimer.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -15,7 +19,8 @@ interface SimItem {
   answer?: string[]; explanation?: string; score?: number; correct?: boolean | null;
 }
 interface Simulation {
-  id: number; subject: string; subjectLabel: string; title: string; status: string;
+  id: number; subject: ExamSubject; subjectLabel: string; title: string; status: string;
+  startedAt: string;
   score: number | null; maxScore: number; correctCount: number | null;
   questionCount: number; degradedReason: string | null; items: SimItem[];
 }
@@ -24,19 +29,84 @@ interface SimSummary {
   maxScore: number; questionCount: number; startedAt: string;
 }
 
+const DURATIONS_KEY = 'archlab-exam-durations';
+const ACTIVE_SIM_KEY = 'archlab-exam-active';
+const timerKey = (simId: number) => `archlab-exam-timer-${simId}`;
+
+function loadDurations(): Record<ExamSubject, number> {
+  try {
+    return resolveDurations(JSON.parse(localStorage.getItem(DURATIONS_KEY) ?? 'null'));
+  } catch { return resolveDurations(null); }
+}
+
 export function SimulationView({ focus }: { focus: boolean }) {
-  const [subject, setSubject] = useState('comprehensive');
+  const [subject, setSubject] = useState<ExamSubject>('comprehensive');
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  // 计时：时长配置存 localStorage；开考时把本卷时长快照下来，
+  // 之后改配置不影响进行中的试卷（防中途改时长续命）。
+  const [durations, setDurations] = useState<Record<ExamSubject, number>>(loadDurations);
+  const [durationText, setDurationText] = useState<string | null>(null);
+  const [activeDuration, setActiveDuration] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [timerNotice, setTimerNotice] = useState('');
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const warnedRef = useRef<{ simId: number; level: string }>({ simId: 0, level: 'normal' });
+  const autoSubmittedRef = useRef(0);
 
   const refreshHistory = useCallback(async () => {
     const data = await api<{ simulations: SimSummary[] }>('/api/simulations');
     setHistory(data.simulations);
   }, []);
-  useEffect(() => { void refreshHistory(); }, [refreshHistory]);
+
+  const adopt = useCallback((simulation: Simulation, configured: Record<ExamSubject, number>) => {
+    setSim(simulation);
+    setAnswers(Object.fromEntries(simulation.items.map((i) => [
+      i.id,
+      {
+        selected: i.selected, answerText: i.answerText,
+        selfScore: i.selfScore === null ? '' : String(i.selfScore),
+      },
+    ])));
+    warnedRef.current = { simId: simulation.id, level: 'normal' };
+    setTimerNotice('');
+    if (simulation.status === 'in_progress') {
+      // 刷新恢复：剩余时间以服务端开考时间戳推导；时长优先取开考快照，
+      // 无快照（旧卷/换设备）时用当前配置时长。
+      const snapshot = Number(localStorage.getItem(timerKey(simulation.id)));
+      const minutes = Number.isFinite(snapshot) && snapshot > 0
+        ? sanitizeDurationMinutes(snapshot, configured[simulation.subject])
+        : configured[simulation.subject];
+      localStorage.setItem(timerKey(simulation.id), String(minutes));
+      localStorage.setItem(ACTIVE_SIM_KEY, String(simulation.id));
+      setActiveDuration(minutes);
+      setNow(Date.now());
+    } else {
+      setActiveDuration(null);
+      localStorage.removeItem(timerKey(simulation.id));
+      if (localStorage.getItem(ACTIVE_SIM_KEY) === String(simulation.id)) {
+        localStorage.removeItem(ACTIVE_SIM_KEY);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshHistory();
+    // 刷新页面后自动恢复进行中的模拟考（含剩余时间与已存草稿）。
+    const activeId = Number(localStorage.getItem(ACTIVE_SIM_KEY));
+    if (Number.isFinite(activeId) && activeId > 0) {
+      void api<{ simulation: Simulation }>(`/api/simulations/${activeId}`)
+        .then((data) => {
+          if (data.simulation.status === 'in_progress') adopt(data.simulation, loadDurations());
+          else localStorage.removeItem(ACTIVE_SIM_KEY);
+        })
+        .catch(() => localStorage.removeItem(ACTIVE_SIM_KEY));
+    }
+  }, [refreshHistory, adopt]);
 
   const start = async () => {
     setError(''); setMsg('');
@@ -44,25 +114,16 @@ export function SimulationView({ focus }: { focus: boolean }) {
       const data = await api<{ simulation: Simulation }>('/api/simulations', {
         method: 'POST', body: JSON.stringify({ subject }),
       });
-      setSim(data.simulation);
-      setAnswers(Object.fromEntries(data.simulation.items.map((i) => [
-        i.id, { selected: i.selected, answerText: i.answerText, selfScore: '' },
-      ])));
+      localStorage.setItem(timerKey(data.simulation.id), String(durations[subject]));
+      adopt(data.simulation, durations);
     } catch (err) { setError(err instanceof Error ? err.message : '开考失败'); }
   };
   const open = async (id: number) => {
     const data = await api<{ simulation: Simulation }>(`/api/simulations/${id}`);
-    setSim(data.simulation);
-    setAnswers(Object.fromEntries(data.simulation.items.map((i) => [
-      i.id,
-      {
-        selected: i.selected, answerText: i.answerText,
-        selfScore: i.selfScore === null ? '' : String(i.selfScore),
-      },
-    ])));
+    adopt(data.simulation, durations);
   };
-  const payload = () =>
-    Object.entries(answers).map(([itemId, a]) => ({
+  const payloadFrom = (source: typeof answers) =>
+    Object.entries(source).map(([itemId, a]) => ({
       itemId: Number(itemId),
       selected: a.selected,
       answerText: a.answerText,
@@ -72,23 +133,90 @@ export function SimulationView({ focus }: { focus: boolean }) {
     if (!sim) return;
     try {
       await api(`/api/simulations/${sim.id}/answers`, {
-        method: 'PUT', body: JSON.stringify({ answers: payload() }),
+        method: 'PUT', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
       });
       setMsg('草稿已保存，可分段继续作答。');
     } catch (err) { setError(err instanceof Error ? err.message : '保存失败'); }
   };
+  const doSubmit = useCallback(async (target: Simulation, auto: boolean) => {
+    try {
+      const data = await api<{ simulation: Simulation }>(`/api/simulations/${target.id}/submit`, {
+        method: 'POST', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
+      });
+      adopt(data.simulation, loadDurations());
+      setTimerNotice('');
+      setMsg(auto
+        ? `考试时间到，已自动交卷（未答题目按空答计）：${data.simulation.score} / ${data.simulation.maxScore} 分。`
+        : `已交卷：${data.simulation.score} / ${data.simulation.maxScore} 分。`);
+      void refreshHistory();
+    } catch (err) {
+      // 自动交卷失败（如已在别处交卷）不反复重试，提示手动处理。
+      setError(err instanceof Error ? err.message : '交卷失败');
+    }
+  }, [adopt, refreshHistory]);
   const submit = async () => {
     if (!sim || !window.confirm('确认交卷？交卷后不可修改，将揭示答案与解析。')) return;
-    try {
-      const data = await api<{ simulation: Simulation }>(`/api/simulations/${sim.id}/submit`, {
-        method: 'POST', body: JSON.stringify({ answers: payload() }),
-      });
-      setSim(data.simulation);
-      setMsg(`已交卷：${data.simulation.score} / ${data.simulation.maxScore} 分。`);
-      void refreshHistory();
-    } catch (err) { setError(err instanceof Error ? err.message : '交卷失败'); }
+    await doSubmit(sim, false);
   };
+
   const submitted = sim?.status === 'submitted';
+  const startedAtMs = sim ? parseStartedAt(sim.startedAt) : Number.NaN;
+  const leftMs = sim && !submitted && activeDuration !== null
+    ? remainingMs(startedAtMs, activeDuration, now)
+    : Number.NaN;
+  const level = timerLevel(leftMs);
+
+  // 每秒刷新倒计时；剩余时间始终由开考时间戳推导，切后台/刷新不漂移。
+  useEffect(() => {
+    if (!sim || submitted || activeDuration === null) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [sim?.id, submitted, activeDuration]);
+
+  // 剩 15 / 5 分钟各提醒一次；超时自动交卷（走现有交卷接口，未答按空答，
+  // 服务端判分与防重复交卷逻辑不变）。
+  useEffect(() => {
+    if (!sim || submitted || activeDuration === null || !Number.isFinite(leftMs)) return;
+    if (isExpired(startedAtMs, activeDuration, now)) {
+      if (autoSubmittedRef.current !== sim.id) {
+        autoSubmittedRef.current = sim.id;
+        setTimerNotice('考试时间到，正在自动交卷…');
+        void doSubmit(sim, true);
+      }
+      return;
+    }
+    if ((level === 'warning' || level === 'critical') && warnedRef.current.level !== level) {
+      // 直接跳进 critical（如刷新时只剩 3 分钟）只报 critical，不补报 warning。
+      warnedRef.current = { simId: sim.id, level };
+      setTimerNotice(level === 'critical'
+        ? '剩余时间不足 5 分钟，请尽快收尾交卷。'
+        : '剩余时间不足 15 分钟，请注意答题节奏。');
+    }
+  }, [sim, submitted, activeDuration, leftMs, level, startedAtMs, now, doSubmit]);
+
+  // 进行中每 30 秒静默存草稿，刷新恢复时不丢作答；失败不打扰，下轮重试。
+  useEffect(() => {
+    if (!sim || submitted) return;
+    const timer = window.setInterval(() => {
+      void api(`/api/simulations/${sim.id}/answers`, {
+        method: 'PUT', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
+      }).catch(() => { /* 静默 */ });
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [sim?.id, submitted]);
+
+  const changeDuration = (value: string) => {
+    setDurationText(value);
+    if (value.trim() === '') return; // 允许清空重输，失焦时回退到已保存值
+    const next = {
+      ...durations,
+      [subject]: sanitizeDurationMinutes(value, durations[subject]),
+    };
+    setDurations(next);
+    localStorage.setItem(DURATIONS_KEY, JSON.stringify(next));
+  };
+
   const answeredCount = sim
     ? sim.items.filter((i) => {
         const a = answers[i.id];
@@ -100,20 +228,43 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {!focus && <h2>全真模拟</h2>}
       <div className="toolbar">
-        <select value={subject} onChange={(e) => setSubject(e.target.value)}>
+        <select value={subject} onChange={(e) => { setSubject(e.target.value as ExamSubject); setDurationText(null); }}>
           <option value="comprehensive">综合知识（75 题）</option>
           <option value="case">案例分析（3 题）</option>
           <option value="essay">论文（1 题）</option>
         </select>
+        <label className="self-score">
+          时长（分钟）
+          <input
+            type="number" min={1} max={600} value={durationText ?? durations[subject]}
+            onChange={(e) => changeDuration(e.target.value)}
+            onBlur={() => setDurationText(null)}
+            aria-label="模拟考时长（分钟）"
+          />
+        </label>
         <button onClick={() => void start()}>开始模拟考</button>
         {sim && !submitted && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
             <button onClick={() => void submit()}>交卷</button>
             <span className="muted">已答 {answeredCount}/{sim.questionCount}</span>
+            {Number.isFinite(leftMs) && (
+              <span
+                className={`exam-timer ${level}`}
+                role="timer"
+                aria-label={`剩余时间 ${formatRemaining(leftMs)}`}
+              >
+                剩余 {formatRemaining(leftMs)}
+              </span>
+            )}
           </>
         )}
       </div>
+      {timerNotice && !submitted && (
+        <p className={level === 'critical' || level === 'expired' ? 'error' : 'hint'} role="alert">
+          {timerNotice}
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
@@ -121,6 +272,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
         <div>
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
+            {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
             {submitted && ` · 得分 ${sim.score}${sim.correctCount !== null ? ` · 答对 ${sim.correctCount} 题` : ''}`}
           </p>
           {sim.items.map((item) => {

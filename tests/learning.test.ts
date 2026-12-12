@@ -69,7 +69,7 @@ describe('内容包种子导入', () => {
       points: 45,
       lessons: 45,
       prerequisites: 49,
-      questions: 676,
+      questions: 796,
       pastExamQuestions: 526,
       cases: 6,
     });
@@ -226,7 +226,7 @@ describe('API 冒烟', () => {
       totalLessons: number;
     };
     expect(dash.attemptsTotal).toBe(1);
-    expect(dash.approvedQuestions).toBe(662); // 150 变式 + 512 已审核真题
+    expect(dash.approvedQuestions).toBe(782); // 270 变式 + 512 已审核真题
     expect(dash.totalLessons).toBe(45);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);
