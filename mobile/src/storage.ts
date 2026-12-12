@@ -6,7 +6,7 @@ import { Preferences } from '@capacitor/preferences';
 /**
  * 安卓端本地存储分工：
  * - 移动令牌只进原生安全存储插件（Android Keystore 加密，见
- *   android/app/src/main/java/com/lutao/archlab/SecureStorePlugin.java），
+ *   android/app/src/main/java/com/archlab/app/SecureStorePlugin.java），
  *   不落 localStorage/Preferences 明文；
  * - 服务器地址、主题、低调模式、本轮断点、今日缓存等非秘密数据走
  *   Capacitor Preferences（覆盖升级保留，卸载清除）。

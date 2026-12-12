@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">ArchLab</string>
     <string name="title_activity_main">ArchLab</string>
-    <string name="package_name">com.lutao.archlab</string>
-    <string name="custom_url_scheme">com.lutao.archlab</string>
+    <string name="package_name">com.archlab.app</string>
+    <string name="custom_url_scheme">com.archlab.app</string>
 </resources>
