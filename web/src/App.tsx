@@ -98,6 +98,10 @@ const ROUTE_VIEW: Record<string, View> = Object.fromEntries(
 );
 ROUTE_VIEW['#/settings/ai'] = 'settings';
 ROUTE_VIEW['#/settings/users'] = 'settings';
+function hashQuery(): URLSearchParams {
+  const q = window.location.hash.split('?')[1] ?? '';
+  return new URLSearchParams(q);
+}
 function viewFromHash(): View {
   const hash = window.location.hash.split('?')[0];
   if (hash.startsWith('#/lessons/')) return 'knowledge';
@@ -108,7 +112,8 @@ function viewFromHash(): View {
 function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
-  const [mode, setMode] = useState(initialMode ?? (initialKp ? 'kp' : 'mixed'));
+  const [mode, setModeState] = useState(initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
+  const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [quizCount, setQuizCount] = useState('10');
@@ -572,7 +577,8 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const openLesson = async (slug: string) => {
+  useEffect(() => { const slug = window.location.hash.match(/^#\/lessons\/(.+)$/)?.[1]; if (slug) void openLesson(decodeURIComponent(slug.split('?')[0])); }, []);
+  const openLesson = async (slug: string) => { window.location.hash = `#/lessons/${slug}`;
     const data = await api<{ lesson: Lesson }>(`/api/lessons/${slug}`);
     setLesson(data.lesson); setStudiedMsg('');
   };
