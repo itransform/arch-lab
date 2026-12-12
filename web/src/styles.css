@@ -213,8 +213,8 @@ button.nav.active .nav-icon { color: var(--accent-ink); }
 .header-actions button { background: var(--surface); color: var(--accent); border-color: var(--border-strong); padding: 7px 14px; font-size: 13px; }
 .header-actions button:hover:not(:disabled) { background: var(--accent-soft); }
 .menu-button { display: none; }
-.content { width: 100%; max-width: 1020px; margin: 0 auto; padding: 28px 32px 48px; flex: 1; }
-footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 1020px; margin: 0 auto; width: 100%; }
+.content { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 48px; flex: 1; }
+footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 1760px; margin: 0 auto; width: 100%; }
 
 /* ---------- 通用卡片与布局 ---------- */
 .panel, .card {
