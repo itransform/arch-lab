@@ -522,4 +522,13 @@ CREATE TABLE migration_records (
 );
 `,
   },
+  {
+    version: 7,
+    name: 'lesson-source-essay-outline',
+    sql: `
+-- 热点精讲扩展：精讲卡来源标注与论文提纲素材（增量列，旧数据默认空串）。
+ALTER TABLE lessons ADD COLUMN source_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE lessons ADD COLUMN essay_outline_md TEXT NOT NULL DEFAULT '';
+`,
+  },
 ];

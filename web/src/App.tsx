@@ -34,6 +34,7 @@ interface Lesson {
   slug: string; name: string; domainName: string; stage: number; title: string;
   definition: string; why: string; examFocus: string; pitfalls: string; mnemonic: string;
   diagramRef: string | null; diagramCaption: string; studyCount: number;
+  sourceNote?: string; essayOutline?: string;
   prerequisites: { slug: string; name: string }[];
 }
 interface ReviewCard {
@@ -323,6 +324,13 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
           <h3>易混对比</h3>
           <ul>{lesson.pitfalls.split('；').filter(Boolean).map((item) => <li key={item}>{item.replace('|', '：')}</li>)}</ul>
           <p className="mnemonic">口诀：{lesson.mnemonic}</p>
+          {lesson.sourceNote && <p className="muted">来源标注：{lesson.sourceNote}</p>}
+          {lesson.essayOutline && (
+            <>
+              <h3>论文提纲素材（自编）</h3>
+              {lesson.essayOutline.split('\n').filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
+            </>
+          )}
           {lesson.prerequisites.length > 0 && (
             <p className="muted">前置知识：{lesson.prerequisites.map((p) => p.name).join('、')}</p>
           )}
