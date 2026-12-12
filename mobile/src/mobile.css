@@ -47,7 +47,7 @@ h2 { font-size: 19px; margin: 22px 0 10px; font-weight: 600; line-height: 1.4; }
 }
 .m-tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--surface); border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -125,7 +125,7 @@ h2 { font-size: 19px; margin: 22px 0 10px; font-weight: 600; line-height: 1.4; }
 .m-result.bad { background: var(--danger-soft); }
 .m-ai, .m-card-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 10px 0; }
 .m-card-text.back { border-top: 1px dashed var(--border); padding-top: 12px; }
-.m-grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.m-grade-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .m-grade-row button {
   background: var(--accent); color: var(--accent-ink); border: none;
   border-radius: 10px; padding: 12px 4px; font-weight: 700;
