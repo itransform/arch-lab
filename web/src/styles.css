@@ -255,7 +255,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 
   background: var(--surface-2);
 }
 .skeleton {
-  border-radius: var(--radius); min-height: 120px;
+  border-radius: var(--radius); min-height: 0;
   background: linear-gradient(100deg, var(--skeleton-a) 40%, var(--skeleton-b) 50%, var(--skeleton-a) 60%);
   background-size: 200% 100%; animation: skeleton 1.4s infinite;
 }
@@ -590,3 +590,6 @@ figure figcaption { font-size: 13px; color: var(--muted); text-align: center; ma
 .manual-card input, .manual-card textarea, .manual-card button { max-width: 720px; }
 .sim-card { padding: 16px; }
 .prediction-item { padding: 12px; }
+
+footer { text-align: left; }
+.lesson-grid article { display: flex; flex-direction: column; }
