@@ -943,6 +943,7 @@ const SUBJECT_META = {
       ['进阶', '高频×薄弱交叉点专项刷题，正确率稳定后再扩到中频域。'],
       ['冲刺', '整卷模拟限时，低频域只做取舍复盘，不再开新坑。'],
     ],
+    freqTitle: '考频洞察（综合域）', freqItems: null,
     selfTest: '速记自测：合上精讲，口述本域三个易混概念的区别，说不清的点专项刷题。',
   },
   case: {
@@ -952,6 +953,7 @@ const SUBJECT_META = {
       ['进阶', '按方向演练（架构风格、质量属性、数据与集成），每题写满要点再看解析。'],
       ['冲刺', '整套案例限时，练答题模板自测：要点先行、结合题干、量化指标。'],
     ],
+    freqTitle: '案例方向梯队', freqItems: ['架构风格与质量属性（常考方向）','数据架构与集成','微服务与云原生','安全与可靠性'],
     selfTest: '模板自测：不看答案，先写出本题的答题骨架（问题—方案—取舍—风险），再对照解析补漏。',
   },
   essay: {
@@ -961,6 +963,7 @@ const SUBJECT_META = {
       ['进阶', '按主题域轮换写提纲自测卡，每篇留可复用的架构决策段落。'],
       ['冲刺', '限时整篇模拟，重点练开头结尾与决策取舍段的速度。'],
     ],
+    freqTitle: '论文主题域', freqItems: ['架构风格与演进','微服务与云原生','数据治理与湖仓','安全与可靠性','智能化与大模型应用'],
     selfTest: '提纲自测：抽一个主题，10 分钟写出三级提纲与两个量化指标，写不出就回精讲补。',
   },
 } as const;
@@ -978,7 +981,7 @@ function SubjectPrep({ subject, go }: {
   }, []);
   const pred = dash?.prediction.subjects.find((s) => s.subject === meta.predKey);
   const highWeak = points
-    .filter((p) => (p.frequencyTier === 'high' || p.frequencyTier === 'hotspot') && p.attempts > 0)
+    .filter((p) => p.frequencyTier === 'high' || p.frequencyTier === 'hotspot')
     .sort((a, b) => (a.decayedMastery ?? a.mastery ?? 1) - (b.decayedMastery ?? b.mastery ?? 1))
     .slice(0, 5);
   const domainFreq = new Map<string, number>();
@@ -997,30 +1000,35 @@ function SubjectPrep({ subject, go }: {
           {pred && pred.score !== null ? (
             <p>预估 <strong>{pred.low}–{pred.high} 分</strong>（点估计 {pred.score}，{pred.confidenceLabel}）· {pred.passOutlook}</p>
           ) : (
-            <p>样本不足，暂不预测。{pred?.suggestions[0] ?? '先完成一组刷题或一次模拟再看。'}</p>
+            <p>{pred?.suggestions[0] ?? '样本不足，先完成一组刷题或一次模拟再看。'}</p>
           )}
-          <p className="muted">累计答题 {dash?.attemptsTotal ?? '—'} · 正确率 {pct(dash?.accuracy ?? null)} · 平均掌握度 {pct(dash?.averageMastery ?? null)}</p>
+          <p className="muted">全站口径：累计答题 {dash?.attemptsTotal ?? '—'} · 正确率 {pct(dash?.accuracy ?? null)} · 平均掌握度 {pct(dash?.averageMastery ?? null)}</p>
           {dash && dash.weakPoints.length > 0 && (
-            <p className="muted">薄弱点 {dash.weakPoints.length} 个，最弱：{dash.weakPoints[0].name}（掌握度 {pct(dash.weakPoints[0].mastery)}，已答 {dash.weakPoints[0].attempts} 题）</p>
+            <p className="muted">全站薄弱点 {dash.weakPoints.length} 个，最弱：{dash.weakPoints[0].name}（掌握度 {pct(dash.weakPoints[0].mastery)}，已答 {dash.weakPoints[0].attempts} 题）</p>
           )}
         </article>
         <article className="panel subject-zone">
-          <h3>考频洞察</h3>
-          {topDomains.length > 0 ? (
+          <h3>{meta.freqTitle}</h3>
+          {meta.freqItems ? (
+            <>
+              <ul className="tasks">{meta.freqItems.map((item) => <li key={item}><span>{item}</span></li>)}</ul>
+              <p className="muted">本站暂无本科目逐年考频统计数据，以上为方向/主题域清单，不编造频率数字。</p>
+            </>
+          ) : topDomains.length > 0 ? (
             <ul className="freq-bars">
               {topDomains.map(([name, v]) => (
                 <li key={name}><span>{name}</span><span className="freq-bar" style={{ width: `${Math.round((v / maxFreq) * 100)}%` }} /></li>
               ))}
             </ul>
           ) : <p className="muted">考频数据加载中。</p>}
-          <p className="muted">口径：本站知识点考频标注汇总，非官方统计。</p>
+          {!meta.freqItems && <p className="muted">口径：本站知识点考频标注汇总，非官方统计。</p>}
           {highWeak.length > 0 && (
             <>
               <p>高频×薄弱优先补：</p>
               <div className="toolbar">
                 {highWeak.map((p) => (
                   <button key={p.slug} className="ghost small" onClick={() => go('quiz', p.slug)}>
-                    {p.name}（{pct(p.decayedMastery ?? p.mastery)}）
+                    {p.name}（{p.attempts > 0 ? pct(p.decayedMastery ?? p.mastery) : '未测'}）
                   </button>
                 ))}
               </div>
