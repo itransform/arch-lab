@@ -935,6 +935,120 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
   );
 }
 
+const SUBJECT_META = {
+  comprehensive: {
+    title: '综合知识', predKey: 'comprehensive',
+    tiers: [
+      ['保底', '高频域先过一遍精讲，每域做一组整组提交，错题进记忆卡。'],
+      ['进阶', '高频×薄弱交叉点专项刷题，正确率稳定后再扩到中频域。'],
+      ['冲刺', '整卷模拟限时，低频域只做取舍复盘，不再开新坑。'],
+    ],
+    selfTest: '速记自测：合上精讲，口述本域三个易混概念的区别，说不清的点专项刷题。',
+  },
+  case: {
+    title: '案例分析', predKey: 'case',
+    tiers: [
+      ['保底', '先练读题四步：圈约束、找矛盾、选方案、写取舍理由。'],
+      ['进阶', '按方向演练（架构风格、质量属性、数据与集成），每题写满要点再看解析。'],
+      ['冲刺', '整套案例限时，练答题模板自测：要点先行、结合题干、量化指标。'],
+    ],
+    selfTest: '模板自测：不看答案，先写出本题的答题骨架（问题—方案—取舍—风险），再对照解析补漏。',
+  },
+  essay: {
+    title: '论文', predKey: 'essay',
+    tiers: [
+      ['保底', '备好项目卡：背景、规模、量化指标先写实，提纲能默写。'],
+      ['进阶', '按主题域轮换写提纲自测卡，每篇留可复用的架构决策段落。'],
+      ['冲刺', '限时整篇模拟，重点练开头结尾与决策取舍段的速度。'],
+    ],
+    selfTest: '提纲自测：抽一个主题，10 分钟写出三级提纲与两个量化指标，写不出就回精讲补。',
+  },
+} as const;
+
+function SubjectPrep({ subject, go }: {
+  subject: keyof typeof SUBJECT_META;
+  go: (v: View, kp?: string, modePreset?: string) => void;
+}) {
+  const meta = SUBJECT_META[subject];
+  const [dash, setDash] = useState<Dashboard | null>(null);
+  const [points, setPoints] = useState<KnowledgePoint[]>([]);
+  useEffect(() => {
+    void api<Dashboard>('/api/dashboard').then(setDash).catch(() => setDash(null));
+    void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
+  }, []);
+  const pred = dash?.prediction.subjects.find((s) => s.subject === meta.predKey);
+  const highWeak = points
+    .filter((p) => (p.frequencyTier === 'high' || p.frequencyTier === 'hotspot') && p.attempts > 0)
+    .sort((a, b) => (a.decayedMastery ?? a.mastery ?? 1) - (b.decayedMastery ?? b.mastery ?? 1))
+    .slice(0, 5);
+  const domainFreq = new Map<string, number>();
+  for (const p of points) domainFreq.set(p.domainName, (domainFreq.get(p.domainName) ?? 0) + (p.examFrequency || 0));
+  const topDomains = [...domainFreq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxFreq = Math.max(1, ...topDomains.map(([, v]) => v));
+  return (
+    <section>
+      <div className="panel">
+        <h2>{meta.title}</h2>
+        <p className="muted">真实水平、考频洞察、分档行动、防遗忘四区；样本不足不编造分数。</p>
+      </div>
+      <div className="subject-zones">
+        <article className="panel subject-zone">
+          <h3>我的真实水平</h3>
+          {pred && pred.score !== null ? (
+            <p>预估 <strong>{pred.low}–{pred.high} 分</strong>（点估计 {pred.score}，{pred.confidenceLabel}）· {pred.passOutlook}</p>
+          ) : (
+            <p>样本不足，暂不预测。{pred?.suggestions[0] ?? '先完成一组刷题或一次模拟再看。'}</p>
+          )}
+          <p className="muted">累计答题 {dash?.attemptsTotal ?? '—'} · 正确率 {pct(dash?.accuracy ?? null)} · 平均掌握度 {pct(dash?.averageMastery ?? null)}</p>
+          {dash && dash.weakPoints.length > 0 && (
+            <p className="muted">薄弱点 {dash.weakPoints.length} 个，最弱：{dash.weakPoints[0].name}（掌握度 {pct(dash.weakPoints[0].mastery)}，已答 {dash.weakPoints[0].attempts} 题）</p>
+          )}
+        </article>
+        <article className="panel subject-zone">
+          <h3>考频洞察</h3>
+          {topDomains.length > 0 ? (
+            <ul className="freq-bars">
+              {topDomains.map(([name, v]) => (
+                <li key={name}><span>{name}</span><span className="freq-bar" style={{ width: `${Math.round((v / maxFreq) * 100)}%` }} /></li>
+              ))}
+            </ul>
+          ) : <p className="muted">考频数据加载中。</p>}
+          <p className="muted">口径：本站知识点考频标注汇总，非官方统计。</p>
+          {highWeak.length > 0 && (
+            <>
+              <p>高频×薄弱优先补：</p>
+              <div className="toolbar">
+                {highWeak.map((p) => (
+                  <button key={p.slug} className="ghost small" onClick={() => go('quiz', p.slug)}>
+                    {p.name}（{pct(p.decayedMastery ?? p.mastery)}）
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </article>
+        <article className="panel subject-zone">
+          <h3>分档行动</h3>
+          <ul className="tasks">
+            {meta.tiers.map(([tier, action]) => <li key={tier}><span><strong>{tier}</strong>：{action}</span></li>)}
+          </ul>
+          <p className="muted">{meta.selfTest}</p>
+        </article>
+        <article className="panel subject-zone">
+          <h3>防遗忘</h3>
+          <p>到期记忆卡 <strong>{dash?.reviewDue ?? '—'}</strong> 张 · 待复测 <strong>{dash?.retestDue ?? 0}</strong> 个知识点</p>
+          <p className="muted">学新内容前先清到期复习；学过的点超过两周未验证会进待复测。</p>
+          <div className="toolbar">
+            <button className="ghost small" onClick={() => go('wrongreview')}>到期复习</button>
+            <button className="ghost small" onClick={() => go('quiz', undefined, 'variant')}>变式复测</button>
+            <button className="ghost small" onClick={() => go('simulation')}>整科模拟</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 function SettingsHome({ user }: { user: User }) {
   const [section, setSectionState] = useState<'home' | 'bank' | 'ai' | 'users'>(() =>
     window.location.hash === '#/settings/ai' ? 'ai'
@@ -1249,36 +1363,29 @@ export default function App() {
         </section>
       )}
       {view === 'comprehensive' && (
-        <section className="panel">
-          <h2>综合知识</h2>
-          <p className="muted">科目概览：掌握概览看学习报告；定向刷题、真题卷与综合模拟从这里聚合进入；三科预估样本不足不编造。</p>
-          <div className="toolbar">
-            <button onClick={() => go('quiz')}>定向刷题</button>
-            <button className="ghost" onClick={() => go('papers')}>真题卷</button>
-            <button className="ghost" onClick={() => go('simulation')}>综合模拟</button>
-            <button className="ghost" onClick={() => go('knowledge')}>考点精讲</button>
-            <button className="ghost" onClick={() => go('report')}>掌握概览</button>
+        <section>
+          <SubjectPrep subject="comprehensive" go={go} />
+          <div className="panel">
+            <div className="toolbar">
+              <button onClick={() => go('quiz')}>定向刷题</button>
+              <button className="ghost" onClick={() => go('papers')}>真题卷</button>
+              <button className="ghost" onClick={() => go('knowledge')}>考点精讲</button>
+              <button className="ghost" onClick={() => go('report')}>掌握概览</button>
+            </div>
           </div>
         </section>
       )}
       {view === 'casesubject' && (
         <section>
-          <div className="panel">
-            <h2>案例分析</h2>
-            <div className="toolbar">
-              <button className="ghost" onClick={() => go('simulation')}>案例模拟</button>
-            </div>
-          </div>
+          <SubjectPrep subject="case" go={go} />
           <CaseView focus={focus} />
         </section>
       )}
       {view === 'essaysubject' && (
         <section>
+          <SubjectPrep subject="essay" go={go} />
           <div className="panel">
-            <h2>论文</h2>
-            <p className="muted">论文训练、模板、项目卡、热点提纲与 AI 批改。</p>
             <div className="toolbar">
-              <button className="ghost" onClick={() => go('simulation')}>论文模拟</button>
               <button className="ghost" onClick={() => go('knowledge')}>热点提纲（精讲）</button>
             </div>
           </div>
