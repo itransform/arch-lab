@@ -16,9 +16,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "数据流经独立过滤器逐步变换是管道-过滤器的标志。分层强调上下依赖，事件驱动靠事件触发，黑板靠共享知识源协作。",
+      "explanation": "考点：架构风格识别。\n原理：编译器的词法、语法、语义分析是独立变换阶段，前一阶段输出即后一阶段输入，数据单向流经各过滤器。\n正确答案为何成立：B 管道-过滤器正描述这种阶段串联、数据流变换的结构。\n为什么错：A 分层强调上下层依赖与调用约束，题干无层级关系；C 事件驱动靠事件发布订阅触发，无固定流水顺序；D 黑板靠共享知识源协作求解，无阶段变换链。\n易混对比：管道看数据流，分层看依赖方向，事件看触发方式，黑板看共享数据。\n记忆点：编译器流水线就是管道-过滤器的教科书例子。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -39,9 +39,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "风格决定质量属性上限，先定要什么质量（性能/可修改/可用）再选风格。语言人数是约束而非决定因素。",
+      "explanation": "考点：架构风格选择依据。\n原理：风格决定质量属性的上限与取舍，如分层利可修改、管道利复用与并行，先定核心质量属性才能选对风格。\n正确答案为何成立：B 先明确性能、可用性、可修改性等核心诉求，风格选择才有判据。\n为什么错：A 开发语言是实现约束，不决定风格形态；C 团队人数影响分工粒度而非风格取向；D 服务器品牌与架构结构无关。\n易混对比：约束条件决定能不能做，质量属性决定该怎么做。\n记忆点：先问要什么质量，再选什么风格。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -62,9 +62,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "影响多个质量属性且此消彼长是权衡点。敏感点只显著影响单一属性，这是最易混的判别标准。",
+      "explanation": "考点：ATAM 敏感点与权衡点。\n原理：同一决策同时显著影响多个质量属性且此消彼长，如加缓存提性能却增复杂度降可修改性，即权衡点。\n正确答案为何成立：B 权衡点定义正是多属性间得失交换。\n为什么错：A 敏感点只显著影响单一属性；C 非风险点指决策安全无隐患；D 风险点指可能带来不良后果的决策，题干强调的是双向影响而非风险。\n易混对比：一个属性看敏感点，多个属性此消彼长看权衡点。\n记忆点：权衡必有得有失，敏感只动一头。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -85,9 +85,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "ATAM 效用树按对业务的重要性和架构实现难度给场景排序，优先评估高重要高难度场景。",
+      "explanation": "考点：效用树场景排序。\n原理：效用树把质量属性细化为场景，按重要性（业务价值）与实现难度（技术风险）两维排序，优先处理高重要高难度场景。\n正确答案为何成立：B 两维正是 ATAM 效用树排序标准。\n为什么错：A 成本收益是 CBAM 的经济分析维度；C 风险概率用于风险评估排序；D 时间资源是项目排期维度。\n易混对比：效用树排场景看重要与难易，CBAM 算账看成本收益。\n记忆点：重要又难的场景先上效用树前排。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -108,9 +108,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "高并发场景 2PC 性能差，共享表破坏数据私有。可靠消息+幂等+补偿实现最终一致是秒杀类场景标准解。",
+      "explanation": "考点：分布式一致性方案选择。\n原理：订单与库存跨服务、高并发且容忍短暂不一致时，用可靠消息加本地事务表或事务消息实现最终一致，避免分布式锁与两阶段提交的性能瓶颈。\n正确答案为何成立：B 可靠消息最终一致兼顾并发与数据最终对齐。\n为什么错：A 2PC 强一致阻塞长、可用性差，与高并发冲突；C 共享数据库表破坏服务边界与独立部署；D 分布式锁串行化直接扼杀并发。\n易混对比：强一致选 2PC 付性能代价，可短暂不一致选消息最终一致。\n记忆点：能容忍短暂不一致，就别上强一致的锁。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -131,9 +131,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "按业务能力/限界上下文拆分保证高内聚与团队自治。按代码量或表数拆会产生分布式单体。",
+      "explanation": "考点：微服务拆分边界。\n原理：按业务能力与限界上下文拆分，服务内高内聚、服务间低耦合，模型边界清晰才能独立演进。\n正确答案为何成立：C 业务能力与限界上下文是 DDD 指导的拆分依据。\n为什么错：A 代码行数均分会割裂业务完整性；B 表数量是存储视角，拆出的是数据碎片不是能力；D 人员分组是组织便利，业务边界会被人事变动打乱。\n易混对比：按业务能力拆是能力自治，按代码或表拆是物理切分。\n记忆点：拆服务先画业务边界，不数代码行。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -154,9 +154,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "六要素：刺激源、刺激、制品、环境、响应、响应度量。删去刺激源后无法追溯故障由谁/什么引发，评估时难以复现。原题表述曾同时缺多要素，已修正为唯一答案。",
+      "explanation": "考点：质量属性场景六要素。\n原理：场景由刺激源、刺激、环境、制品、响应、响应度量构成；运维人员是发出刺激的主体。\n正确答案为何成立：C 删去运维人员缺的正是刺激源。\n为什么错：A 刺激是单节点故障本身仍在；B 响应度量是 30 秒恢复仍在；D 环境是生产环境仍在。\n易混对比：谁发出的叫刺激源，发生了什么叫刺激。\n记忆点：六要素先找人，刺激源是主语。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -177,9 +177,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "检测故障并切换到冗余节点是可用性的检测+恢复战术。性能战术是资源调度，可修改性是信息隐藏。",
+      "explanation": "考点：可用性战术。\n原理：心跳检测及时发现故障，故障转移把服务切到备用节点，目标是缩短不可用时间，属可用性战术中的故障检测与恢复。\n正确答案为何成立：B 两者都服务于系统持续可用。\n为什么错：A 性能战术管响应时间与吞吐；C 可修改性战术管变更成本；D 安全性战术管抵御攻击。\n易混对比：故障检测恢复归可用性，资源调度归性能。\n记忆点：心跳加切换，是可用性的标配。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -200,9 +200,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "CBAM 在 ATAM 基础上加入成本收益分析。SAAM 看修改影响，ATAM 看质量权衡，都不算经济账。",
+      "explanation": "考点：架构评估方法选择。\n原理：CBAM 在 ATAM 质量评估基础上引入成本收益分析，量化不同架构策略的投资回报。\n正确答案为何成立：C 题干同时要求质量评估与成本收益比较，正是 CBAM 定位。\n为什么错：A SAAM 只分析场景修改影响，不算经济账；B ATAM 评估质量属性取舍，不做成本收益量化；D 走查评审是人工检查，无系统化量化。\n易混对比：SAAM 看可修改，ATAM 看质量取舍，CBAM 再加算账。\n记忆点：带成本收益的评估选 CBAM。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -223,9 +223,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "SAAM 用场景检验架构可修改性：场景实现需改哪些构件。效用树是 ATAM 的标志，别混。",
+      "explanation": "考点：SAAM 核心活动。\n原理：SAAM 通过场景分析架构对变更的适应能力，评估修改影响范围与成本。\n正确答案为何成立：B 分析场景对架构的修改影响是 SAAM 主线。\n为什么错：A 构建效用树是 ATAM 的活动；C 计算投资回报是 CBAM；D 代码走查是评审手段，非 SAAM 核心。\n易混对比：SAAM 问改起来难不难，ATAM 问质量取舍值不值。\n记忆点：SAAM 的 S 记场景修改影响。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -246,9 +246,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "MVVM 靠双向数据绑定自动同步，MVC 靠 Controller 手动调度。两者都有模型与视图。",
+      "explanation": "考点：MVVM 与 MVC 区别。\n原理：MVVM 的视图模型通过数据绑定与视图自动同步，视图状态变化自动反映，反之亦然，减少手动更新代码。\n正确答案为何成立：B 数据绑定自动同步是 MVVM 标志。\n为什么错：A MVVM 仍有模型层承载业务数据；C MVC 广泛用于 Web 并非不能；D 视图模型承担控制器类协调职责，只是形式不同。\n易混对比：MVC 靠控制器手动调度，MVVM 靠绑定自动同步。\n记忆点：MVVM 的双向绑定是身份证。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -269,9 +269,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "层是逻辑职责划分，级是物理部署节点。一层可部署在多级，一级也可含多层。",
+      "explanation": "考点：分层与分级。\n原理：分层是逻辑结构划分如表现层业务层数据层，分级是物理部署划分如客户端应用服务器数据库服务器的层级部署。\n正确答案为何成立：B 逻辑对物理的区分准确。\n为什么错：A 两者概念不同不能等同；C 说反了，分级才是物理划分；D 分层贯穿全系统不限前端。\n易混对比：层是代码组织，级是机器部署。\n记忆点：分层在图纸上，分级在机房里。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -292,9 +292,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "不丢靠生产持久化、消费后确认、失败重试；不重靠幂等消费。只增大队列不解决宕机丢失。",
+      "explanation": "考点：消息不丢保障。\n原理：消息持久化防宕机丢失，消费确认 ACK 防消费端未处理完就删除，失败重试处理暂时性错误，三者覆盖生产、存储、消费全链路。\n正确答案为何成立：B 组合完整闭环。\n为什么错：A 内存队列宕机即丢；C 队列加长只防溢出不防丢失；D 多消费者竞争提吞吐，不保证不丢。\n易混对比：不丢靠持久加确认加重试，不重靠幂等，两者别混。\n记忆点：落盘、确认、重试，不丢三件套。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -315,9 +315,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "CQRS 把写模型与读模型分离，读侧可 denormalize 优化查询，常与事件溯源配合。",
+      "explanation": "考点：CQRS 思想。\n原理：CQRS 把写命令模型与读查询模型分离，写侧保证一致性规则，读侧按查询形态建视图各自优化扩展。\n正确答案为何成立：B 读写模型分离正是 CQRS 定义。\n为什么错：A 读写共用一模型是传统 CRUD；C CQRS 不排斥数据库，常配合事件存储；D 读写分离通常接受最终一致而非强一致。\n易混对比：CQRS 分的是模型，读写分离分的是数据库实例。\n记忆点：写归写读归读，各自优化。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -338,9 +338,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "容器是进程级隔离共享内核，故轻量秒启；虚拟机硬件级虚拟化带完整操作系统，更重但隔离更强。",
+      "explanation": "考点：容器与虚拟机区别。\n原理：容器共享宿主机内核，只隔离进程与文件系统视图；虚拟机经虚拟化层运行完整客户操作系统含独立内核。\n正确答案为何成立：B 内核共享与否是本质差异，也解释容器更轻更快。\n为什么错：A 容器资源占用更少；C 虚拟机启动以分钟计慢于容器秒级；D 容器有命名空间与 cgroup 隔离，只是弱于虚拟机。\n易混对比：容器隔离进程，虚拟机隔离整台机器。\n记忆点：共享内核是容器，独立内核是虚机。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -361,9 +361,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "边车接管服务间通信的熔断、重试、追踪等治理逻辑，业务代码无感知。",
+      "explanation": "考点：服务网格边车。\n原理：边车代理与业务容器同 Pod 部署，接管流量路由、熔断、重试、加密与观测，业务代码无需嵌入治理逻辑。\n正确答案为何成立：B 流量治理剥离正是边车价值。\n为什么错：A 存储数据是数据库职责；C 编译代码是构建环节；D 管理数据库与边车无关。\n易混对比：边车管流量，业务容器管逻辑。\n记忆点：治理下沉边车，业务只写业务。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -384,9 +384,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "RPO 是可容忍数据丢失量，0 表示零丢失需同步复制。恢复速度是 RTO，别混。",
+      "explanation": "考点：RPO 含义。\n原理：RPO 是恢复点目标，衡量故障时最多丢多少数据；RPO=0 即数据零丢失，需同步复制。\n正确答案为何成立：B 零丢失与 RPO 定义对应。\n为什么错：A 瞬间恢复是 RTO 恢复时间目标；C 零成本与指标无关，同步复制反而贵；D 永不故障任何指标都保证不了。\n易混对比：RPO 管丢多少数据，RTO 管多久恢复。\n记忆点：P 是数据点，T 是时间。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -407,9 +407,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "可用性=MTBF/(MTBF+MTTR)=99/100=99%。提升靠增大 MTBF 或减小 MTTR。",
+      "explanation": "考点：可用性计算。\n原理：可用性等于 MTBF 除以 MTBF 加 MTTR，即 99 除以 100 等于 99%。\n正确答案为何成立：C 计算结果 99%。\n为什么错：A 90% 对应 MTBF 与 MTTR 比约 9 比 1；B 95% 对应 19 比 1；D 99.9% 需 MTTR 压缩到约 0.1 小时。\n易混对比：可用性看故障间隔与修复时长的比值。\n记忆点：99 加 1，可用 99。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -430,9 +430,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "令牌桶攒令牌可突发通过；漏桶恒定速率流出不允许突发。",
+      "explanation": "考点：限流算法。\n原理：令牌桶按速率放令牌，桶中可积攒令牌，突发请求可一次取走积攒量，故允许一定突发。\n正确答案为何成立：B 令牌桶允许突发是其标志。\n为什么错：A 漏桶恒定速率流出，严格平滑不允许突发；C 固定窗口有临界双倍问题且不平滑；D 滑动窗口改善临界问题但仍按窗口计数不积攒额度。\n易混对比：漏桶求平滑，令牌桶容突发。\n记忆点：攒下的令牌，就是突发额度。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -453,9 +453,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "主动舍弃非核心功能保核心链路是降级。熔断是下游故障时快速失败，限流是控制入口速率。",
+      "explanation": "考点：降级与熔断区别。\n原理：过载时主动关闭非核心功能保核心链路，是服务降级；目的是舍车保帅。\n正确答案为何成立：B 关评论推荐保下单正是降级。\n为什么错：A 熔断是下游故障时快速失败防雪崩；C 限流是控制请求速率不分功能核心与否；D 扩容是加资源，与关功能相反。\n易混对比：降级关功能，熔断断调用，限流控速率。\n记忆点：保核心弃边缘，叫降级。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -476,9 +476,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "零信任取消网络边界信任，每次访问基于身份设备上下文验证授权。",
+      "explanation": "考点：零信任原则。\n原理：零信任不因网络位置给予信任，每次访问都验证身份、设备与上下文，内网同样设防。\n正确答案为何成立：B 永不信任始终验证是零信任纲领。\n为什么错：A 内网默认可信正是零信任要推翻的城堡模型；C 只用防火墙是边界防护，挡不住内网横向移动；D 长密码只是单一因素，不构成持续验证。\n易混对比：传统模型信内网，零信任信验证结果。\n记忆点：位置不等于信任，验证才算。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -499,9 +499,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "认证确认你是谁，授权决定你能干什么。删他人订单是权限判断，属授权。",
+      "explanation": "考点：认证与授权。\n原理：登录确认你是谁是认证；登录后判断能否删除他人订单是权限判定，属授权。\n正确答案为何成立：B 删他人订单的许可判断是授权。\n为什么错：A 认证已在登录时完成；C 审计是记录行为事后追溯；D 加密保护数据机密性不做权限判断。\n易混对比：认证答你是谁，授权答你能干什么。\n记忆点：先认人，再放行权限。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -568,9 +568,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "聚合内强一致、聚合间最终一致，聚合根是唯一入口。聚合不等于微服务，一个服务可含多聚合。",
+      "explanation": "考点：DDD 聚合。\n原理：聚合把一组对象划为一致性单元，聚合根是外部访问入口，事务内保证聚合内部不变量。\n正确答案为何成立：B 划定事务一致性边界是聚合核心作用。\n为什么错：A 代码分包是模块组织；C 生成表是 ORM 映射；D 划分微服务进程是限界上下文层面的事，聚合粒度更细。\n易混对比：聚合管事务边界，限界上下文管模型边界。\n记忆点：聚合之内强一致，聚合之间最终一致。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -591,9 +591,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "限界上下文允许同名异义各自建模，通过上下文映射协作，强行统一必然臃肿。",
+      "explanation": "考点：限界上下文。\n原理：同一词在不同上下文含义不同是常态，各上下文内独立建模，上下文间用映射与防腐层翻译。\n正确答案为何成立：B 分上下文建模加映射正是 DDD 解法。\n为什么错：A 强制统一定义会让模型臃肿且各方别扭；C 合并大模型耦合所有变化；D 字段区分只是存储技巧，模型语义仍混杂。\n易混对比：统一语言只在上下文内成立，跨上下文靠映射。\n记忆点：同名不同义，各回各的上下文。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -660,9 +660,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "按 HTTP 内容（路径/域名）路由是七层能力，四层只看 IP 端口。",
+      "explanation": "考点：负载均衡层级。\n原理：按 URL 路径分发需解析 HTTP 内容，属七层应用层负载均衡；四层只看 IP 与端口。\n正确答案为何成立：B 七层能基于路径、域名、请求头路由。\n为什么错：A 四层看不到 URL；C DNS 轮询只做域名解析分发无路径感知；D 任意播是网络层就近接入不做应用路由。\n易混对比：看端口是四层，看内容是七层。\n记忆点：路径分发，必须七层。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -683,9 +683,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "一致性哈希扩缩容只迁移相邻区间数据，取模则几乎全量重映射。",
+      "explanation": "考点：一致性哈希。\n原理：节点与数据映射到哈希环，节点增减只影响环上相邻区间的数据迁移，远小于取模哈希的全量重分布。\n正确答案为何成立：B 影响范围小是核心优势。\n为什么错：A 计算速度并非主要卖点；C 分布靠虚拟节点改善但非绝对均匀；D 恰恰需要虚拟节点均衡负载。\n易混对比：取模哈希变节点全洗牌，一致性哈希只动一小段。\n记忆点：环上增减，只惊动邻居。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -706,9 +706,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "链路追踪展示一次请求跨服务的耗时分布。指标告诉你慢了，追踪告诉你慢在哪，日志告诉你为什么。",
+      "explanation": "考点：可观测性三支柱。\n原理：链路追踪记录请求跨服务的调用链与各段耗时，能直接定位慢在哪个环节。\n正确答案为何成立：C 定位慢环节正是追踪的用途。\n为什么错：A 日志是离散事件，跨服务拼接困难；B 指标看整体趋势与告警，不定位单请求路径；D 配置中心管配置分发与性能定位无关。\n易混对比：指标发现慢，追踪定位慢在哪，日志解释为什么。\n记忆点：找慢环节，查调用链。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -729,9 +729,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "配置中心让配置集中管理动态下发，避免改配置重启全集群。",
+      "explanation": "考点：配置中心价值。\n原理：配置中心把配置从代码与部署中抽离，集中管理、动态推送，变更不重启即生效。\n正确答案为何成立：B 不重启变更加统一管理是核心。\n为什么错：A 编译是构建系统职责；C 备份是存储层职责；D 流量分发是网关与负载均衡职责。\n易混对比：配置中心管参数，注册中心管服务地址。\n记忆点：改配置不发版，靠配置中心。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -844,9 +844,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "单个热点过期被并发打穿是击穿，解法互斥锁或逻辑过期。穿透是查不存在数据，雪崩是批量过期。",
+      "explanation": "考点：缓存击穿。\n原理：热点 key 过期瞬间，大量并发请求同时未命中直达数据库，是单点热点失效的击穿。\n正确答案为何成立：B 热点过期加并发涌入符合击穿定义。\n为什么错：A 穿透是查不存在的数据绕过缓存；C 雪崩是大量 key 同时过期；D 污染是缓存写入脏数据。\n易混对比：一个热点过期叫击穿，一片同时过期叫雪崩，查无此数据叫穿透。\n记忆点：单点被击穿，成片是雪崩。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -867,9 +867,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "穿透查的是不存在数据，布隆过滤器先挡、空值缓存兜底。缩短过期反而加重。",
+      "explanation": "考点：防缓存穿透。\n原理：穿透源于查询不存在的数据，布隆过滤器先拦截不存在的 key，空值缓存让不存在结果也走缓存。\n正确答案为何成立：B 两者组合从入口与缓存层双重拦截。\n为什么错：A 加内存不改变不存在数据直达库；C 缩短过期反而更频繁回源；D 多级缓存对不存在数据每级都未命中。\n易混对比：穿透防查无，击穿防热点过期，雪崩防同时过期。\n记忆点：布隆挡门外，空值坐缓存。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -890,9 +890,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "分片后跨片聚合排序需合并多片结果，是水平拆分主要代价。单用户操作路由到单片反而快。",
+      "explanation": "考点：分片代价。\n原理：按用户哈希分片后，单用户数据同片查询容易，但跨用户全局排序分页需汇聚所有分片再归并，成本最高。\n正确答案为何成立：B 全局排序分页是分片后最难操作。\n为什么错：A 按用户查订单正是分片优化的场景；C 单用户写入路由明确；D 按主键若含分片键可定位单片。\n易混对比：分片利单键查询，苦全局聚合。\n记忆点：分得开，就难合起来排。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -913,9 +913,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "均匀防热点、匹配查询防跨片。自增 ID 哈希可均匀但范围查差，时间分片易热点。",
+      "explanation": "考点：分片键选择。\n原理：分片键须让数据均匀分布避免热点，同时匹配主要查询路径使请求落单片。\n正确答案为何成立：B 均匀加匹配查询是首要原则。\n为什么错：A 字段长度与分片效果无关；C 自增 ID 写入集中尾部分片成热点；D 时间字段同样使新数据挤最新分片。\n易混对比：均匀防热点，匹配查询防跨片。\n记忆点：分片键先求匀，再求顺查询。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -936,9 +936,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "多跳关系遍历是图数据库主场，关系库多表自连接性能差。",
+      "explanation": "考点：图数据库适用场景。\n原理：好友关系是典型图结构，多跳查询在图库中沿边遍历，免去关系库多表自连接的指数膨胀。\n正确答案为何成立：C 图数据库为关系遍历而生。\n为什么错：A 键值库只适合点查无关系遍历；B 文档库擅长嵌套文档非多跳关系；D 列族库擅长海量扫描非关系跳查。\n易混对比：查关系选图，查文档选文档库，查点值选键值。\n记忆点：多跳关系，图库主场。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -959,9 +959,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "列族按行键排序存储，适合海量写入与范围扫描，如 HBase/Cassandra。",
+      "explanation": "考点：列族数据库场景。\n原理：时序日志海量写入、按时间范围扫描，列族库按行键有序存储、列式压缩，写吞吐与范围扫描都强。\n正确答案为何成立：B 列族库契合时序日志特征。\n为什么错：A 图库为关系遍历非海量扫描；C 键值库点查强范围扫描弱；D 关系库海量日志写入与扫描成本高。\n易混对比：时序海量写扫描选列族，关系遍历选图。\n记忆点：日志如流水，列族接得住。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -982,9 +982,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "保一致牺牲可用是 CP。AP/BASE 是保可用容忍不一致，适合社交、电商浏览类。",
+      "explanation": "考点：CAP 取向。\n原理：银行转账分区时优先一致性，宁可拒绝服务也不产生账目不一致，是 CP 取向。\n正确答案为何成立：B CP 即分区时保一致弃可用。\n为什么错：A AP 是保可用容忍不一致；C BASE 是基本可用软状态最终一致的柔性方案；D 最终一致与题干拒绝出错矛盾。\n易混对比：钱账选 CP，社交动态可 AP。\n记忆点：宁可停服，不可错账，CP。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1005,9 +1005,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "读己之写是会话级保证，弱于强一致、强于最终一致，常见于用户资料更新场景。",
+      "explanation": "考点：读己之写一致性。\n原理：读己之写保证用户自己写入后，随后读能看到自己的更新，不保证他人立即可见。\n正确答案为何成立：B 定义与选项一致。\n为什么错：A 所有人读最新是强一致；C 任意顺序一致表述含混非该保证；D 强一致要求全局最新，超出读己之写范围。\n易混对比：读己之写是会话级保证，强一致是全局保证。\n记忆点：自己写的自己能读到，仅此而已。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1028,9 +1028,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "RR 防脏读与不可重复读，幻读需串行化或间隙锁防。注意 MySQL RR 用间隙锁基本防幻读。",
+      "explanation": "考点：隔离级别与并发问题。\n原理：可重复读防脏读与不可重复读，但新插入行满足查询条件仍可能出现，即幻读，标准定义下未完全防止。\n正确答案为何成立：C 幻读是可重复读残留问题。\n为什么错：A 脏读在读已提交已防；B 不可重复读正是本级解决的；D 丢失更新靠锁与版本控制，非本级典型残留。\n易混对比：不可重复读是同一行变了，幻读是行数变了。\n记忆点：可重复读防改行，不防添行。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1051,9 +1051,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "最左前缀原则：必须从 a 开始。查 a+c 能用 a 部分，跳过 a 的 b/c 无法定位。",
+      "explanation": "考点：联合索引最左前缀。\n原理：联合索引按 a、b、c 排序，查询须包含最左列 a 才能定位；查 a 和 c 时 a 定位、c 过滤，可有效利用。\n正确答案为何成立：C 含 a 满足最左前缀。\n为什么错：A 只查 b 跳过 a 无法定位；B 只查 c 同理；D 查 b 和 c 仍缺 a。\n易混对比：最左列在场索引才活，中间列可跳过但只能过滤。\n记忆点：联合索引认最左。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1074,9 +1074,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "装饰器动态叠加职责。代理控制访问，适配器转换接口，外观简化子系统入口。",
+      "explanation": "考点：装饰器模式。\n原理：装饰器以同接口包装对象，动态叠加日志、缓存等职责，组合顺序可变，不改原类。\n正确答案为何成立：B 动态叠加职责正是装饰器。\n为什么错：A 代理控制访问而非叠加功能组合；C 适配器转换接口不兼容；D 外观简化子系统入口不叠加职责。\n易混对比：装饰加功能，代理控访问，适配转接口。\n记忆点：层层包装加职责，装饰器。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1097,9 +1097,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "策略封装可互换算法。状态是行为随状态自动变，模板方法是固定骨架填步骤。",
+      "explanation": "考点：策略模式。\n原理：把排序算法族各自封装为策略，运行时注入切换，调用方与算法解耦。\n正确答案为何成立：B 算法互换运行时切换是策略模式。\n为什么错：A 状态模式随内部状态自动变行为，非外部选算法；C 模板方法固定骨架变步骤；D 命令模式封装请求支持撤销排队。\n易混对比：策略换算法，状态换行为，模板定骨架。\n记忆点：算法可插拔，策略模式。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1120,9 +1120,9 @@
       "answer": [
         "D"
       ],
-      "explanation": "物理视图管部署拓扑。逻辑管类对象、开发管模块包、进程管并发通信。",
+      "explanation": "考点：4+1 视图。\n原理：物理视图描述软件元素映射到硬件节点与部署拓扑；逻辑视图管功能结构，开发视图管代码组织，进程视图管运行时并发。\n正确答案为何成立：D 部署到哪些服务器正是物理视图。\n为什么错：A 逻辑视图不涉及机器；B 开发视图看模块包结构；C 进程视图看进程线程通信。\n易混对比：物理看机器，进程看运行，开发看代码，逻辑看功能。\n记忆点：落到服务器，物理视图。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1143,9 +1143,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "ADR 记录为什么这样决策及放弃的方案，后人维护时不重蹈覆辙。",
+      "explanation": "考点：ADR 价值。\n原理：架构决策记录保存决策背景、备选方案与取舍理由，后人能理解为何如此设计，避免反复推翻。\n正确答案为何成立：B 记录背景取舍便于追溯是 ADR 核心价值。\n为什么错：A ADR 是文档不生成代码；C 不能替代测试验证；D 与自动部署无关。\n易混对比：ADR 记为什么，设计文档记是什么。\n记忆点：决策留痕，后人不猜。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1166,9 +1166,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "签名私钥签公钥验，保完整、认证、抗抵赖。单纯哈希只能验完整不能验身份。",
+      "explanation": "考点：数字签名。\n原理：发送方用私钥对消息摘要签名，接收方用公钥验签，既证来源又证未篡改。\n正确答案为何成立：B 数字签名同时满足真实性与完整性。\n为什么错：A 对称加密保机密但双方同钥无法证来源；C 哈希加盐防彩虹表不证发送方；D 压缩与安全无关。\n易混对比：加密防看，签名防冒充与篡改。\n记忆点：私钥签，公钥验。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1189,9 +1189,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "非对称慢，只用来协商会话密钥，数据传输用对称加密，这就是混合加密。",
+      "explanation": "考点：HTTPS 握手。\n原理：非对称加密慢，只用于握手阶段安全协商对称会话密钥，后续数据用对称加密快速传输。\n正确答案为何成立：B 协商会话密钥是非对称在握手中的目的。\n为什么错：A 全部数据用非对称加密性能不可接受；C 证书不靠压缩；D 哈希用于完整性校验不可替代。\n易混对比：非对称谈钥匙，对称传数据。\n记忆点：握手慢工谈钥，传输快工加密。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1258,9 +1258,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "描述做多好的是非功能需求，直接决定架构选型。功能需求描述做什么。",
+      "explanation": "考点：非功能需求。\n原理：响应时间不超过 2 秒描述系统质量约束而非具体功能，属性能类非功能需求。\n正确答案为何成立：B 质量属性要求归非功能需求。\n为什么错：A 功能需求描述系统做什么；C 业务规则是业务逻辑约束如折扣规则；D 约束条件指技术或法规限制如必须用某平台。\n易混对比：做什么功能，做多好非功能。\n记忆点：带指标的质量要求是非功能。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1281,9 +1281,9 @@
       "answer": [
         "A"
       ],
-      "explanation": "基线是评审通过的规格版本，后续变更走控制流程并评估影响。",
+      "explanation": "考点：需求基线。\n原理：基线是经评审冻结的需求规格版本，后续变更以此为基准走变更控制，防需求无序漂移。\n正确答案为何成立：A 冻结规格作变更基准正是基线作用。\n为什么错：B 基线保留历史不删旧需求；C 不生成代码；D 估算成本是其用途之一而非定义。\n易混对比：基线是冻结的参照系，变更是受控的偏离。\n记忆点：基线一冻，变更走流程。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1442,9 +1442,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "每次 P 减一：1-2=-1，负数绝对值 1 表示一个进程在等待。",
+      "explanation": "考点：信号量 P 操作。\n原理：初值 1，第一个进程 P 后变为 0 并进入临界区，第二个 P 后变为 -1 并阻塞等待。\n正确答案为何成立：C 两次 P 后值为 -1。\n为什么错：A 1 是未执行状态；B 0 只执行一次 P；D -2 需三次 P。\n易混对比：负值绝对值即等待进程数。\n记忆点：P 一次减一，负了就排队。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1465,9 +1465,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "资源信号量初值等于可用资源数，这里是空位个数。互斥信号量初值才是 1。",
+      "explanation": "考点：生产者消费者信号量。\n原理：空缓冲区信号量表示可用空位数量，初值等于缓冲区个数，生产者每放一个减一。\n正确答案为何成立：C 初值设缓冲区个数。\n为什么错：A 0 会让生产者一开始就阻塞；B 1 只允许用一个空位浪费缓冲；D 生产者个数与空位数量无关。\n易混对比：空位信号量数空位，满位信号量数产品初值 0。\n记忆点：空信号量初值等于格子数。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1488,9 +1488,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "UDP 无重传无拥塞控制，时延低；TCP 重传保可靠但引入延迟抖动。",
+      "explanation": "考点：传输层协议选择。\n原理：视频会议重时延轻可靠，少量丢包可容忍，UDP 无重传无队头阻塞更合适。\n正确答案为何成立：B UDP 低时延契合实时音视频。\n为什么错：A TCP 重传与拥塞控制带来时延抖动；C ICMP 是网络层差错报告；D ARP 是地址解析协议。\n易混对比：可靠选 TCP，实时选 UDP。\n记忆点：怕迟到不怕丢，选 UDP。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1511,9 +1511,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "交换机按 MAC 地址转发属链路层；集线器物理层，路由器网络层。",
+      "explanation": "考点：网络设备层级。\n原理：交换机按 MAC 地址转发帧，工作在数据链路层；集线器物理层，路由器网络层。\n正确答案为何成立：B 交换机是二层设备。\n为什么错：A 集线器只做信号广播属物理层；C 路由器按 IP 转发属网络层；D 网关做协议转换在更高层。\n易混对比：看 MAC 二层，看 IP 三层。\n记忆点：交换机认 MAC，路由器认 IP。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1718,9 +1718,9 @@
       "answer": [
         "A"
       ],
-      "explanation": "部分依赖未消除说明只满足 1NF；消除部分依赖才到 2NF。",
+      "explanation": "考点：范式判定。\n原理：存在非主属性对候选键的部分依赖，违反 2NF 消除部分依赖的要求，故最高只满足 1NF。\n正确答案为何成立：A 部分依赖未消除停在 1NF。\n为什么错：B 2NF 要求消除部分依赖题干未满足；C 3NF 更进一步消除传递依赖；D BCNF 要求决定因素都是候选键。\n易混对比：部分依赖卡 2NF，传递依赖卡 3NF。\n记忆点：有部分依赖，连 2NF 都过不了。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1741,9 +1741,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "3NF 消除非主属性传递依赖，BCNF 更严：所有决定因素必须是候选键。",
+      "explanation": "考点：BCNF 定义。\n原理：BCNF 在 3NF 基础上要求每个决定因素都是候选键，消除主属性对键的部分与传递依赖。\n正确答案为何成立：B 决定因素皆候选键是 BCNF 标志。\n为什么错：A 消除传递依赖是 3NF；C 属性不可再分是 1NF；D 消除部分依赖是 2NF。\n易混对比：3NF 管非主属性，BCNF 管所有决定因素。\n记忆点：BCNF 一句话，决定因素必是键。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1764,9 +1764,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "RC 只防脏读；同一事务两次读同一行结果可不同（不可重复读），防它需可重复读。",
+      "explanation": "考点：读已提交残留问题。\n原理：读已提交防脏读，但同一事务两次读同一行可能读到别人已提交的修改，即不可重复读。\n正确答案为何成立：B 不可重复读仍可能发生。\n为什么错：A 脏读已被本级防止；C 幻读并未被完全防止；D 丢失更新需锁机制本级不完全保证。\n易混对比：读已提交只防读脏，不防读变。\n记忆点：防脏读，不防前后不一致。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1787,9 +1787,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "范围查询定位起点后沿叶子链表扫描即可。树矮靠内部节点只存键。",
+      "explanation": "考点：B+ 树叶子链表。\n原理：叶子节点按序链表相连，范围查询定位起点后顺序遍历即可，免去回树逐个查找。\n正确答案为何成立：B 高效范围查询与顺序遍历是链表目的。\n为什么错：A 链表占额外指针不省空间；C 插入维护链表并非为加速插入；D 树高由扇出决定与链表无关。\n易混对比：B 树数据散在各层，B+ 树数据全在叶子且成链。\n记忆点：叶子成链，范围扫描一路走。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1810,9 +1810,9 @@
       "answer": [
         "C"
       ],
-      "explanation": "批量过期是雪崩，对策过期时间加随机值。单热点过期是击穿，查不存在是穿透。",
+      "explanation": "考点：缓存雪崩。\n原理：大量缓存同一时刻过期，请求成片涌向数据库压垮后端，是雪崩；对策是过期时间加随机抖动。\n正确答案为何成立：C 成片同时过期符合雪崩。\n为什么错：A 穿透是查不存在数据；B 击穿是单个热点过期；D 污染是脏数据入缓存。\n易混对比：一个热点击穿，一片过期雪崩。\n记忆点：同时过期，雪崩式涌入。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1833,9 +1833,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "削峰不减少总量，而是时间上摊平：生产快、消费按能力匀速。",
+      "explanation": "考点：消息队列削峰。\n原理：削峰是把瞬时峰值请求先入队缓冲，消费端按可持续速率平稳处理，保护下游。\n正确答案为何成立：B 排队加限速处理是削峰本质。\n为什么错：A 数据库性能本身未提高；C 请求数量未减少只是延后；D 压缩与削峰无关。\n易混对比：削峰改时间分布，不改请求总量。\n记忆点：峰值排队，细水长流。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1856,9 +1856,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "垂直按业务表拆，水平按行拆。读写分离是主从复制，不是分库分表。",
+      "explanation": "考点：垂直拆分。\n原理：垂直拆分按业务或表把不同表分到不同库，如订单库用户库；水平拆分按行拆同一表数据。\n正确答案为何成立：B 按业务表拆库是垂直拆分。\n为什么错：A 按行拆是水平拆分；C 按时间拆属水平范围分片；D 读写分离是主从复制分流。\n易混对比：垂直拆表，水平拆行。\n记忆点：竖着按业务切，横着按行切。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1879,9 +1879,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "新数据都写最新片形成热点。哈希分片均匀但范围查询难，两者取舍相反。",
+      "explanation": "考点：范围分片热点。\n原理：按时间范围分片，新数据总落最新分片，写入与热查询集中，旧分片闲置。\n正确答案为何成立：B 热点集中最新分片是典型问题。\n为什么错：A 跨片查询难是分片共性非范围特有；C 分布恰恰不均匀；D 扩容可加新分片相对容易。\n易混对比：哈希分片匀但范围查难，范围分片顺但热点重。\n记忆点：按时间切，热的永远是最新片。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1902,9 +1902,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "键值库点查极速且支持过期。图库擅长关系遍历，列族擅长海量写。",
+      "explanation": "考点：键值数据库场景。\n原理：会话缓存验证码是按 key 点查点写、带过期，键值库结构简单延迟极低最契合。\n正确答案为何成立：B 键值库为点查而生。\n为什么错：A 图库为关系遍历；C 列族为海量扫描；D 文档库为复杂文档结构，此处用不上。\n易混对比：点查选键值，文档选文档库。\n记忆点：一键一值，键值库主场。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
@@ -1925,9 +1925,9 @@
       "answer": [
         "B"
       ],
-      "explanation": "文档库灵活模式适合多变属性。强模式关系库改表成本高。",
+      "explanation": "考点：文档数据库场景。\n原理：商品目录属性多变结构不一，文档库以 JSON 文档存储免固定模式，字段可灵活增减。\n正确答案为何成立：B 文档数据库契合多变结构。\n为什么错：A 键值库无法按属性查询；C 图库为关系遍历；D 关系库强模式改字段成本高。\n易混对比：结构多变选文档，结构规整选关系。\n记忆点：属性五花八门，文档库收纳。",
       "provenance": "variant",
-      "sourceNote": "自编变式题",
+      "sourceNote": "自编变式题；解析扩充 AI 辅助待审核",
       "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
