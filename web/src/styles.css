@@ -617,3 +617,5 @@ footer { padding: 16px 0 8px; }
 
 .panel { padding: 14px 16px; }
 .cards { gap: 12px; }
+
+.sim-subject-cards article, .subject-cards article { padding: 14px 16px; }

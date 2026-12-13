@@ -666,6 +666,7 @@ export function UsersView() {
     <section>
       {dialog}
       <h2>用户管理（管理员）</h2>
+      <p className="muted">创建同事账号、停用/启用、重置临时密码；操作记入审计。</p>
       {msg && <p className="hint">{msg}</p>}
       <div className="toolbar"><button onClick={() => void invite()}>生成邀请码</button></div>
       <div className="panel"><ul className="tasks">
