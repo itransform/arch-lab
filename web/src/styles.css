@@ -619,3 +619,12 @@ footer { padding: 16px 0 8px; }
 .cards { gap: 12px; }
 
 .sim-subject-cards article, .subject-cards article { padding: 14px 16px; }
+
+/* 三科备考四区 */
+.subject-zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.subject-zone p { margin: 6px 0; }
+.subject-zone { margin: 0; }
+.freq-bars { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.freq-bars li { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; }
+.freq-bar { display: block; height: 10px; border-radius: 5px; background: var(--accent, #2f6f5e); min-width: 8px; }
+@media (max-width: 900px) { .subject-zones { grid-template-columns: 1fr; } }
