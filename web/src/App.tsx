@@ -31,15 +31,15 @@ interface Structured { point: string; principle: string; correctWhy: string; wro
 interface AnswerResult { correct: boolean; answer: string[]; explanation: string; structured?: Structured; sourceNote?: string; queuedForReview: boolean }
 function StructuredExplanation({ result }: { result: AnswerResult }) {
   const st = result.structured;
-  if (!st) return <StructuredExplanation result={result} />;
+  if (!st) return <p>{result.explanation}</p>;
   return (
     <div className="structured-explanation">
-      {st.point && <p><strong>考点：</strong>{st.point}</p>}
+      {st.point && <p className="explain-point"><strong>考点：</strong>{st.point}</p>}
       <p><strong>原理：</strong>{st.principle}</p>
-      {st.correctWhy && <p><strong>正确为何成立：</strong>{st.correctWhy}</p>}
-      {st.wrongWhy.length > 0 && <p><strong>逐项错因：</strong>{st.wrongWhy.join('；')}</p>}
-      {st.confusion && <p><strong>易混点：</strong>{st.confusion}</p>}
-      {st.variantHint && <p><strong>变式提示：</strong>{st.variantHint}</p>}
+      {st.correctWhy && <p className="explain-correct"><strong>正确答案为何成立：</strong>{st.correctWhy}</p>}
+      {st.wrongWhy.length > 0 && <p className="explain-wrong"><strong>为什么错：</strong>{st.wrongWhy.join('；')}</p>}
+      {st.confusion && <p className="explain-contrast"><strong>易混对比：</strong>{st.confusion}</p>}
+      {st.variantHint && <p className="explain-memory"><strong>记忆点：</strong>{st.variantHint}</p>}
       {result.sourceNote && (
         <p className="muted">
           {result.sourceNote.includes('AI 辅助待审核') && <span className="badge warn">解析 AI 辅助待审核</span>}{' '}
@@ -339,7 +339,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     if (quizMode === 'exam') {
       if (batch) {
         const r = batch.results.find((x) => x.questionId === q.id);
-        return { state: r ? (r.correct ? 'correct' as const : 'wrong' as const) : 'unanswered' as const, bookmarked: q.bookmarked };
+        return { state: r && r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
       }
       return { state: (answers[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
     }
@@ -389,8 +389,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               <strong>{label}</strong><span className="muted">{desc}</span>
             </button>
           ))}
-          <button className="mode-card" onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
-            <strong>我的收藏</strong><span className="muted">次级入口</span>
+          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
+            <strong>我的收藏</strong><span className="muted">收藏的题集中刷</span>
           </button>
         </div>
       )}
@@ -450,7 +450,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
             </div>
           )}
           <h2 className="stem">{question.stem}</h2>
-          {question.imageRef && <img className="diagram" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" />}
+          {question.imageRef && <img className="diagram question-image" src={`/api/diagrams/${question.imageRef}`} alt="题目配图" title="点击放大/缩小" onClick={(e) => e.currentTarget.classList.toggle('zoomed')} />}
           <div className="options">
             {question.options.map((option, i) => {
               const letter = String.fromCharCode(65 + i);
@@ -473,11 +473,10 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
               <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
               <span className="muted">交卷前不显示对错，可翻回改答案；AI 解析交卷后可用。</span>
-              <button onClick={() => void submitBatch()}>{error ? '重试交卷' : `交卷（已答 ${answeredCount}/${questions.length}）`}</button>
             </div>
           ) : quizMode === 'exam' && batch ? (
             <div className="result">
-              <p>整组交卷完成：答对 {batch.correctCount}/{batch.total}。逐题解析如下，可翻题查看。</p>
+              <p><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total} · 答对 {batch.correctCount} · 答错/未答 {batch.total - batch.correctCount}。未答按答错计，逐题解析如下。</p>
               {(() => { const r = batch.results.find((x) => x.questionId === question.id); return r
                 ? <><p>{r.correct ? '答对了。' : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
                 : <p>本题未答。</p>; })()}
@@ -519,9 +518,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           )}
           <p className="muted hint-keys">键盘：1-4 或 A-D 选答 · Enter 提交/下一题</p>
         </article>
-        <AnswerCard items={cardItems} current={index} onJump={jumpTo}
-          onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
-          submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        <div className="quiz-right-col">
         {!focus && overview && (
           <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
             <strong>复习优先级</strong>
@@ -546,6 +543,11 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               )}
           </aside>
         )}
+        <AnswerCard items={cardItems} current={index} onJump={jumpTo}
+          extra={batch ? <p className="muted"><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total}</p> : undefined}
+          onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
+          submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+        </div>
         </div>
       )}
     </section>
@@ -628,7 +630,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
           <p className="definition">{lesson.definition}</p>
           {lesson.diagramRef && (
             <figure>
-              <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} />
+              <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} title="点击放大/缩小" onClick={(e) => e.currentTarget.classList.toggle('zoomed')} />
               <figcaption className="muted">{lesson.diagramCaption}</figcaption>
             </figure>
           )}
@@ -799,6 +801,9 @@ function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: 
 
 function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: string) => void }) {
   const [groups, setGroups] = useState<{ slug: string; name: string; wrongCount: number; lastWrongAt: string }[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => {
     api<{ wrongGroups: typeof groups }>('/api/quiz/overview').then((d) => setGroups(d.wrongGroups ?? [])).catch(() => setGroups([]));
   }, []);
@@ -807,13 +812,21 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
     <div className="panel">
       <h3>错题本（按知识点分组，最近答错优先）</h3>
       <ul className="tasks">
-        {groups.map((g) => (
+        {groups.slice((page - 1) * pageSize, page * pageSize).map((g) => (
           <li key={g.slug}>
-            <span>{g.name} · 错题 {g.wrongCount} 道 · 最近答错 {g.lastWrongAt}</span>
+            <button className="ghost small" aria-expanded={!collapsed.has(g.slug)} onClick={() => setCollapsed((prev) => { const n = new Set(prev); if (n.has(g.slug)) n.delete(g.slug); else n.add(g.slug); return n; })}>{collapsed.has(g.slug) ? '展开' : '折叠'}</button>
+            <span>{g.name} · 错题 {g.wrongCount} 道{collapsed.has(g.slug) ? '' : ` · 最近答错 ${g.lastWrongAt}`}</span>
             <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>定向攻坚</button>
           </li>
         ))}
       </ul>
+      <div className="toolbar">
+        <span className="muted">共 {groups.length} 组 · 第 {page}/{Math.max(1, Math.ceil(groups.length / pageSize))} 页</span>
+        <Select value={String(pageSize)} ariaLabel="每页条数" onChange={(v) => { setPageSize(Number(v)); setPage(1); }}
+          options={[{ value: '10', label: '每页 10 条' }, { value: '20', label: '每页 20 条' }, { value: '50', label: '每页 50 条' }]} />
+        <button className="ghost small" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</button>
+        <button className="ghost small" disabled={page * pageSize >= groups.length} onClick={() => setPage(page + 1)}>下一页</button>
+      </div>
     </div>
   );
 }
@@ -887,9 +900,9 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
       )}
       {!focus && (
         <div className="panel">
-          <h3>AI 辅导</h3>
+          <h3>AI 辅导与诊断</h3><p className="muted">问概念、诊断薄弱点，生成复习计划。</p>
           <p className="muted">按薄弱点生成学习建议与变式练习。</p>
-          <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导</button>
+          <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导与诊断</button>
         </div>
       )}
       {data.weakPoints.length > 0 && (
@@ -1183,7 +1196,7 @@ export default function App() {
           <button className="ghost small menu-button" aria-label="打开导航" onClick={() => setNavOpen(true)}><NavIcon name="menu" /></button>
           <div className="breadcrumb">
             {current && <span className="crumb-group">{current.group} / </span>}
-            {current?.label ?? '学习笔记'}
+            {view === 'insight' ? 'AI 辅导与诊断' : current?.label ?? '今日学习'}
           </div>
           {!focus && (
             <div className="topbar-search">
@@ -1204,9 +1217,6 @@ export default function App() {
               )}
             </div>
           )}
-          <div className="header-actions">
-            <button onClick={() => void toggleFocus()}>{focus ? '退出专注' : '专注模式'}</button>
-          </div>
         </header>
         <div className="content">
       {user.mustChangePassword && view !== 'report' && (
@@ -1279,8 +1289,8 @@ export default function App() {
         <section>
           {!focus && (
             <div className="panel">
-              <h3>AI 辅导</h3>
-              <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导</button>
+              <h3>AI 辅导与诊断</h3><p className="muted">问概念、诊断薄弱点，生成复习计划。</p>
+              <button className="ghost small" onClick={() => go('insight')}>打开 AI 辅导与诊断</button>
             </div>
           )}
           <ProfileView user={user} focus={focus} go={go} />

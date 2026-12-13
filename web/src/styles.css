@@ -213,8 +213,8 @@ button.nav.active .nav-icon { color: var(--accent-ink); }
 .header-actions button { background: var(--surface); color: var(--accent); border-color: var(--border-strong); padding: 7px 14px; font-size: 13px; }
 .header-actions button:hover:not(:disabled) { background: var(--accent-soft); }
 .menu-button { display: none; }
-.content { width: 100%; max-width: 1020px; margin: 0 auto; padding: 28px 32px 48px; flex: 1; }
-footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 1020px; margin: 0 auto; width: 100%; }
+.content { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 48px; flex: 1; }
+footer { color: var(--muted); font-size: 12px; padding: 0 32px 24px; max-width: 1760px; margin: 0 auto; width: 100%; }
 
 /* ---------- 通用卡片与布局 ---------- */
 .panel, .card {
@@ -539,3 +539,83 @@ button.danger:hover:not(:disabled) { background: var(--danger); filter: brightne
   .quiz-layout { grid-template-columns: minmax(0, 1fr); }
   .answer-card, .weak-panel { grid-column: 1; width: 100%; }
 }
+
+/* 视觉走查修复：模拟双栏、密度与表单限宽 */
+.sim-layout { grid-template-columns: minmax(560px, 1fr) 300px; }
+.sim-layout .answer-card { grid-column: 2; }
+.panel { min-height: 0; }
+input, textarea { max-width: 720px; }
+@media (max-width: 1400px) { .sim-layout { grid-template-columns: minmax(540px, 1fr) 260px; } }
+@media (max-width: 899px) { .sim-layout { grid-template-columns: minmax(0, 1fr); } .sim-layout .answer-card { grid-column: 1; } }
+
+/* 退回修复：答题卡完整、密度、原语 */
+:root { --container-max: 1760px; --page-pad: 28px; --reading-max: 840px; }
+.answer-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.answer-cell { min-width: 0; padding: 6px 2px; }
+.sim-layout { grid-template-columns: minmax(560px, 1fr) 300px; }
+@media (max-width: 1400px) { .sim-layout { grid-template-columns: minmax(540px, 1fr) 280px; } }
+.cards, .prediction-grid { align-items: start; }
+.panel { padding: 18px; }
+
+/* 精讲详情字体配图与阅读限宽 */
+.diagram { max-width: 720px; display: block; margin: 12px auto; height: auto; }
+.lesson-body, .reading { max-width: 840px; margin: 0 auto; font-size: 16px; line-height: 1.75; }
+
+/* 题图限宽与解析分色 */
+.question-image, .quiz-card img { max-width: 640px; max-height: 420px; object-fit: contain; display: block; margin: 12px auto; }
+.explain-correct { color: #1a7f4b; } .explain-point { color: #2563eb; }
+.explain-wrong { color: #c2410c; } .explain-contrast { color: #7c3aed; }
+
+/* 密度与原语模板 */
+.layout-three { display: grid; grid-template-columns: 280px minmax(560px, 1fr) 300px; gap: 20px; }
+.layout-two { display: grid; grid-template-columns: minmax(560px, 1fr) 300px; gap: 20px; }
+.layout-reading { max-width: 840px; margin: 0 auto; }
+.layout-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
+.domain-progress { max-height: 70vh; overflow: auto; }
+
+/* 精讲图注与标题层级、解析六层 */
+figure figcaption { font-size: 13px; color: var(--muted); text-align: center; margin-top: 6px; }
+.lesson h2 { font-size: 26px; } .lesson h3 { font-size: 19px; } .lesson h4 { font-size: 16px; }
+.explain-memory { background: rgba(26,127,75,.12); padding: 8px 12px; border-radius: 8px; }
+.diagram { cursor: zoom-in; }
+
+.diagram.zoomed { max-width: 100%; max-height: none; cursor: zoom-out; }
+.domain-progress { max-height: 60vh; overflow-y: auto; position: sticky; top: 16px; }
+
+.cards { align-items: start; }
+.cards article, .panel { height: auto; }
+.mode-cards .mode-card { min-height: 0; }
+.badge { white-space: nowrap; }
+
+.manual-card input, .manual-card textarea, .manual-card button { max-width: 720px; }
+.sim-card { padding: 16px; }
+.prediction-item { padding: 12px; }
+
+footer { text-align: left; }
+.lesson-grid article { display: flex; flex-direction: column; }
+
+.weak-panel { padding: 10px 12px; font-size: 13px; }
+.weak-panel ul, .weak-panel ol { margin: 6px 0; padding-left: 18px; }
+.cards article { padding: 12px 14px; }
+
+.weak-panel { max-height: 220px; overflow-y: auto; }
+.answer-card { padding: 10px 12px; }
+
+.quiz-right-col { grid-column: 3; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.quiz-right-col .answer-card { position: static; width: auto; }
+@media (max-width: 1199px) { .quiz-right-col { grid-column: 2; } }
+@media (max-width: 899px) { .quiz-right-col { grid-column: 1; position: static; max-height: none; } }
+
+@media (max-width: 1500px) {
+  .quiz-layout, .layout-three { grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 16px; }
+  .quiz-right-col { grid-column: 3; }
+}
+
+.lesson-grid, .knowledge-grid { align-items: stretch; }
+.lesson-grid article, .knowledge-grid article { height: 100%; }
+footer { padding: 16px 0 8px; }
+
+.panel { padding: 14px 16px; }
+.cards { gap: 12px; }
+
+.sim-subject-cards article, .subject-cards article { padding: 14px 16px; }

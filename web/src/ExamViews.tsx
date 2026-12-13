@@ -51,6 +51,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   const { confirm, dialog } = useConfirm();
   const itemsRef = useRef<HTMLDivElement>(null);
   const [currentItem, setCurrentItem] = useState(0);
+  const [simPage, setSimPage] = useState(0);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
   const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
@@ -179,7 +180,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
   }, [adopt, refreshHistory]);
   const submit = async () => {
     if (!sim) return;
-    if (!(await confirm({ title: '确认交卷', message: '交卷后不可修改，将立即判分并揭示答案与解析。未答题目按空答计。', confirmLabel: '交卷' }))) return;
+    if (!(await confirm({ title: '确认交卷', message: `交卷后不可修改，将立即判分并揭示答案与解析。${sim ? `还有 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).length} 题未答（第 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).map((it) => it.position).join('、') || '无'} 题），未答按空答计。` : ''}`, confirmLabel: '交卷' }))) return;
     await doSubmit(sim, false);
   };
 
@@ -253,7 +254,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     <section>
       {dialog}
       {!focus && <h2>全真模拟</h2>}
-      {!focus && (
+      {!focus && !inProgress && (
         <div className="sim-cards" aria-label="三科联考">
           {([
             ['comprehensive', '综合知识', '75 题'],
@@ -321,7 +322,6 @@ export function SimulationView({ focus }: { focus: boolean }) {
         {inProgress && sim && (
           <>
             <button className="ghost" onClick={() => void save()}>保存草稿</button>
-            <button onClick={() => void submit()}>交卷</button>
             <button className="ghost" onClick={() => {
               void confirm({ title: '放弃本卷', message: '放弃后本卷不计分、不进三科预测，已答内容保留在记录中但不能继续作答。', confirmLabel: '放弃本卷', danger: true }).then((ok) => {
               if (!ok) return;
@@ -352,14 +352,14 @@ export function SimulationView({ focus }: { focus: boolean }) {
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
       {sim && (
-        <div className="quiz-layout">
+        <div className="quiz-layout sim-layout layout-two">
         <div ref={itemsRef} className="sim-items">
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
             {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
             {submitted && ` · 得分 ${sim.score}${sim.correctCount !== null ? ` · 答对 ${sim.correctCount} 题` : ''}`}
           </p>
-          {sim.items.map((item) => {
+          {sim.items.slice(simPage * 25, simPage * 25 + 25).map((item) => {
             const a = answers[item.id] ?? { selected: [], answerText: '', selfScore: '' };
             return (
               <article key={item.id} id={`sim-item-${item.position}`} className="panel quiz-card">
@@ -425,19 +425,27 @@ export function SimulationView({ focus }: { focus: boolean }) {
               </article>
             );
           })}
+          {sim.items.length > 25 && (
+            <div className="toolbar">
+              <span className="muted">分段 {simPage + 1}/{Math.ceil(sim.items.length / 25)}（每段 25 题）</span>
+              <button className="ghost" disabled={simPage === 0} onClick={() => setSimPage(simPage - 1)}>上一段</button>
+              <button className="ghost" disabled={(simPage + 1) * 25 >= sim.items.length} onClick={() => setSimPage(simPage + 1)}>下一段</button>
+            </div>
+          )}
         </div>
         <AnswerCard
           items={sim.items.map((item) => {
             const a = answers[item.id];
             const done = !!a && (a.selected.length > 0 || a.answerText.trim() !== '');
             if (submitted && item.kind === 'choice') {
-              return { state: item.correct ? 'correct' as const : done ? 'wrong' as const : 'unanswered' as const };
+              return { state: item.correct ? 'correct' as const : 'wrong' as const };
             }
             return { state: done ? 'answered' as const : 'unanswered' as const };
           })}
           current={currentItem}
           onJump={(i) => {
             setCurrentItem(i);
+            setSimPage(Math.floor(i / 25));
             document.getElementById(`sim-item-${sim.items[i].position}`)
               ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}

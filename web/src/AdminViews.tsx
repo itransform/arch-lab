@@ -171,11 +171,12 @@ export function BankView() {
   const [status, setStatus] = useState('');
   const [provenance, setProvenance] = useState('');
   const [editing, setEditing] = useState<BankQuestion | null>(null);
+  const [bankPage, setBankPage] = useState(1);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ stem: '', options: '', answer: '', explanation: '', provenance: 'manual' });
 
   const load = useCallback(async () => {
-    const params = new URLSearchParams({ limit: '50' });
+    const params = new URLSearchParams({ limit: '20', offset: String((bankPage - 1) * 20) });
     if (q) params.set('q', q);
     if (status) params.set('status', status);
     if (provenance) params.set('provenance', provenance);
@@ -185,7 +186,7 @@ export function BankView() {
     setQuestions(data.questions);
     setTotal(data.total);
     setStats(await api('/api/admin/bank/stats'));
-  }, [q, status, provenance]);
+  }, [q, status, provenance, bankPage]);
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : '加载失败'));
   }, [load]);
@@ -257,7 +258,9 @@ export function BankView() {
             { value: 'import', label: '导入' }, { value: 'ai', label: 'AI 生成' },
             { value: 'manual', label: '手动录入' }, { value: 'variant', label: '自编变式' },
           ]} />
-        <span className="muted">共 {total} 题</span>
+        <span className="muted">共 {total} 题 · 第 {bankPage}/{Math.max(1, Math.ceil(total / 20))} 页（每页 20）</span>
+        <button className="ghost small" disabled={bankPage <= 1} onClick={() => setBankPage(bankPage - 1)}>上一页</button>
+        <button className="ghost small" disabled={bankPage * 20 >= total} onClick={() => setBankPage(bankPage + 1)}>下一页</button>
       </div>
       {error && <p className="error">{error}</p>}
       {editing && (
@@ -455,6 +458,7 @@ export function ReviewView() {
     { id: number; questionId: number; reason: string; flaggedBy: string; stem: string }[]
   >([]);
   const [editing, setEditing] = useState<BankQuestion | null>(null);
+  const [bankPage, setBankPage] = useState(1);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -662,6 +666,7 @@ export function UsersView() {
     <section>
       {dialog}
       <h2>用户管理（管理员）</h2>
+      <p className="muted">创建同事账号、停用/启用、重置临时密码；操作记入审计。</p>
       {msg && <p className="hint">{msg}</p>}
       <div className="toolbar"><button onClick={() => void invite()}>生成邀请码</button></div>
       <div className="panel"><ul className="tasks">

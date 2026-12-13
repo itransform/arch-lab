@@ -50,6 +50,9 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
   return (
     <div className="panel">
       <h3>三科分数预测（满分 75，及格 {prediction.passScore}）</h3>
+      {prediction.subjects.every((s) => s.score === null) && (
+        <p className="muted">样本不足，暂不预测。达到各科门槛后显示区间，下方为各科差额。</p>
+      )}
       <div className="prediction-grid">
         {prediction.subjects.map((s) => (
           <article key={s.subject} className="prediction-item">
@@ -60,7 +63,7 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
               )}
             </h4>
             {s.score === null ? (
-              <p className="muted">样本不足，暂不预测。</p>
+              <p className="muted">未达门槛</p>
             ) : (
               <>
                 <strong>{s.low} – {s.high} 分</strong>
@@ -79,7 +82,7 @@ export function PredictionCard({ prediction }: { prediction: Prediction }) {
               </>
             )}
             <p>{s.passOutlook}</p>
-            {s.suggestions.map((tip) => (
+            {s.suggestions.filter((tip) => tip !== s.passOutlook).map((tip) => (
               <p key={tip} className="muted">{tip}</p>
             ))}
           </article>
@@ -161,7 +164,7 @@ export function InsightView() {
       <h2>AI 辅导与诊断</h2>
       {status?.mock && (
         <p className="hint">
-          当前未配置模型，以下功能返回演示数据且不会保存。管理员可在「AI 设置」中添加 provider 并激活。
+          当前未配置模型，以下功能返回演示数据且不会保存。管理员可在 <a href="#/settings/ai">AI 设置</a> 中添加 provider 并激活。
         </p>
       )}
       {status && !status.mock && (
@@ -175,9 +178,14 @@ export function InsightView() {
         <h3>问辅导老师</h3>
         <textarea
           className="exam-text" rows={3} value={question}
-          placeholder="例如：ATAM 和 CBAM 有什么区别？考试里怎么区分？"
+          placeholder="输入你的问题…"
           onChange={(e) => setQuestion(e.target.value)}
         />
+        <div className="toolbar">
+          {['管道-过滤器和事件驱动有什么区别？', 'ATAM 和 CBAM 有什么区别？', '如何估算系统可用性？'].map((q) => (
+            <button key={q} type="button" className="ghost" onClick={() => setQuestion(q)}>{q}</button>
+          ))}
+        </div>
         <button
           disabled={!question.trim() || busy !== ''}
           onClick={() => void run('tutor', '/api/ai/tutor', { message: question })}
@@ -497,6 +505,7 @@ export function AiSettingsView() {
     <section>
       {dialog}
       <h2>AI 设置（管理员）</h2>
+      <p className="muted">配置后到 <a href="#/today">今日学习</a> 的 AI 辅导与诊断入口使用；答题页解析区也可调用 AI 解析。</p>
       <p className="muted">
         统一配置模型供全体成员使用，每人每日限额防滥用。Key 以 AES-256-GCM 加密存储；
         更换域名必须重新填 Key；自定义域名需勾选确认。

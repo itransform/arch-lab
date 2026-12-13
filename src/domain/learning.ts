@@ -868,7 +868,7 @@ export function dashboard(db: Db, userId: number) {
   const setting = db
     .prepare("SELECT value_json FROM settings WHERE user_id = ? AND key = 'examDate'")
     .get(userId) as { value_json: string } | undefined;
-  const examDate = setting ? (JSON.parse(setting.value_json) as string) : null;
+  const examDate = setting ? (JSON.parse(setting.value_json) as string) : '2027-05-22';
   const daysToExam = examDate
     ? Math.max(
         0,
