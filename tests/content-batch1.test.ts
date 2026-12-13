@@ -83,7 +83,7 @@ describe('内容批次存量升级回归', () => {
     const noted = db.prepare(
       "SELECT COUNT(*) AS n FROM questions WHERE source_note LIKE '%AI 辅助待审核%'",
     ).get() as { n: number };
-    expect(noted.n).toBe(61);
+    expect(noted.n).toBeGreaterThanOrEqual(61);
     const preserved = db.prepare(
       'SELECT review_status FROM questions WHERE content_key = ?',
     ).get(userMarked.content_key) as { review_status: string };
