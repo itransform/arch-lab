@@ -69,7 +69,7 @@ describe('内容包种子导入', () => {
       points: 61,
       lessons: 61,
       prerequisites: 59,
-      questions: 844, // 318 变式（含 48 道待审核）+ 526 真题
+      questions: 880, // 354 变式（含 84 道待审核）+ 526 真题
       pastExamQuestions: 526,
       cases: 6,
     });
