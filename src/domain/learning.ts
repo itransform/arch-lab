@@ -422,7 +422,7 @@ export interface BatchAnswerResult {
   total: number; correctCount: number; unanswered: number;
   results: (AnswerResult & { questionId: number; selected: string[] })[];
 }
-/** 考试模式整组交卷：批量判分落账，整批幂等（clientId），未答题不落记录。 */
+/** 考试模式整组交卷：批量判分落账，整批幂等（clientId）；未答题不落答题记录，但返回正确答案与解析供揭示，计数 total=results.length、unanswered 单列。 */
 export function submitQuizBatch(
   db: Db, userId: number,
   input: { clientId: string; answers: { questionId: number; selected: string[] }[] },
@@ -436,7 +436,21 @@ export function submitQuizBatch(
     for (const a of input.answers) {
       if (seen.has(a.questionId)) continue;
       seen.add(a.questionId);
-      if (!a.selected.length) { unanswered += 1; continue; }
+      if (!a.selected.length) {
+        unanswered += 1;
+        const row = db.prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
+          .get({ userId, questionId: a.questionId }) as unknown as QuestionRow | undefined;
+        if (row && row.review_status === 'approved') {
+          results.push({
+            correct: false, answer: JSON.parse(row.answer_json) as string[],
+            explanation: row.explanation,
+            structured: structureExplanation(row.explanation, row.kp_name ?? ''),
+            badge: badgeOf(row), sourceNote: row.source_note ?? '', queuedForReview: false,
+            questionId: a.questionId, selected: [],
+          });
+        }
+        continue;
+      }
       const r = answerQuestion(db, userId, {
         questionId: a.questionId, selected: a.selected, source: 'exam-batch',
         clientId: `${input.clientId}:${a.questionId}`,
@@ -444,7 +458,7 @@ export function submitQuizBatch(
       if (r) results.push({ ...r, questionId: a.questionId, selected: a.selected });
     }
     const out: BatchAnswerResult = {
-      total: results.length + unanswered,
+      total: results.length,
       correctCount: results.filter((r) => r.correct).length,
       unanswered, results,
     };

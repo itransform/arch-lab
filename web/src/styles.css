@@ -643,3 +643,7 @@ footer { padding: 16px 0 8px; }
 .creative-grid { align-items: start; }
 .exam-date button { white-space: nowrap; flex: none; }
 .cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+
+/* 密度P1收敛 */
+.panel { margin-bottom: 12px; }
+.quiz-right-col, .weak-panel { align-self: start; }
