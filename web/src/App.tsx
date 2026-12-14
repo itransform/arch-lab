@@ -116,7 +116,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [quizCount, setQuizCount] = useState('10');
+  const [quizCount, setQuizCount] = useState(() => localStorage.getItem('archlab-session-count') ?? '10');
   const [expandedDomain, setExpandedDomain] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -838,12 +838,12 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   useEffect(() => {
     void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
   }, []);
-  const pick = (m: number) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); };
+  const pick = (m: number) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); localStorage.setItem('archlab-session-count', m === 10 ? '5' : m === 25 ? '10' : '20'); };
   const plan = minutes === 10
-    ? '10 分钟保底局：到期复习优先，清不完也没关系，守住节奏。'
+    ? '10 分钟保底局：5 题组卷，到期复习优先，清不完也没关系。'
     : minutes === 25
-      ? '25 分钟标准局：到期复习 + 一组刷题 + 错题看解析。'
-      : '60 分钟完整局：回想 10 + 精讲 35 + 变式 10 + 复述 5。';
+      ? '25 分钟标准局：10 题组卷 + 错题看解析。'
+      : '60 分钟完整局：20 题组卷，配合回想/精讲/复述。';
   const guardTotal = data.reviewDue + (data.retestDue ?? 0);
   const week = data.trend.slice(-7);
   const weekTotal = week.reduce((s, t) => s + t.total, 0);
@@ -890,7 +890,7 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
         <article>
           <h4>知识版图</h4>
           <ul className="map-mini">
-            {[...domains.entries()].slice(0, 8).map(([name, d]) => (
+            {[...domains.entries()].map(([name, d]) => (
               <li key={name}><span>{name}</span><span>{d.studied}/{d.total}</span></li>
             ))}
           </ul>

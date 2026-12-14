@@ -639,3 +639,7 @@ footer { padding: 16px 0 8px; }
 .map-mini { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
 .map-mini li { display: flex; justify-content: space-between; gap: 8px; }
 .micro-feedback { font-weight: 600; }
+
+.creative-grid { align-items: start; }
+.exam-date button { white-space: nowrap; flex: none; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
