@@ -150,6 +150,18 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   useEffect(() => {
     void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => { if (!localStorage.getItem(draftKey)) setQuizMode(d.quizMode); }).catch(() => {});
     void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
+    const savedResult = localStorage.getItem(`${draftKey}:result`);
+    if (savedResult) {
+      try {
+        const d = JSON.parse(savedResult);
+        if (d.questions?.length && d.batch) {
+          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
+          setScore({ right: d.batch.correctCount, done: d.batch.total });
+          setIndex(d.index ?? 0); setQuizMode('exam');
+          return;
+        }
+      } catch { /* 结果态损坏则正常组卷 */ }
+    }
     const saved = localStorage.getItem(draftKey);
     if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
   }, []);
@@ -175,7 +187,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
       setAnswers({}); setBatch(null); setPracticeResults({}); setPracticeSelected({});
       batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.removeItem(draftKey);
+      localStorage.removeItem(draftKey); localStorage.removeItem(`${draftKey}:result`);
       startedAt.current = Date.now();
     } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
   }, [mode, domainSlug, initialKp, quizCount, sourceFilter]);
@@ -185,6 +197,18 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   useEffect(() => {
     if (restoredDraft.current) return;
     restoredDraft.current = true;
+    const savedResult = localStorage.getItem(`${draftKey}:result`);
+    if (savedResult) {
+      try {
+        const d = JSON.parse(savedResult);
+        if (d.questions?.length && d.batch) {
+          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
+          setScore({ right: d.batch.correctCount, done: d.batch.total });
+          setIndex(d.index ?? 0); setQuizMode('exam');
+          return;
+        }
+      } catch { /* 结果态损坏则正常组卷 */ }
+    }
     const saved = localStorage.getItem(draftKey);
     if (saved) {
       try {
@@ -302,6 +326,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
         }) });
       setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
+      localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index }));
       localStorage.removeItem(draftKey);
     } catch (err) {
       setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
@@ -476,11 +501,11 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
             </div>
           ) : quizMode === 'exam' && batch ? (
             <div className="result">
-              <p><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total} · 答对 {batch.correctCount} · 答错/未答 {batch.total - batch.correctCount}。未答按答错计，逐题解析如下。</p>
+              <p><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total} · 答对 {batch.correctCount} · 答错 {batch.results.filter((r) => !r.correct && (answers[r.questionId]?.length ?? 0) > 0).length} · 未答 {batch.results.filter((r) => (answers[r.questionId]?.length ?? 0) === 0).length}。未答按答错计并揭示解析，逐题如下。</p>
               <p className="micro-feedback">{batch.correctCount === batch.total ? '全对，这一局守住了。' : batch.correctCount >= batch.total * 0.6 ? '过半了，错题解析看完再走。' : '这一局有点难，错题已进复习队列，慢慢补。'}</p>
               {(() => { const r = batch.results.find((x) => x.questionId === question.id); return r
-                ? <><p>{r.correct ? '答对了。' : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
-                : <p>本题未答。</p>; })()}
+                ? <><p>{r.correct ? '答对了。' : (answers[question.id]?.length ?? 0) === 0 ? `本题未答，正确答案 ${r.answer.join('、')}。` : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
+                : <p>本题未答，解析暂未返回，请点题号重试或再来一组。</p>; })()}
               <div className="toolbar">
                 <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
                 <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
