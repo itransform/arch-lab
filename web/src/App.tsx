@@ -116,7 +116,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [quizCount, setQuizCount] = useState('10');
+  const [quizCount, setQuizCount] = useState(() => localStorage.getItem('archlab-session-count') ?? '10');
   const [expandedDomain, setExpandedDomain] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -477,6 +477,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           ) : quizMode === 'exam' && batch ? (
             <div className="result">
               <p><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total} · 答对 {batch.correctCount} · 答错/未答 {batch.total - batch.correctCount}。未答按答错计，逐题解析如下。</p>
+              <p className="micro-feedback">{batch.correctCount === batch.total ? '全对，这一局守住了。' : batch.correctCount >= batch.total * 0.6 ? '过半了，错题解析看完再走。' : '这一局有点难，错题已进复习队列，慢慢补。'}</p>
               {(() => { const r = batch.results.find((x) => x.questionId === question.id); return r
                 ? <><p>{r.correct ? '答对了。' : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
                 : <p>本题未答。</p>; })()}
@@ -831,6 +832,75 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
   );
 }
 
+function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string) => void }) {
+  const [minutes, setMinutes] = useState<number>(() => Number(localStorage.getItem('archlab-session-minutes') ?? 25) || 25);
+  const [points, setPoints] = useState<KnowledgePoint[]>([]);
+  useEffect(() => {
+    void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
+  }, []);
+  const pick = (m: number) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); localStorage.setItem('archlab-session-count', m === 10 ? '5' : m === 25 ? '10' : '20'); };
+  const plan = minutes === 10
+    ? '10 分钟保底局：5 题组卷，到期复习优先，清不完也没关系。'
+    : minutes === 25
+      ? '25 分钟标准局：10 题组卷 + 错题看解析。'
+      : '60 分钟完整局：20 题组卷，配合回想/精讲/复述。';
+  const guardTotal = data.reviewDue + (data.retestDue ?? 0);
+  const week = data.trend.slice(-7);
+  const weekTotal = week.reduce((s, t) => s + t.total, 0);
+  const weekCorrect = week.reduce((s, t) => s + t.correct, 0);
+  const domains = new Map<string, { total: number; studied: number }>();
+  for (const p of points) {
+    const d = domains.get(p.domainName) ?? { total: 0, studied: 0 };
+    d.total += 1; if (p.studied) d.studied += 1;
+    domains.set(p.domainName, d);
+  }
+  return (
+    <div className="panel creative-home">
+      <h3>今日一局</h3>
+      <div className="toolbar" role="group" aria-label="今日一局时长">
+        {[10, 25, 60].map((m) => (
+          <button key={m} className={minutes === m ? '' : 'ghost'} onClick={() => pick(m)}>{m} 分钟</button>
+        ))}
+        <button onClick={() => go('quiz')}>开局刷题</button>
+      </div>
+      <p className="muted">{plan}</p>
+      <div className="creative-grid">
+        <article>
+          <h4>到期守城队列</h4>
+          <p><strong>{guardTotal}</strong> 项待守：记忆卡 {data.reviewDue} 张 · 待复测 {data.retestDue ?? 0} 点</p>
+          <button className="ghost small" onClick={() => go('wrongreview')}>去守城</button>
+        </article>
+        <article>
+          <h4>本局结算</h4>
+          <p>今日已答 <strong>{data.todayAttempts}</strong> 题 · 累计正确率 {pct(data.accuracy)}</p>
+          <p className="muted">{data.todayAttempts > 0 ? '今天已经推进了，结算记一笔。' : '还没开局，先来 10 分钟保底局。'}</p>
+        </article>
+        <article>
+          <h4>本周节奏</h4>
+          <p>近 7 天答题 <strong>{weekTotal}</strong> · 答对 {weekCorrect}</p>
+          <div className="week-bars" aria-label="本周每日答题量">
+            {week.map((t) => (
+              <span key={t.day} title={`${t.day}：${t.correct}/${t.total}`}
+                className={t.total > 0 ? 'week-bar active' : 'week-bar'}
+                style={{ height: `${Math.max(12, Math.min(100, t.total * 4))}%` }} />
+            ))}
+          </div>
+          <p className="muted">看节奏不看连击，断一天不惩罚。</p>
+        </article>
+        <article>
+          <h4>知识版图</h4>
+          <ul className="map-mini">
+            {[...domains.entries()].map(([name, d]) => (
+              <li key={name}><span>{name}</span><span>{d.studied}/{d.total}</span></li>
+            ))}
+          </ul>
+          <button className="ghost small" onClick={() => go('knowledge')}>看完整版图</button>
+        </article>
+      </div>
+    </div>
+  );
+}
+
 function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
@@ -862,6 +932,7 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
         <article><h2>平均掌握度</h2><strong>{pct(data.averageMastery)}</strong></article>
         <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
       </div>
+      {!focus && <CreativeHome data={data} go={go} />}
       {data.todayFlow && (
         <div className="panel">
           <h3>今日防遗忘流程</h3>

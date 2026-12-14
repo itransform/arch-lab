@@ -628,3 +628,18 @@ footer { padding: 16px 0 8px; }
 .freq-bars li { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; }
 .freq-bar { display: block; height: 10px; border-radius: 5px; background: var(--accent, #2f6f5e); min-width: 8px; }
 @media (max-width: 900px) { .subject-zones { grid-template-columns: 1fr; } }
+
+/* 创意A 稳重施工图 */
+.creative-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.creative-grid article { border: 1px solid var(--border, #d8ddd8); border-radius: 10px; padding: 12px; }
+.creative-grid h4 { margin: 0 0 8px; }
+.week-bars { display: flex; align-items: flex-end; gap: 6px; height: 48px; }
+.week-bar { flex: 1; background: var(--surface-2, #e6eae6); border-radius: 4px 4px 0 0; min-height: 6px; }
+.week-bar.active { background: var(--accent, #2f6f5e); }
+.map-mini { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.map-mini li { display: flex; justify-content: space-between; gap: 8px; }
+.micro-feedback { font-weight: 600; }
+
+.creative-grid { align-items: start; }
+.exam-date button { white-space: nowrap; flex: none; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
