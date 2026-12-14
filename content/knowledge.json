@@ -722,6 +722,78 @@
       "examFrequency": 3,
       "essence": "信息系统规划、ERP/CRM/SCM、业务流程重组与系统集成。",
       "sortOrder": 55
+    },
+    {
+      "slug": "kp-601",
+      "legacyId": 601,
+      "name": "嵌入式系统基础",
+      "domainSlug": "computer-systems",
+      "abbreviation": "嵌入式",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "嵌入式系统特点、实时性、交叉开发与软硬件协同。",
+      "sortOrder": 56
+    },
+    {
+      "slug": "kp-602",
+      "legacyId": 602,
+      "name": "多媒体技术基础",
+      "domainSlug": "computer-systems",
+      "abbreviation": "多媒体",
+      "stage": 3,
+      "frequencyLabel": "低频",
+      "examFrequency": 2,
+      "essence": "媒体分类、压缩编码、流媒体与 QoS。",
+      "sortOrder": 57
+    },
+    {
+      "slug": "kp-603",
+      "legacyId": 603,
+      "name": "ABSD 与 ADD 架构设计方法",
+      "domainSlug": "architecture",
+      "abbreviation": "ABSD",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "基于架构的软件开发、质量属性驱动设计与架构评审。",
+      "sortOrder": 58
+    },
+    {
+      "slug": "kp-604",
+      "legacyId": 604,
+      "name": "DSSA 特定领域软件架构",
+      "domainSlug": "architecture",
+      "abbreviation": "DSSA",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "领域分析、领域模型与可复用架构资产。",
+      "sortOrder": 59
+    },
+    {
+      "slug": "kp-605",
+      "legacyId": 605,
+      "name": "SOA 与微服务架构",
+      "domainSlug": "architecture",
+      "abbreviation": "SOA",
+      "stage": 3,
+      "frequencyLabel": "高频",
+      "examFrequency": 5,
+      "essence": "服务化、ESB、微服务拆分与治理。",
+      "sortOrder": 60
+    },
+    {
+      "slug": "kp-606",
+      "legacyId": 606,
+      "name": "TOGAF 企业架构框架",
+      "domainSlug": "architecture",
+      "abbreviation": "TOGAF",
+      "stage": 3,
+      "frequencyLabel": "中频",
+      "examFrequency": 3,
+      "essence": "ADM 开发方法与业务/数据/应用/技术四层架构。",
+      "sortOrder": 61
     }
   ],
   "prerequisites": [
@@ -1641,6 +1713,78 @@
       "diagramRef": null,
       "diagramCaption": "",
       "sourceNote": "自编精讲（内容批次第一批大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-601",
+      "title": "嵌入式系统基础精讲",
+      "definition": "嵌入式系统是嵌入对象体系、为特定应用定制的专用计算机系统，强调专用性、实时性、可靠性与资源受限。",
+      "why": "原理：硬实时错过截止期即失败，软实时允许偶尔超时但性能下降。开发用交叉编译：宿主机编写编译、目标机运行调试。任务调度常用优先级抢占，须防优先级反转（优先级继承/天花板）。低功耗设计从器件选型、动态电压频率调节与休眠唤醒入手。",
+      "examFocus": "考试怎么考：硬/软实时辨析；交叉开发流程；优先级反转成因与对策。",
+      "pitfalls": "硬实时|错过截止期即失败；软实时|偶尔超时可接受；交叉编译|宿主机编译目标机运行",
+      "mnemonic": "专用实时资源紧，交叉开发防反转。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-602",
+      "title": "多媒体技术基础精讲",
+      "definition": "多媒体是文本、图形、图像、音频、视频等媒体的集成处理，核心矛盾是数据量大与带宽/存储有限。",
+      "why": "原理：无损压缩可完全还原（哈夫曼、LZ），有损压缩丢弃感知不敏感信息（JPEG 静图、MPEG/H.264 视频、MP3 音频）。流媒体边传边播，靠缓冲与自适应码率抗抖动。QoS 指标含带宽、时延、抖动、丢包率。",
+      "examFocus": "考试怎么考：有损/无损辨析与典型标准；流媒体与 QoS 指标。",
+      "pitfalls": "JPEG|静图有损；MPEG|视频；哈夫曼|无损熵编码",
+      "mnemonic": "静 JPEG、动 MPEG，流媒缓冲抗抖动。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-603",
+      "title": "ABSD 与 ADD 架构设计方法精讲",
+      "definition": "ABSD 以架构为中心组织开发，强调质量属性需求驱动架构决策；ADD 是属性驱动设计方法。",
+      "why": "原理：ABSD 过程含架构需求、设计、文档化、复审、实现与演化，构件组装与架构复用是主线。ADD 从质量属性场景出发，用战术（tactics）达成可用性、性能、可修改性等目标。架构评审常用 ATAM，分析质量属性权衡点与敏感点。",
+      "examFocus": "考试怎么考：ABSD 阶段与特点；战术与质量属性对应；ATAM 敏感点/权衡点。",
+      "pitfalls": "敏感点|影响单一属性；权衡点|影响多个属性；战术|达成质量属性的设计决策",
+      "mnemonic": "需求驱动、战术落地、ATAM 评权衡。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-604",
+      "title": "DSSA 特定领域软件架构精讲",
+      "definition": "DSSA 是特定应用领域内可复用的参考架构，支撑同类系统快速构建。",
+      "why": "原理：DSSA 建立过程含领域分析（识别共性与变化性）、领域设计（抽象参考架构）、领域实现（可复用构件库）。变化性用参数化、插件、配置等方式隔离。领域工程与应用工程分离：前者产资产，后者用资产组装系统。",
+      "examFocus": "考试怎么考：DSSA 三阶段；共性/变化性分析；领域工程与应用工程区别。",
+      "pitfalls": "领域分析|找共性变化性；领域设计|参考架构；领域实现|构件库",
+      "mnemonic": "分析找异同，设计立参考，实现成资产。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-605",
+      "title": "SOA 与微服务架构精讲",
+      "definition": "SOA 以松耦合服务为基本单元集成系统；微服务是 SOA 的细粒度演进，强调独立部署与自治。",
+      "why": "原理：SOA 核心是服务注册发现、契约接口与 ESB 中介；微服务去中心化治理，每服务独立数据与部署。拆分按业务能力/限界上下文，避免分布式单体。分布式事务用 Saga/最终一致，服务治理含限流、熔断、链路追踪。",
+      "examFocus": "考试怎么考：SOA 与微服务区别；ESB 作用；拆分原则与分布式事务对策。",
+      "pitfalls": "ESB|集中中介；微服务|独立部署自治；Saga|补偿达最终一致",
+      "mnemonic": "SOA 集成、微服务自治，拆分按业务能力。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-606",
+      "title": "TOGAF 企业架构框架精讲",
+      "definition": "TOGAF 是企业架构框架，核心是 ADM 架构开发方法，覆盖业务、数据、应用、技术四类架构。",
+      "why": "原理：ADM 循环含架构愿景、业务架构、信息系统架构（数据+应用）、技术架构、机会与解决方案、迁移规划、实施治理、架构变更管理，需求管理贯穿始终。架构内容框架与企业连续体支撑资产复用。",
+      "examFocus": "考试怎么考：ADM 阶段顺序；四类架构内容；需求管理贯穿。",
+      "pitfalls": "业务架构|流程组织；数据架构|数据资产；应用架构|应用系统；技术架构|基础设施",
+      "mnemonic": "愿景先行，四层展开，需求贯穿 ADM。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
     }
   ]
 }
