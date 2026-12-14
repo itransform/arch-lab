@@ -141,7 +141,7 @@ describe('PR#11 测试退回修复', () => {
   it('频率徽标与标签口径一致（高频 29）', () => {
     const { db, member } = setup();
     const points = knowledgePoints(db, member.id);
-    expect(points.filter((p) => p.frequencyTier === 'high')).toHaveLength(29);
+    expect(points.filter((p) => p.frequencyTier === 'high')).toHaveLength(31);
     expect(points.filter((p) => p.frequencyTier === 'hotspot')).toHaveLength(4);
     for (const p of points) {
       if (p.frequencyLabel.includes('高频')) expect(p.frequencyTier).toBe('high');

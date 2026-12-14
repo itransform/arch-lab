@@ -17,7 +17,7 @@ describe('内容批次第一批', () => {
       expect(variants.length, slug).toBeGreaterThanOrEqual(6);
       expect(variants.every((q) => q.reviewStatus === 'pending'), slug).toBe(true);
     }
-    expect(packs.knowledge.points).toHaveLength(55);
+    expect(packs.knowledge.points).toHaveLength(61);
     expect(packs.knowledge.domains).toHaveLength(12);
   });
 
@@ -30,7 +30,7 @@ describe('内容批次第一批', () => {
     expect(lesson.why).toContain('例题演算');
     expect(lesson.examFocus).toContain('变式提示');
     const points = knowledgePoints(db, user.id);
-    expect(points).toHaveLength(55);
+    expect(points).toHaveLength(61);
     expect(points.some((p) => p.domainName === '应用数学')).toBe(true);
     expect(points.some((p) => p.domainName === '信息系统基础')).toBe(true);
   });
