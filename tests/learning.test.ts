@@ -226,7 +226,7 @@ describe('API 冒烟', () => {
       totalLessons: number;
     };
     expect(dash.attemptsTotal).toBe(1);
-    expect(dash.approvedQuestions).toBe(778); // 270 变式 + 508 已审核真题
+    expect(dash.approvedQuestions).toBe(776); // 270 变式 + 506 已审核真题
     expect(dash.totalLessons).toBe(61);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);

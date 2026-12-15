@@ -645,7 +645,7 @@ export function editBankQuestion(
   db.prepare(
     `UPDATE questions SET stem = ?, options_json = ?, answer_json = ?, explanation = ?,
        subject = ?, qtype = ?, kp_id = ?, exam_year = ?, exam_session = ?,
-       updated_at = datetime('now') WHERE id = ?`,
+       manually_edited = 1, updated_at = datetime('now') WHERE id = ?`,
   ).run(
     q.stem,
     JSON.stringify(q.options),
@@ -671,6 +671,11 @@ export function deleteBankQuestion(db: Db, id: number): boolean {
   db.transaction(() => {
     // 模拟考快照保留，仅断开题目引用；其余个人数据级联删除。
     db.prepare('UPDATE simulation_items SET question_id = NULL WHERE question_id = ?').run(id);
+    const row = db.prepare('SELECT content_key FROM questions WHERE id = ?').get(id) as
+      | { content_key: string | null } | undefined;
+    if (row?.content_key) {
+      db.prepare('INSERT OR IGNORE INTO content_tombstones (content_key) VALUES (?)').run(row.content_key);
+    }
     db.prepare('DELETE FROM questions WHERE id = ?').run(id);
   })();
   return true;

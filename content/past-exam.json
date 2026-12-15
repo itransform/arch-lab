@@ -15,8 +15,8 @@
     "counts": {
       "sourcePool": 553,
       "imported": 526,
-      "approved": 508,
-      "disputed": 18,
+      "approved": 506,
+      "disputed": 20,
       "excluded": 19,
       "deduped": 7,
       "invalid": 1
@@ -3398,8 +3398,8 @@
       ],
       "explanation": "SaaS（Software as a Service，软件即服务）对应应用层，PaaS（Platform as a Service，平台即服务）对应平台层，IaaS（Infrastructure as a Service，基础设施即服务）对应基础设施层。自上而下依次为应用层、平台层、基础设施层。",
       "provenance": "past_exam",
-      "sourceNote": "2022年下半年第1题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2022年下半年第1题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；题干引用图示材料缺失，材料待查，暂停组卷",
+      "reviewStatus": "disputed",
       "examYear": 2022,
       "examSession": "autumn",
       "imageRef": null
@@ -9263,8 +9263,8 @@
       ],
       "explanation": "遗留系统评价框架中：\"高水平高价值\"→继承，\"低水平高价值\"→集成，\"低水平低价值\"→淘汰，\"高水平低价值\"→改造。",
       "provenance": "past_exam",
-      "sourceNote": "2025年下半年第6题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年下半年第6题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；题干引用图示材料缺失，材料待查，暂停组卷",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "autumn",
       "imageRef": null
