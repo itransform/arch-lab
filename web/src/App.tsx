@@ -379,6 +379,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
         }) });
       setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
+      void api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => {});
       localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index }));
       localStorage.removeItem(draftKey);
     } catch (err) {
@@ -417,7 +418,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     if (quizMode === 'exam') {
       if (batch) {
         const r = batch.results.find((x) => x.questionId === q.id);
-        return { state: r && r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
+        return { state: (answers[q.id]?.length ?? 0) === 0 ? 'unanswered' as const : r && r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
       }
       return { state: (answers[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
     }
@@ -564,6 +565,9 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>{aiBusy ? '思考中…' : 'AI 解析'}</button>
                 <button onClick={() => void load()}>再来一组</button>
+                {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
+                  <button className="ghost" onClick={() => setIndex(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
+                )}
               </div>
               {aiText && <div>{aiMock && <span className="badge warn">演示数据 · 未接入模型（Mock）</span>}<pre className="ai-text">{aiText}</pre></div>}
             </div>

@@ -647,3 +647,17 @@ footer { padding: 16px 0 8px; }
 /* 密度P1收敛 */
 .panel { margin-bottom: 12px; }
 .quiz-right-col, .weak-panel { align-self: start; }
+
+/* AL-03 布局越界修复：窄屏规则必须最后生效 */
+@media (max-width: 1199px) {
+  .quiz-layout, .layout-three { grid-template-columns: minmax(0, 1fr) 260px; }
+  .quiz-right-col { grid-column: 2; }
+  .domain-progress { display: none; }
+}
+@media (max-width: 899px) {
+  .quiz-layout, .layout-three, .sim-layout { grid-template-columns: minmax(0, 1fr); }
+  .quiz-right-col, .sim-layout .answer-card { grid-column: 1; position: static; max-height: none; width: 100%; }
+  .answer-submit { width: 100%; }
+}
+.shell.focus .quiz-layout { grid-template-columns: minmax(0, 1fr); max-width: 960px; margin: 0 auto; }
+.shell.focus .quiz-right-col { grid-column: 1; position: static; max-height: none; }
