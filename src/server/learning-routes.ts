@@ -23,6 +23,8 @@ import {
   getQuizPreference,
   setQuizPreference,
   setBookmark,
+  setErrorCategory,
+  ERROR_CATEGORIES,
   toggleBookmark,
   type QuizMode,
 } from '../domain/learning.js';
@@ -109,6 +111,15 @@ export function registerLearningRoutes(
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
     setQuizPreference(db, c.get('user').id, parsed.data.quizMode);
     return c.json({ quizMode: parsed.data.quizMode });
+  });
+
+  app.put('/api/questions/:id/error-category', requireUser, async (c) => {
+    const id = Number(c.req.param('id'));
+    const parsed = z.object({ category: z.enum(ERROR_CATEGORIES).nullable() }).safeParse(await c.req.json().catch(() => null));
+    if (!Number.isInteger(id) || !parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    const ok = setErrorCategory(db, c.get('user').id, id, parsed.data.category);
+    if (!ok) return c.json({ error: 'not_found' }, 404);
+    return c.json({ category: parsed.data.category });
   });
 
   app.post('/api/questions/:id/bookmark', requireUser, (c) => {

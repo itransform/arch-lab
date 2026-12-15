@@ -242,6 +242,7 @@ export function quizOverview(db: Db, userId: number) {
     })),
     weakTop5: weak,
     reviewPriority: { dueCards: due.n, wrongQuestions: wrong.n },
+    errorCategories: errorCategoryStats(db, userId),
   };
 }
 
@@ -466,6 +467,29 @@ export function submitQuizBatch(
     return out;
   });
   return run();
+}
+
+export const ERROR_CATEGORIES = ['概念不清', '原理混淆', '计算失误', '审题遗漏', '记忆遗忘', '蒙对存疑'] as const;
+export type ErrorCategory = (typeof ERROR_CATEGORIES)[number];
+/** 给最近一次答题记录标错因（可选填，可传 null 清除）；只动本人记录。 */
+export function setErrorCategory(db: Db, userId: number, questionId: number, category: ErrorCategory | null): boolean {
+  const row = db.prepare(
+    'SELECT id FROM attempts WHERE user_id = ? AND question_id = ? ORDER BY id DESC LIMIT 1',
+  ).get(userId, questionId) as { id: number } | undefined;
+  if (!row) return false;
+  db.prepare('UPDATE attempts SET error_category = ? WHERE id = ? AND user_id = ?').run(category, row.id, userId);
+  return true;
+}
+/** 错因分布：最近一次答错的题按错因分组，存量未标显示未分类。错题页与报告同源。 */
+export function errorCategoryStats(db: Db, userId: number): { category: string; count: number }[] {
+  const rows = db.prepare(
+    `SELECT COALESCE(a.error_category, '未分类') AS category, COUNT(DISTINCT a.question_id) AS count
+     FROM attempts a WHERE a.user_id = ? AND a.correct = 0
+       AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
+     GROUP BY category`,
+  ).all(userId) as { category: string; count: number }[];
+  const order = [...ERROR_CATEGORIES, '未分类'];
+  return order.map((category) => ({ category, count: rows.find((r) => r.category === category)?.count ?? 0 }));
 }
 
 export type QuizPreference = 'exam' | 'practice';
@@ -976,5 +1000,6 @@ export function dashboard(db: Db, userId: number) {
     todayFlow,
     retestDue: wrongDue,
     trend,
+    errorCategories: errorCategoryStats(db, userId),
   };
 }
