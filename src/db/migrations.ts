@@ -634,8 +634,14 @@ WHERE content_key IN ('past-2024-spring-1','past-2024-spring-10','past-2024-spri
 `,
   },
   {
-    version: 12,
-    name: 'attempts-error-category',
-    sql: `ALTER TABLE attempts ADD COLUMN error_category TEXT;`,
+    version: 13,
+    name: 'content-manual-edit-and-tombstone',
+    sql: `
+ALTER TABLE questions ADD COLUMN manually_edited INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS content_tombstones (
+  content_key TEXT PRIMARY KEY,
+  deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`,
   },
 ];

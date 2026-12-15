@@ -247,9 +247,15 @@ export function seedContent(
          stem = excluded.stem, options_json = excluded.options_json,
          answer_json = excluded.answer_json, explanation = excluded.explanation,
          kp_id = excluded.kp_id, image_ref = excluded.image_ref,
-         updated_at = datetime('now')`,
+         updated_at = datetime('now')
+       WHERE questions.manually_edited = 0`,
+    );
+    const tombstoned = new Set(
+      (db.prepare('SELECT content_key FROM content_tombstones').all() as { content_key: string }[])
+        .map((r) => r.content_key),
     );
     for (const q of [...questions.questions, ...pastExam.questions]) {
+      if (tombstoned.has(q.contentKey)) continue;
       upsertQuestion.run(
         q.contentKey,
         q.subject,

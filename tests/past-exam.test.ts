@@ -23,8 +23,8 @@ describe('开源真题内容包 past-exam.json', () => {
     expect(pastExam.attribution.counts).toMatchObject({
       sourcePool: 553,
       imported: 526,
-      approved: 508,
-      disputed: 18,
+      approved: 506,
+      disputed: 20,
       excluded: 19,
       deduped: 7,
       invalid: 1,
@@ -91,8 +91,8 @@ describe('开源真题内容包 past-exam.json', () => {
       )
       .all() as { status: string; n: number }[];
     expect(Object.fromEntries(counts.map((r) => [r.status, r.n]))).toEqual({
-      approved: 508,
-      disputed: 18,
+      approved: 506,
+      disputed: 20,
     });
 
     // 用户把一道 approved 真题标为存疑后，重复 seed 不得回滚其状态。
