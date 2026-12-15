@@ -633,4 +633,9 @@ WHERE content_key IN ('past-2024-spring-1','past-2024-spring-10','past-2024-spri
   AND source_note NOT LIKE '%AI 辅助待审核%';
 `,
   },
+  {
+    version: 12,
+    name: 'attempts-error-category',
+    sql: `ALTER TABLE attempts ADD COLUMN error_category TEXT;`,
+  },
 ];

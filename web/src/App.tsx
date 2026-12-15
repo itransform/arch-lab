@@ -109,6 +109,59 @@ function viewFromHash(): View {
   return ROUTE_VIEW[hash] ?? legacy[hash] ?? 'dashboard';
 }
 
+const ERROR_CATEGORIES = ['概念不清', '原理混淆', '计算失误', '审题遗漏', '记忆遗忘', '蒙对存疑'];
+function ErrorCategoryPicker({ questionId }: { questionId: number }) {
+  const [picked, setPicked] = useState('');
+  const pick = async (category: string) => {
+    setPicked(category);
+    await api(`/api/questions/${questionId}/error-category`, {
+      method: 'PUT', body: JSON.stringify({ category }),
+    }).catch(() => {});
+  };
+  return (
+    <div className="toolbar" aria-label="错因分类（可选）">
+      <span className="muted">错因（可选，可跳过）：</span>
+      {ERROR_CATEGORIES.map((c) => (
+        <button key={c} className={picked === c ? 'small' : 'ghost small'} onClick={() => void pick(c)}>{c}</button>
+      ))}
+      {picked && <span className="muted">已记为{picked}</span>}
+    </div>
+  );
+}
+function ErrorCategoryPanel({ go }: { go: (v: View, kp?: string, modePreset?: string) => void }) {
+  const [cats, setCats] = useState<{ category: string; count: number }[]>([]);
+  const [filter, setFilter] = useState('全部');
+  useEffect(() => {
+    void api<{ errorCategories?: { category: string; count: number }[] }>('/api/quiz/overview')
+      .then((d) => setCats(d.errorCategories ?? [])).catch(() => setCats([]));
+  }, []);
+  const total = cats.reduce((s, c) => s + c.count, 0);
+  const shown = filter === '全部' ? cats : cats.filter((c) => c.category === filter);
+  const advice: Record<string, string> = {
+    概念不清: '回精讲补定义', 原理混淆: '做易混对比变式', 计算失误: '限时计算专项',
+    审题遗漏: '圈关键词再答', 记忆遗忘: '进记忆卡间隔复习', 蒙对存疑: '变式复测验证', 未分类: '先标错因再回炉',
+  };
+  return (
+    <div className="panel">
+      <h3>错因分布（样本 {total} 道错题）</h3>
+      <div className="toolbar" role="group" aria-label="按错因筛选">
+        {['全部', ...ERROR_CATEGORIES, '未分类'].map((c) => (
+          <button key={c} className={filter === c ? 'small' : 'ghost small'} onClick={() => setFilter(c)}>{c}</button>
+        ))}
+      </div>
+      <ul className="tasks">
+        {shown.map((c) => (
+          <li key={c.category}>
+            <span>{c.category}：{c.count} 道{total > 0 ? `（${Math.round((c.count / total) * 100)}%）` : ''} · {advice[c.category] ?? ''}</span>
+            {c.count > 0 && <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>针对性回炉</button>}
+          </li>
+        ))}
+      </ul>
+      {total === 0 && <p className="muted">暂无错题样本，答错后可标错因，这里按分布回炉。</p>}
+    </div>
+  );
+}
+
 function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
@@ -504,7 +557,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               <p><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total} · 答对 {batch.correctCount} · 答错 {batch.results.filter((r) => !r.correct && (answers[r.questionId]?.length ?? 0) > 0).length} · 未答 {batch.results.filter((r) => (answers[r.questionId]?.length ?? 0) === 0).length}。未答按答错计并揭示解析，逐题如下。</p>
               <p className="micro-feedback">{batch.correctCount === batch.total ? '全对，这一局守住了。' : batch.correctCount >= batch.total * 0.6 ? '过半了，错题解析看完再走。' : '这一局有点难，错题已进复习队列，慢慢补。'}</p>
               {(() => { const r = batch.results.find((x) => x.questionId === question.id); return r
-                ? <><p>{r.correct ? '答对了。' : (answers[question.id]?.length ?? 0) === 0 ? `本题未答，正确答案 ${r.answer.join('、')}。` : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} /></>
+                ? <><p>{r.correct ? '答对了。' : (answers[question.id]?.length ?? 0) === 0 ? `本题未答，正确答案 ${r.answer.join('、')}。` : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} />{!r.correct && <ErrorCategoryPicker questionId={question.id} />}</>
                 : <p>本题未答，解析暂未返回，请点题号重试或再来一组。</p>; })()}
               <div className="toolbar">
                 <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
@@ -522,7 +575,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 {result.correct ? '答对了。' : `答错了，正确答案 ${result.answer.join('、')}。`}
                 {result.queuedForReview && ' 已加入记忆卡复习队列。'}
               </p>
-              <StructuredExplanation result={result} />
+              <StructuredExplanation result={result} />{!result.correct && <ErrorCategoryPicker questionId={question.id} />}
               <div className="toolbar">
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>
                   {aiBusy ? '思考中…' : 'AI 解析'}
@@ -1462,6 +1515,7 @@ export default function App() {
             </div>
             <p className="muted">复习完成率与遗忘率以到期卡清零情况为准，样本不足时不编造指标。</p>
           </div>
+          <ErrorCategoryPanel go={go} />
           <WrongGroups go={go} />
           <CardsView />
         </section>
@@ -1505,6 +1559,7 @@ export default function App() {
             </div>
           )}
           <ProfileView user={user} focus={focus} go={go} />
+          {!focus && <ErrorCategoryPanel go={go} />}
           {!focus && <GrowthView />}
           {!focus && (
             <section className="card">
