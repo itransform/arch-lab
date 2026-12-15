@@ -76,13 +76,25 @@ export function SimulationView({ focus }: { focus: boolean }) {
 
   const adopt = useCallback((simulation: Simulation, configured: Record<ExamSubject, number>) => {
     setSim(simulation);
-    setAnswers(Object.fromEntries(simulation.items.map((i) => [
+    const serverAnswers = Object.fromEntries(simulation.items.map((i) => [
       i.id,
       {
         selected: i.selected, answerText: i.answerText,
         selfScore: i.selfScore === null ? '' : String(i.selfScore),
       },
-    ])));
+    ]));
+    // AL-04：本机草稿优先于服务端旧草稿，刷新不丢最近输入。
+    if (simulation.status === 'in_progress') {
+      try {
+        const local = JSON.parse(localStorage.getItem(`archlab-sim-draft:${simulation.id}`) ?? 'null');
+        if (local && typeof local === 'object') {
+          for (const [id, a] of Object.entries(local)) {
+            if (serverAnswers[Number(id)]) serverAnswers[Number(id)] = a as typeof serverAnswers[number];
+          }
+        }
+      } catch { /* 本机草稿损坏用服务端 */ }
+    }
+    setAnswers(serverAnswers);
     warnedRef.current = { simId: simulation.id, level: 'normal' };
     setTimerNotice('');
     if (simulation.status === 'in_progress') {
@@ -167,6 +179,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
       const data = await api<{ simulation: Simulation }>(`/api/simulations/${target.id}/submit`, {
         method: 'POST', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
       });
+      localStorage.removeItem(`archlab-sim-draft:${target.id}`);
       adopt(data.simulation, loadDurations());
       setTimerNotice('');
       setMsg(auto
@@ -221,16 +234,19 @@ export function SimulationView({ focus }: { focus: boolean }) {
     }
   }, [sim, submitted, activeDuration, leftMs, level, startedAtMs, now, doSubmit]);
 
-  // 进行中每 30 秒静默存草稿，刷新恢复时不丢作答；失败不打扰，下轮重试。
+  // AL-04：输入即存本机，停输入 2 秒同步服务端；失败明示可重试。
   useEffect(() => {
     if (!sim || submitted) return;
-    const timer = window.setInterval(() => {
+    localStorage.setItem(`archlab-sim-draft:${sim.id}`, JSON.stringify(answers));
+    const timer = window.setTimeout(() => {
       void api(`/api/simulations/${sim.id}/answers`, {
         method: 'PUT', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
-      }).catch(() => { /* 静默 */ });
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [sim?.id, submitted]);
+      }).then(() => setMsg(`草稿已保存 ${new Date().toLocaleTimeString()}`))
+        .catch(() => setError('草稿同步失败，已暂存本机，点保存草稿重试。'));
+    }, 2_000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers, sim?.id, submitted]);
 
   const changeDuration = (value: string) => {
     setDurationText(value);
