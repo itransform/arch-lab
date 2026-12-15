@@ -1114,8 +1114,8 @@
       "examFocus": "给初值和若干 P/V 操作求信号量值或等待进程数；或判断同步互斥的初值设置。",
       "pitfalls": "互斥信号量|初值 1；资源信号量|初值等于资源个数",
       "mnemonic": "P 抢 V 还，负数是排队。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "semaphore-sync.svg",
+      "diagramCaption": "信号量 P/V 操作与等待队列"
     },
     {
       "kpSlug": "kp-103",
@@ -1125,8 +1125,8 @@
       "examFocus": "设备工作层次、协议归属、TCP/UDP 区别、DNS 查询方式是固定题型。",
       "pitfalls": "交换机|数据链路层；路由器|网络层；TCP|可靠有序慢；UDP|不可靠快",
       "mnemonic": "集线物理、交换链路、路由网络。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "network-layers.svg",
+      "diagramCaption": "网络分层与协议栈"
     },
     {
       "kpSlug": "kp-104",
@@ -1180,8 +1180,8 @@
       "examFocus": "给关系模式和函数依赖判断最高范式、求候选键、分解是否无损。",
       "pitfalls": "2NF|消除部分依赖；3NF|消除传递依赖；BCNF|决定因素全是候选键",
       "mnemonic": "二消部分、三消传递、B 消非键决定。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "normal-forms.svg",
+      "diagramCaption": "范式递进与依赖消除"
     },
     {
       "kpSlug": "kp-202",
@@ -1191,8 +1191,8 @@
       "examFocus": "隔离级别与并发问题对应表；索引失效场景；B 树与 B+ 树区别。",
       "pitfalls": "读已提交|防脏读；可重复读|防不可重复读；串行化|防幻读",
       "mnemonic": "脏、重、幻逐级防。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "isolation-index.svg",
+      "diagramCaption": "隔离级别与并发取舍"
     },
     {
       "kpSlug": "kp-203",
@@ -1213,8 +1213,8 @@
       "examFocus": "拆分方式选择、分片键原则、扩容与数据迁移、跨片分页排序问题。",
       "pitfalls": "垂直拆分|按业务表；水平拆分|按行数据；范围分片|易热点；哈希分片|均匀难范围查",
       "mnemonic": "垂业横行，键选均匀。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "sharding.svg",
+      "diagramCaption": "分库分表路由示意"
     },
     {
       "kpSlug": "kp-205",
@@ -1224,8 +1224,8 @@
       "examFocus": "给场景选存储：会话缓存、商品目录、时序日志、社交关系分别对应哪类。",
       "pitfalls": "键值|Redis 点查；文档|MongoDB 灵活；列族|HBase 海量写；图|Neo4j 关系",
       "mnemonic": "点查键、灵活文、海量列、关系图。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "nosql-selection.svg",
+      "diagramCaption": "NoSQL 数据模型选型"
     },
     {
       "kpSlug": "kp-206",
@@ -1290,8 +1290,8 @@
       "examFocus": "给战术归类所属质量属性；补全场景六要素；战术与属性匹配。",
       "pitfalls": "心跳检测|可用性；资源调度|性能；信息隐藏|可修改性；身份认证|安全性",
       "mnemonic": "场景六要素，战术对属性。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "quality-tactics.svg",
+      "diagramCaption": "质量属性场景六要素"
     },
     {
       "kpSlug": "kp-305",
@@ -1301,8 +1301,8 @@
       "examFocus": "三种方法的目的、步骤、输出物对比；给情境选评估方法。",
       "pitfalls": "SAAM|场景修改影响；ATAM|质量权衡；CBAM|成本收益",
       "mnemonic": "S 看改、A 看衡、C 算账。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "arch-evaluation.svg",
+      "diagramCaption": "架构评估方法对比"
     },
     {
       "kpSlug": "kp-306",
@@ -1356,8 +1356,8 @@
       "examFocus": "指标关系计算、瓶颈定位方法、限流算法（令牌桶/漏桶）、压测类型区分。",
       "pitfalls": "令牌桶|允许突发；漏桶|恒定速率；负载测试|找上限；压力测试|找崩溃点",
       "mnemonic": "先测瓶颈，再限流降级熔断。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "capacity-planning.svg",
+      "diagramCaption": "性能工程与容量规划"
     },
     {
       "kpSlug": "kp-311",
@@ -1367,8 +1367,8 @@
       "examFocus": "认证与授权区别、纵深防御层次、零信任原则、常见攻击与对策匹配。",
       "pitfalls": "认证|你是谁；授权|你能干啥；零信任|永不信任始终验证",
       "mnemonic": "先认人、再授权、层层防。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "zero-trust.svg",
+      "diagramCaption": "零信任安全架构"
     },
     {
       "kpSlug": "kp-312",
@@ -1488,8 +1488,8 @@
       "examFocus": "给场景选模式、模式意图辨析（适配器 vs 装饰器 vs 代理）、SOLID 原则对应。",
       "pitfalls": "适配器|接口转换；装饰器|动态加职责；代理|控制访问",
       "mnemonic": "创建生、结构组、行为交。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "design-patterns.svg",
+      "diagramCaption": "设计模式三大类"
     },
     {
       "kpSlug": "kp-403",
@@ -1499,8 +1499,8 @@
       "examFocus": "算法归类、签名与加密方向辨析、数字证书与 CA、哈希函数作用。",
       "pitfalls": "加密|公钥加密私钥解；签名|私钥签公钥验；哈希|完整性指纹",
       "mnemonic": "加密防看、签名防赖。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "cryptography.svg",
+      "diagramCaption": "密码学三件套分工"
     },
     {
       "kpSlug": "kp-404",
@@ -1521,8 +1521,8 @@
       "examFocus": "需求分类、获取方法、规格说明质量标准、变更控制流程。",
       "pitfalls": "功能|做什么；非功能|做多好；基线|冻结的规格版本",
       "mnemonic": "先问清、再写清、后验清。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "requirements.svg",
+      "diagramCaption": "需求工程流程"
     },
     {
       "kpSlug": "kp-406",
@@ -1543,8 +1543,8 @@
       "examFocus": "视图与干系人对应、各视图内容辨析、架构决策记录 ADR 价值。",
       "pitfalls": "逻辑|类与对象；开发|模块包；进程|线程通信；物理|节点部署",
       "mnemonic": "逻辑开发进程物理，场景来串联。",
-      "diagramRef": null,
-      "diagramCaption": ""
+      "diagramRef": "four-plus-one.svg",
+      "diagramCaption": "4+1 架构视图"
     },
     {
       "kpSlug": "kp-408",
@@ -1662,8 +1662,8 @@
       "examFocus": "考试怎么考：给到达时间与服务时间算平均等待/周转时间并比较算法；判断某状态是否安全、银行家算法能否分配；辨析预防/避免/检测解除三类策略。",
       "pitfalls": "短作业优先|平均等待最短但可能饥饿；银行家算法|死锁避免不是预防；资源图有环|多实例时不必然死锁；时间片太小|切换开销大，太大退化为先来先服务",
       "mnemonic": "调度防饥饿，死锁破一环；银行家先算安全再放款。",
-      "diagramRef": null,
-      "diagramCaption": "",
+      "diagramRef": "scheduling-deadlock.svg",
+      "diagramCaption": "死锁四条件",
       "sourceNote": "自编精讲（内容批次第一批大纲补点），按软考大纲章节事实原创撰写。"
     },
     {
@@ -1674,8 +1674,8 @@
       "examFocus": "考试怎么考：给页大小与逻辑地址算页号/页内偏移、物理地址；给引用串与页框数算缺页次数比较置换算法；辨析分页与分段、三种文件分配优缺点。",
       "pitfalls": "分页|物理划分等大，分段|逻辑划分可变；FIFO|有 Belady 异常；TLB|缓存页表项不是数据；索引分配|兼顾随机访问与碎片",
       "mnemonic": "分页等大分段逻辑，缺页换最久不用。",
-      "diagramRef": null,
-      "diagramCaption": "",
+      "diagramRef": "memory-filesystem.svg",
+      "diagramCaption": "分页存储与文件索引",
       "sourceNote": "自编精讲（内容批次第一批大纲补点），按软考大纲章节事实原创撰写。"
     },
     {
@@ -1686,8 +1686,8 @@
       "examFocus": "考试怎么考：辨析流量控制与拥塞控制的主体与目的；给窗口与往返时间算吞吐上限；判断场景选 TCP 还是 UDP；DNS 查询过程与记录类型。",
       "pitfalls": "流量控制|接收方防被淹没，拥塞控制|发送方防网络过载；UDP|不保证可靠但延迟低；HTTP无状态|会话靠 Cookie/Session 补；DNS|查询多用 UDP、大响应或区域传送用 TCP",
       "mnemonic": "TCP可靠窗口控流，UDP快而不保；流控看接收，拥塞看网络。",
-      "diagramRef": null,
-      "diagramCaption": "",
+      "diagramRef": "transport-protocols.svg",
+      "diagramCaption": "TCP 与 UDP 对比",
       "sourceNote": "自编精讲（内容批次第一批大纲补点），按软考大纲章节事实原创撰写。"
     },
     {
@@ -1746,8 +1746,8 @@
       "examFocus": "考试怎么考：ABSD 阶段与特点；战术与质量属性对应；ATAM 敏感点/权衡点。",
       "pitfalls": "敏感点|影响单一属性；权衡点|影响多个属性；战术|达成质量属性的设计决策",
       "mnemonic": "需求驱动、战术落地、ATAM 评权衡。",
-      "diagramRef": null,
-      "diagramCaption": "",
+      "diagramRef": "absd-add.svg",
+      "diagramCaption": "ABSD/ADD 设计流程",
       "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
     },
     {
@@ -1770,8 +1770,8 @@
       "examFocus": "考试怎么考：SOA 与微服务区别；ESB 作用；拆分原则与分布式事务对策。",
       "pitfalls": "ESB|集中中介；微服务|独立部署自治；Saga|补偿达最终一致",
       "mnemonic": "SOA 集成、微服务自治，拆分按业务能力。",
-      "diagramRef": null,
-      "diagramCaption": "",
+      "diagramRef": "soa-microservice.svg",
+      "diagramCaption": "SOA 到微服务演进",
       "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
     },
     {
