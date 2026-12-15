@@ -133,9 +133,11 @@ describe('PR#11 测试退回修复', () => {
         { questionId: qs[1].id, selected: [] },
       ],
     });
-    expect(batch.total).toBe(batch.results.length + batch.unanswered);
-    expect(batch.results).toHaveLength(1);
+    // PR #32 口径：未答题也进 results（揭示答案解析、不落记录），total = results.length
+    expect(batch.total).toBe(batch.results.length);
+    expect(batch.results).toHaveLength(2);
     expect(batch.unanswered).toBe(1);
+    expect(batch.results.some((r) => r.questionId === pending.id)).toBe(false);
   });
 
   it('频率徽标与标签口径一致（高频 29）', () => {
