@@ -124,3 +124,11 @@ describe('开源真题内容包 past-exam.json', () => {
     expect(sample?.provenance).toBe('past_exam');
   });
 });
+
+describe('V14 迁移保护 rejected', () => {
+  it('只改 approved，不重标 rejected/pending', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/db/migrations.ts', 'utf8');
+    expect(src).toContain("review_status = 'approved' AND content_key IN ('past-2021-autumn-7'");
+  });
+});
