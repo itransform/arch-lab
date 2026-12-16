@@ -33,11 +33,11 @@
     <view class="stem">{{lesson.name}}</view>
     <view class="memory">{{lesson.lesson.mnemonic}}</view>
     <view class="entry" wx:for="{{[lesson.lesson.definition,lesson.lesson.why,lesson.lesson.examFocus,lesson.lesson.pitfalls]}}" wx:key="*this"><text selectable>{{item}}</text></view>
-    <button class="primary" data-name="{{lesson.name}}" bindtap="practice">练习这个考点</button>
+    <button wx:if="{{lessonTotal}}" class="primary" data-name="{{lesson.name}}" bindtap="practice">练习这个考点</button><view wx:else class="hint">暂无配套单选题，先读精讲</view>
    </view>
    <view wx:else class="card">
     <view class="heading">知识精讲 · {{lessons.length}} 个考点</view>
-    <view wx:for="{{lessons}}" wx:key="name" class="entry" bindtap="read" data-name="{{item.name}}">{{item.name}}<view class="hint">{{item.domain}} · {{item.label}}　›</view></view>
+    <view wx:for="{{lessons}}" wx:key="name" class="entry" bindtap="read" data-name="{{item.name}}">{{item.name}}<view class="hint">{{item.domain}} · {{item.label}}{{item.total ? "" : " · 暂无配套单选题"}}　›</view></view>
    </view>
   </block>
   <view wx:elif="{{tab===2}}" class="card">

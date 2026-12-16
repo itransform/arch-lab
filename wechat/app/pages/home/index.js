@@ -19,7 +19,7 @@ Page({
     online: false,
     tabs: ['刷题','知识精讲','领域进度','学习报告'],
     tab:0, domains, modes, choice:0, scope:0, lesson:null,
-    lessons:topics.map(t => ({name:t.name,domain:t.domain,label:t.label})),
+    lessons:topics.map(t => ({name:t.name,domain:t.domain,label:t.label,total:require('../../bank').bank.filter(q=>q.k===t.name).length})),
     marks:[], combo:0, correct:0, priority:[], progress:[],
     remaining: 0,
     batchSize: 0,
@@ -88,7 +88,7 @@ Page({
   },
   read(e) {
     const name = e.currentTarget.dataset.name
-    this.setData({tab:1,lesson:topics.find(t=>t.name===name)||null})
+    this.setData({tab:1,lesson:topics.find(t=>t.name===name)||null,lessonTotal:require('../../bank').bank.filter(q=>q.k===name).length})
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
   practice(e) {
@@ -271,8 +271,7 @@ Page({
           )
           if (
             data.version !== 1 ||
-            !Array.isArray(data.rows) ||
-            data.rows.some((e) => !questions.has(e.q))
+            !Array.isArray(data.rows)
           )
             throw Error()
           const n = merge(this.rows, data.rows).length - this.rows.length
