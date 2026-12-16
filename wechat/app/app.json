@@ -1,0 +1,10 @@
+{
+  "pages": [
+    "pages/home/index"
+  ],
+  "window": { "navigationBarTextStyle":"black",
+    "navigationBarTitleText": "ArchLab · 架构师备考",
+    "navigationBarBackgroundColor": "#f5f6f0",
+    "backgroundColor": "#f5f6f0"
+  }
+}
