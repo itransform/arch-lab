@@ -1,7 +1,7 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
 import type { Db} from '../db/database.js';
-import { gradeAnswer} from './learning.js';
+import { enqueueWrongQuestion, gradeAnswer, updateMastery} from './learning.js';
 
 /**
 * M3 考试闭环领域逻辑：全真模拟三科、案例演练、论文、真题卷。
@@ -524,6 +524,11 @@ db.prepare(
 `INSERT INTO attempts (user_id, question_id, selected_json, correct, source)
 VALUES (?,?,?,?, 'simulation')`,
 ).run(userId, item.question_id, item.selected_json, correct? 1: 0);
+const qrow = db.prepare('SELECT * FROM questions WHERE id = ?').get(item.question_id) as any;
+if (qrow) {
+  updateMastery(db, userId, qrow.kp_id, correct);
+  if (!correct) enqueueWrongQuestion(db, userId, qrow);
+}
 }
 } else {
 const score = Math.max(0, Math.min(item.max_score, item.self_score?? 0));
