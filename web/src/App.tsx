@@ -233,7 +233,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     const effectiveDomain = domainOverride ?? domainSlug;
     const params = new URLSearchParams({ mode: effectiveMode, count: quizCount, source: sourceFilter });
     if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
-    if ((effectiveMode === 'kp' || effectiveMode === 'variant') && (kpOverride ?? initialKp)) params.set('kpSlug', kpOverride ?? initialKp!);
+    if ((effectiveMode === 'kp' || effectiveMode === 'variant' || effectiveMode === 'wrong') && (kpOverride ?? initialKp)) params.set('kpSlug', kpOverride ?? initialKp!);
     try {
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
       setQuestions(data.questions);
@@ -272,6 +272,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           if (d.mode) setModeState(d.mode);
           setQuizCount(String(d.questions.length));
           if (d.sourceFilter) setSourceFilter(d.sourceFilter);
+          if (d.domainSlug) setDomainSlug(d.domainSlug);
           setError(`已恢复上次草稿（${d.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
           setQuizMode('exam');
           return;
@@ -371,7 +372,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     setAnswers(nextAnswers); setSelected([letter]);
     localStorage.setItem(draftKey, JSON.stringify({
       questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
-      clientId: batchClientId.current, mode, quizCount, sourceFilter, kpSlug: initialKp,
+      clientId: batchClientId.current, mode, quizCount, sourceFilter, kpSlug: initialKp, domainSlug,
     }));
     if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
@@ -906,8 +907,8 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
           <li key={g.slug}>
             <button className="ghost small" aria-expanded={!collapsed.has(g.slug)} onClick={() => setCollapsed((prev) => { const n = new Set(prev); if (n.has(g.slug)) n.delete(g.slug); else n.add(g.slug); return n; })}>{collapsed.has(g.slug) ? '展开' : '折叠'}</button>
             <span>{g.name} · 错题 {g.wrongCount} 道{collapsed.has(g.slug) ? '' : ` · 最近答错 ${g.lastWrongAt}`}</span>
-            <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>重做原错题</button>
-            <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>同考点拓展</button>
+            <button className="ghost small" onClick={() => go('quiz', g.slug, 'wrong')}>重做原错题</button>
+            {g.slug !== 'unclassified' && <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>同考点拓展</button>}
           </li>
         ))}
       </ul>
