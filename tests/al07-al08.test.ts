@@ -21,3 +21,12 @@ describe('AL-07 错题分组可追溯', () => {
     if (qs.length) expect(ov.wrongGroups.some((g: any) => g.slug === 'unclassified')).toBe(true);
   });
 });
+
+describe('AL-11 回归断言', () => {
+  it('learning 保留北京时间日界与 examDateConfigured', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/domain/learning.ts', 'utf8');
+    expect(src).toContain('examDateConfigured');
+    expect(src).toMatch(/\+8 hours|Asia\/Shanghai/);
+  });
+});

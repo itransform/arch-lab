@@ -146,6 +146,8 @@ export function quizSession(
     where +=
       ' AND EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = @userId AND b.question_id = q.id)';
   } else if (mode === 'wrong') {
+    if (input.kpSlug === 'unclassified') where += ' AND q.kp_id IS NULL';
+    else if (input.kpSlug) { where += ' AND kp.slug = @kpSlug'; params.kpSlug = input.kpSlug; }
     where += ` AND EXISTS (
       SELECT 1 FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id AND a.correct = 0
       AND a.id = (SELECT MAX(a2.id) FROM attempts a2
@@ -212,7 +214,8 @@ export function quizOverview(db: Db, userId: number) {
     `SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')`,
   ).get(userId) as { n: number };
   const wrong = db.prepare(
-    `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a WHERE a.user_id = ? AND a.correct = 0
+    `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a JOIN questions q ON q.id = a.question_id
+     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved'
      AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)`,
   ).get(userId) as { n: number };
   const points = db.prepare(
@@ -229,7 +232,7 @@ export function quizOverview(db: Db, userId: number) {
   const wrongGroups = db.prepare(
     `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
      FROM attempts a JOIN questions q ON q.id = a.question_id LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
-     WHERE a.user_id = ? AND a.correct = 0
+     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved'
        AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
      GROUP BY q.kp_id ORDER BY lastWrongAt DESC`,
   ).all(userId);
