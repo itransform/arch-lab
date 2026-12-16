@@ -160,19 +160,31 @@ export function predictScores(db: Db, userId: number) {
     .slice(0, 3);
 
   // ---- 综合知识
+  // AL-06：预测优先未见真题首答，练习/重复作答不混入首答正确率。
   const attemptRows = db
     .prepare(
-      `SELECT correct, (julianday('now') - julianday(created_at)) AS age_days
-       FROM attempts WHERE user_id = ? ORDER BY id DESC LIMIT 300`,
+      `SELECT a.correct, (julianday('now') - julianday(a.created_at)) AS age_days
+       FROM attempts a JOIN questions q ON q.id = a.question_id
+       WHERE a.user_id = ? AND q.provenance = 'past_exam'
+         AND a.id = (SELECT MIN(a2.id) FROM attempts a2
+                     WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
+       ORDER BY a.id DESC LIMIT 300`,
     )
     .all(userId) as { correct: number; age_days: number }[];
+  const practiceRows = attemptRows.length ? [] : (db.prepare(
+      `SELECT a.correct, (julianday('now') - julianday(a.created_at)) AS age_days
+       FROM attempts a WHERE a.user_id = ?
+         AND a.id = (SELECT MIN(a2.id) FROM attempts a2
+                     WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
+       ORDER BY a.id DESC LIMIT 300`).all(userId) as { correct: number; age_days: number }[]);
+  const firstRows = attemptRows.length ? attemptRows : practiceRows;
   const weighted = weightedAccuracy(
-    attemptRows.map((r) => ({ correct: r.correct, ageDays: r.age_days ?? 0 })),
+    firstRows.map((r) => ({ correct: r.correct, ageDays: r.age_days ?? 0 })),
   );
   const comprehensiveComponents: PredictionComponent[] = [];
   if (weighted) {
     comprehensiveComponents.push({
-      key: 'accuracy', label: '近期加权正确率', score: weighted.score,
+      key: 'accuracy', label: attemptRows.length ? '真题首答正确率（练习分不混入）' : '练习首答正确率（暂无真题首答，单独标注）', score: weighted.score,
       weight: 0.5, sampleSize: weighted.sampleSize,
     });
   }
