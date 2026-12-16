@@ -1,0 +1,87 @@
+<view class="wrap">
+ <view class="status" wx:if="{{online}}" bindtap="sync">{{status}}</view>
+ <view wx:else class="status">{{status}}</view>
+ <block wx:if="{{!q}}">
+  <view class="tabs"><view wx:for="{{tabs}}" wx:key="*this" class="{{tab===index?'active':''}}" bindtap="switchTab" data-i="{{index}}">{{item}}</view></view>
+  <block wx:if="{{tab===0}}">
+   <view class="hero">
+    <view class="line"><text>综合知识</text>首次正确率 {{summary.accuracy}}</view>
+    <view class="score">{{summary.n}} <text>/ {{summary.total}} 题</text></view>
+    <view class="track"><view style="width:{{100*summary.n/summary.total}}%"></view></view>
+    <view class="line">到期 {{summary.due}} 题<text>错题 {{summary.wrong}} 道</text></view>
+   </view>
+   <view class="heading">选择练习模式</view>
+   <view class="modes">
+    <view wx:for="{{modes}}" wx:key="id" class="mode {{choice===index?'selected':''}}" data-i="{{index}}" bindtap="choose">
+     <view>{{item.title}}</view><view class="hint">{{item.desc}}</view>
+    </view>
+   </view>
+   <picker range="{{domains}}" value="{{scope}}" bindchange="scopeChange"><view class="line scope">范围<text>{{domains[scope]}}　⌄</text></view></picker>
+   <button class="primary" bindtap="practice">开始刷题 · {{modes[choice].title}}</button>
+   <view class="row"><button data-mode="fresh" bindtap="start" disabled="{{!batchSize}}">{{remaining?'续练新题 · '+remaining:'全库新题 · '+batchSize}}</button><button data-mode="due" bindtap="start">到期复习 · {{summary.due}}</button></view>
+   <view class="card">
+    <view class="heading">复习优先级 TOP 5</view>
+    <view class="hint">全库按到期数、错题数、考频排序，点选专项练习</view>
+    <view class="entry" wx:for="{{priority}}" wx:key="name" data-name="{{item.name}}" bindtap="practice">
+     <view>{{index+1}}　{{item.name}}</view><view class="hint">{{item.label}} · 到期 {{item.waiting}} · 错题 {{item.errors}}　›</view>
+    </view>
+   </view>
+  </block>
+  <block wx:elif="{{tab===1}}">
+   <view wx:if="{{lesson}}" class="card">
+    <view bindtap="read" class="hint">‹ 全部考点</view>
+    <view class="stem">{{lesson.name}}</view>
+    <view class="memory">{{lesson.lesson.mnemonic}}</view>
+    <view class="entry" wx:for="{{[lesson.lesson.definition,lesson.lesson.why,lesson.lesson.examFocus,lesson.lesson.pitfalls]}}" wx:key="*this"><text selectable>{{item}}</text></view>
+    <button class="primary" data-name="{{lesson.name}}" bindtap="practice">练习这个考点</button>
+   </view>
+   <view wx:else class="card">
+    <view class="heading">知识精讲 · {{lessons.length}} 个考点</view>
+    <view wx:for="{{lessons}}" wx:key="name" class="entry" bindtap="read" data-name="{{item.name}}">{{item.name}}<view class="hint">{{item.domain}} · {{item.label}}　›</view></view>
+   </view>
+  </block>
+  <view wx:elif="{{tab===2}}" class="card">
+   <view class="heading">领域进度</view><view class="hint">按题目最近一次作答统计正确率，点选领域可切换练习范围。</view>
+   <view class="entry" wx:for="{{progress}}" wx:key="name" data-i="{{item.index}}" bindtap="focusDomain">
+    <view class="line">{{item.name}}<text>{{item.n}} / {{item.total}}　›</text></view>
+    <view class="track light"><view style="width:{{item.percent}}%"></view></view>
+    <view class="hint">进度 {{item.percent}}%　正确率 {{item.accuracy}}</view>
+   </view>
+  </view>
+  <block wx:else>
+   <view class="line">累计作答 {{summary.attempts}} 次<text>首次正确率 {{summary.accuracy}}</text></view>
+  <view class="card">
+   <view class="heading">我的水平</view>
+   <view class="line">最近 {{summary.recentN}} 道新题 <text>{{summary.recent}}</text></view>
+   <view class="line">历年题首次 · {{summary.pastN}} 题 <text>{{summary.past}}</text></view>
+   <view class="line">重复练习 · {{summary.retries}} 次 <text>{{summary.retry}}</text></view>
+   <view class="line">错后至少 24 小时再测 · {{summary.delayed}} 次 <text>{{summary.later}}</text></view>
+   <view class="note">{{30 > summary.n ? '新题不足 30 道，样本较少。' : ''}}仅统计综合知识，不代表三科通过概率。</view>
+  </view>
+  <view class="card" wx:if="{{summary.weak.length}}">
+   <view class="heading">优先复习 · 按首次错题数</view>
+   <view wx:for="{{summary.weak}}" wx:key="name" class="line">{{item.name || '未分类'}}<text>错 {{item.errors}} / {{item.n}}</text></view>
+  </view>
+  <view class="row"><button bindtap="exportLog">导出备份</button><button bindtap="importLog">合并备份</button></view>
+  <view class="note">备份请发给自己的文件传输助手，另存至电脑。切换项目或清缓存前先导出。</view>
+  <view class="note" selectable>{{credit.sourceRepository}} · 上游 {{credit.upstreamRepository}} · {{credit.license}} {{credit.licenseUrl}}。题目已筛选整理，答案未经官方核验，仅供个人学习。</view>
+  </block>
+ </block>
+ <block wx:else>
+  <view class="line"><text bindtap="close">‹ 返回概览</text>{{position}} / {{sessionSize}} · {{q.past?'历年题':'变式题'}} · 单选</view>
+  <view class="line">答题卡 · 答对 {{correct}}<text>连续答对 {{combo}}</text></view>
+  <view class="sheet"><view wx:for="{{marks}}" wx:key="id" class="cell {{item.state}} {{item.no===position?'current':''}}">{{item.no}}</view></view>
+  <view class="stem">{{q.s}}</view>
+  <view wx:for="{{q.o}}" wx:key="*this" class="option {{pick ? (letters[index]===q.a?'right':(letters[index]===pick?'bad':'')):''}}" data-pick="{{letters[index]}}" bindtap="answer">{{letters[index]}}　{{item}}</view>
+  <block wx:if="{{pick}}">
+   <view class="card"><view class="heading">{{pick===q.a?'回答正确':'本次选了 '+pick}} · 参考答案 {{q.a}}</view>
+    <text selectable>{{q.x || '暂无解析'}}</text><view class="note">{{q.k || '未分类'}} · {{q.source}}</view>
+   </view>
+   <button class="primary" bindtap="next" wx:if="{{hasNext}}">下一题</button>
+   <button wx:else bindtap="close">完成练习</button>
+   <view class="row" wx:if="{{online}}"><picker range="{{providers}}" value="{{provider}}" bindchange="select"><view>{{providers[provider]}} ▾</view></picker><button loading="{{busy}}" bindtap="explain">AI 讲解</button></view>
+   <view class="card" wx:if="{{ai}}"><text selectable>{{ai}}</text><view class="note">AI 内容仅供参考</view></view>
+  </block>
+ </block>
+</view>
+

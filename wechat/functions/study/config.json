@@ -1,0 +1,1 @@
+{"triggers":[{"name":"daily","type":"timer","config":"0 15 3 * * * *"}]}
