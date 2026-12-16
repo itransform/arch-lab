@@ -204,7 +204,7 @@ export function quizOverview(db: Db, userId: number) {
      FROM knowledge_domains d ORDER BY d.sort_order`,
   ).all(userId, userId, userId) as { slug: string; name: string; total: number; done: number; attempts: number; correct: number }[];
   const weak = db.prepare(
-    `SELECT kp.slug, kp.name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
+    `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
      FROM knowledge_points kp JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ? AND m.attempts >= 5
      ORDER BY mastery ASC, attempts DESC LIMIT 5`,
   ).all(userId);
@@ -216,7 +216,7 @@ export function quizOverview(db: Db, userId: number) {
      AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)`,
   ).get(userId) as { n: number };
   const points = db.prepare(
-    `SELECT kp.slug, kp.name, d.slug AS domainSlug,
+    `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, d.slug AS domainSlug,
        (SELECT COUNT(*) FROM questions q WHERE q.kp_id = kp.id AND q.review_status = 'approved') AS total,
        (SELECT COUNT(DISTINCT a.question_id) FROM attempts a JOIN questions q ON q.id = a.question_id
         WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND a.user_id = ?) AS done,
@@ -227,11 +227,11 @@ export function quizOverview(db: Db, userId: number) {
      ORDER BY d.sort_order, kp.sort_order`,
   ).all(userId, userId, userId);
   const wrongGroups = db.prepare(
-    `SELECT kp.slug, kp.name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
-     FROM attempts a JOIN questions q ON q.id = a.question_id JOIN knowledge_points kp ON kp.id = q.kp_id
+    `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
+     FROM attempts a JOIN questions q ON q.id = a.question_id LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
      WHERE a.user_id = ? AND a.correct = 0
        AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
-     GROUP BY kp.id ORDER BY lastWrongAt DESC`,
+     GROUP BY q.kp_id ORDER BY lastWrongAt DESC`,
   ).all(userId);
   return {
     wrongGroups,
@@ -287,7 +287,7 @@ function applySm2ToCard(db: Db, card: CardRow, grade: number): Sm2State {
 }
 
 /** 答错自动进 SM-2 队列（同题唯一卡，重复答错只推进排期）。 */
-function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
+export function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
   const key = `q:${row.id}`;
   const existing = db
     .prepare('SELECT * FROM review_cards WHERE user_id = ? AND card_key = ?')
@@ -313,7 +313,7 @@ function enqueueWrongQuestion(db: Db, userId: number, row: QuestionRow): void {
   }
 }
 
-function updateMastery(db: Db, userId: number, kpId: number | null, correct: boolean): void {
+export function updateMastery(db: Db, userId: number, kpId: number | null, correct: boolean): void {
   if (!kpId) return;
   db.prepare(
     `INSERT INTO kp_mastery (user_id, kp_id, mastery, attempts, correct, last_verified_at)
@@ -684,7 +684,7 @@ export function learningPath(db: Db, userId: number) {
 export function lessonDetail(db: Db, userId: number, kpSlug: string) {
   const row = db
     .prepare(
-      `SELECT kp.slug, kp.name, kp.abbreviation, kp.essence, kp.stage, kp.exam_frequency,
+      `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, kp.abbreviation, kp.essence, kp.stage, kp.exam_frequency,
          d.name AS domain_name, l.title, l.definition, l.why_md, l.exam_focus_md,
          l.pitfalls_md, l.mnemonic, l.diagram_ref, l.diagram_caption,
          l.source_note, l.essay_outline_md,
