@@ -917,8 +917,8 @@ export function dashboard(db: Db, userId: number) {
   const totals = db
     .prepare(
       `SELECT COUNT(*) AS total, COALESCE(SUM(correct), 0) AS correct,
-         SUM(CASE WHEN date(created_at) = date('now') THEN 1 ELSE 0 END) AS today_total,
-         SUM(CASE WHEN date(created_at) = date('now') THEN correct ELSE 0 END) AS today_correct
+         SUM(CASE WHEN date(created_at, '+8 hours') = date('now', '+8 hours') THEN 1 ELSE 0 END) AS today_total,
+         SUM(CASE WHEN date(created_at, '+8 hours') = date('now', '+8 hours') THEN correct ELSE 0 END) AS today_correct
        FROM attempts WHERE user_id = ?`,
     )
     .get(userId) as Record<string, number>;
@@ -936,13 +936,20 @@ export function dashboard(db: Db, userId: number) {
     )
     .get(userId) as { n: number };
   const totalLessons = db.prepare('SELECT COUNT(*) AS n FROM lessons').get() as { n: number };
-  const trend = db
+  const trendRows = db
     .prepare(
-      `SELECT date(created_at) AS day, COUNT(*) AS total, SUM(correct) AS correct
-       FROM attempts WHERE user_id = ? AND created_at >= datetime('now', '-14 days')
+      `SELECT date(created_at, '+8 hours') AS day, COUNT(*) AS total, SUM(correct) AS correct
+       FROM attempts WHERE user_id = ? AND created_at >= datetime('now', '-8 days')
        GROUP BY day ORDER BY day`,
     )
     .all(userId) as { day: string; total: number; correct: number }[];
+  // AL-11：连续七个自然日补零（北京时间日界）。
+  const trend = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() + 8 * 3600_000 - (6 - i) * 86400_000);
+    const day = d.toISOString().slice(0, 10);
+    const row = trendRows.find((r) => r.day === day);
+    return { day, total: row?.total ?? 0, correct: row?.correct ?? 0 };
+  });
 
   const points = knowledgePoints(db, userId);
   const weakPoints = points
@@ -983,6 +990,7 @@ export function dashboard(db: Db, userId: number) {
 
   return {
     examDate,
+    examDateConfigured: Boolean(setting),
     daysToExam,
     attemptsTotal: totals.total,
     attemptsCorrect: totals.correct,
