@@ -269,6 +269,10 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         if (d.questions?.length) {
           setQuestions(d.questions); setAnswers(d.answers ?? {});
           setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? '';
+          if (d.mode) setModeState(d.mode);
+          setQuizCount(String(d.questions.length));
+          if (d.sourceFilter) setSourceFilter(d.sourceFilter);
+          setError(`已恢复上次草稿（${d.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
           setQuizMode('exam');
           return;
         }
@@ -295,7 +299,10 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   }, [question, selected, result, mode]);
 
   const next = useCallback(() => {
-    setSelected(practiceSelected[questions[index + 1]?.id] ?? []); setIndex((i) => i + 1); setResult(practiceResults[questions[index + 1]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
+    const unfinished = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
+    const wrap = unfinished >= 0 ? unfinished : questions.findIndex((q) => !practiceResults[q.id]);
+    const target = wrap >= 0 ? wrap : index + 1;
+    setSelected(practiceSelected[questions[target]?.id] ?? []); setIndex(target); setResult(practiceResults[questions[target]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
   }, [index, practiceResults, practiceSelected, questions]);
   const aiExplain = async () => {
@@ -364,7 +371,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     setAnswers(nextAnswers); setSelected([letter]);
     localStorage.setItem(draftKey, JSON.stringify({
       questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
-      clientId: batchClientId.current,
+      clientId: batchClientId.current, mode, quizCount, sourceFilter, kpSlug: initialKp,
     }));
     if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
@@ -477,7 +484,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       {!question && questions.length > 0 && (
         <div className="panel">
           <h2>本轮完成</h2>
-          <p>共 {score.done} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。</p>
+          <p>共 {questions.length} 题，已完成 {score.done} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。</p>
           <button onClick={() => void load()}>再来一组</button>
         </div>
       )}
@@ -836,7 +843,7 @@ function CardsView() {
   );
 }
 
-function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: View, kp?: string) => void }) {
+function ProfileView({ user, focus, go }: { user: User; focus: boolean; go: (v: View, kp?: string, modePreset?: string) => void }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [pw, setPw] = useState({ oldPassword: '', newPassword: '' });
   const [msg, setMsg] = useState('');
@@ -899,7 +906,8 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
           <li key={g.slug}>
             <button className="ghost small" aria-expanded={!collapsed.has(g.slug)} onClick={() => setCollapsed((prev) => { const n = new Set(prev); if (n.has(g.slug)) n.delete(g.slug); else n.add(g.slug); return n; })}>{collapsed.has(g.slug) ? '展开' : '折叠'}</button>
             <span>{g.name} · 错题 {g.wrongCount} 道{collapsed.has(g.slug) ? '' : ` · 最近答错 ${g.lastWrongAt}`}</span>
-            <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>定向攻坚</button>
+            <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>重做原错题</button>
+            <button className="ghost small" onClick={() => go('quiz', g.slug, 'kp')}>同考点拓展</button>
           </li>
         ))}
       </ul>
@@ -914,7 +922,7 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
   );
 }
 
-function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string) => void }) {
+function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string, modePreset?: string) => void }) {
   const [minutes, setMinutes] = useState<number>(() => Number(localStorage.getItem('archlab-session-minutes') ?? 25) || 25);
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   useEffect(() => {
@@ -943,7 +951,7 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
         {[10, 25, 60].map((m) => (
           <button key={m} className={minutes === m ? '' : 'ghost'} onClick={() => pick(m)}>{m} 分钟</button>
         ))}
-        <button onClick={() => go('quiz')}>开局刷题</button>
+        <button onClick={() => go('quiz', undefined, 'smart')}>开局刷题（到期优先）</button>
       </div>
       <p className="muted">{plan}</p>
       <div className="creative-grid">
@@ -983,7 +991,7 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   );
 }
 
-function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => void; focus: boolean }) {
+function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePreset?: string) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
   const refresh = useCallback(async () => {
@@ -1026,9 +1034,9 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string) => voi
           {data.reviewDue > 0 && <p className="hint">到期复习还没清零，建议先复习再学新内容（不硬锁）。</p>}
           <div className="toolbar" aria-label="今日任务流直达">
             <button className="ghost small" onClick={() => go('wrongreview')}>1 到期复习</button>
-            <button className="ghost small" onClick={() => go('quiz')}>2 错题/薄弱回炉</button>
+            <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>2 错题/薄弱回炉</button>
             <button className="ghost small" onClick={() => go('knowledge')}>3 新精讲</button>
-            <button className="ghost small" onClick={() => go('quiz')}>4 混合复测</button>
+            <button className="ghost small" onClick={() => go('quiz', undefined, 'variant')}>4 混合复测</button>
           </div>
         </div>
       )}
