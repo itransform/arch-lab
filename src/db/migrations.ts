@@ -662,6 +662,6 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
   {
     version: 15,
     name: 'retire-variant-503-2-v1',
-    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND content_key = 'variant-503-2';`,
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key = 'variant-503-2';`,
   },
 ];
