@@ -2670,7 +2670,7 @@
     },
     {
       "contentKey": "past-2021-autumn-44",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "基于架构的软件设计(Architecture-Based Software Design, ABSD)方法是架构驱动的方法，该方法是一个（）的方法。",
@@ -2693,7 +2693,7 @@
     },
     {
       "contentKey": "past-2021-autumn-45",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件系统的架构通过ABSD方法得到细化，直到能产生（）。",
@@ -5223,7 +5223,7 @@
     },
     {
       "contentKey": "past-2023-autumn-41",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在ABSD（基于架构的软件开发）方法中，顶层被分解为（ ）（第1空），ABSD 体系结构需求一般来自3个方面，分别是系统的质量目标、系统的商业目标和（ ）（第2空）。（第1空）",
@@ -5246,7 +5246,7 @@
     },
     {
       "contentKey": "past-2023-autumn-42",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在ABSD（基于架构的软件开发）方法中，顶层被分解为（ ）（第1空），ABSD 体系结构需求一般来自3个方面，分别是系统的质量目标、系统的商业目标和（ ）（第2空）。（第2空）",
@@ -5384,7 +5384,7 @@
     },
     {
       "contentKey": "past-2023-autumn-49",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "ABSD 模型把整个基于体系结构的软件过程划分为体系结构需求、设计、文档化、复审、实现和（ ）6个子过程。",
@@ -9478,7 +9478,7 @@
     },
     {
       "contentKey": "past-2025-autumn-16",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "某公司采用基于架构的软件设计（ABSD）方法。ABSD方法有三个基础，分别是对系统进行功能分解、采用（）实现质量属性和商业需求、采用软件模板设计软件结构。",
@@ -10651,7 +10651,7 @@
     },
     {
       "contentKey": "past-2025-autumn-69",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "基于软件架构的设计（ABSD）强调由商业、质量和功能需求的组合驱动软件架构设计。它强调采用（）来描述软件架构，采用（）来描述需求。（本题按第一空作答）",
