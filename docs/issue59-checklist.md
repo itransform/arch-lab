@@ -2,36 +2,36 @@
 
 ## 30 道高频待审
 
-- variant-502-1 (kp-502) 答案B 结论:保留pending待逐题核实
-- variant-502-2 (kp-502) 答案C 结论:保留pending待逐题核实
-- variant-502-3 (kp-502) 答案B 结论:保留pending待逐题核实
-- variant-502-4 (kp-502) 答案B 结论:保留pending待逐题核实
-- variant-502-5 (kp-502) 答案B 结论:保留pending待逐题核实
-- variant-502-6 (kp-502) 答案B 结论:保留pending待逐题核实
-- variant-503-1 (kp-503) 答案C 结论:保留pending待逐题核实
-- variant-503-2 (kp-503) 答案C 结论:保留pending待逐题核实
-- variant-503-3 (kp-503) 答案B 结论:保留pending待逐题核实
-- variant-503-4 (kp-503) 答案A 结论:保留pending待逐题核实
-- variant-503-5 (kp-503) 答案C 结论:保留pending待逐题核实
-- variant-503-6 (kp-503) 答案B 结论:保留pending待逐题核实
-- variant-504-1 (kp-504) 答案B 结论:保留pending待逐题核实
-- variant-504-2 (kp-504) 答案B 结论:保留pending待逐题核实
-- variant-504-3 (kp-504) 答案A 结论:保留pending待逐题核实
-- variant-504-4 (kp-504) 答案C 结论:保留pending待逐题核实
-- variant-504-5 (kp-504) 答案C 结论:保留pending待逐题核实
-- variant-504-6 (kp-504) 答案B 结论:保留pending待逐题核实
-- variant-603-1 (kp-603) 答案B 结论:保留pending待逐题核实
-- variant-603-2 (kp-603) 答案B 结论:保留pending待逐题核实
-- variant-603-3 (kp-603) 答案B 结论:保留pending待逐题核实
-- variant-603-4 (kp-603) 答案D 结论:保留pending待逐题核实
-- variant-603-5 (kp-603) 答案B 结论:保留pending待逐题核实
-- variant-603-6 (kp-603) 答案A 结论:保留pending待逐题核实
-- variant-605-1 (kp-605) 答案B 结论:保留pending待逐题核实
-- variant-605-2 (kp-605) 答案B 结论:保留pending待逐题核实
-- variant-605-3 (kp-605) 答案B 结论:保留pending待逐题核实
-- variant-605-4 (kp-605) 答案B 结论:保留pending待逐题核实
-- variant-605-5 (kp-605) 答案B 结论:保留pending待逐题核实
-- variant-605-6 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-502-1 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-502-2 (kp-502) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-502-3 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-502-4 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-502-5 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-502-6 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-1 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-2 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-3 (kp-503) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-4 (kp-503) 答案A 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-5 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-6 (kp-503) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-1 (kp-504) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-2 (kp-504) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-3 (kp-504) 答案A 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-4 (kp-504) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-5 (kp-504) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-504-6 (kp-504) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-1 (kp-603) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-2 (kp-603) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-3 (kp-603) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-4 (kp-603) 答案D 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-5 (kp-603) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-603-6 (kp-603) 答案A 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-1 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-2 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-3 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-4 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-5 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-605-6 (kp-605) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 
 ## 未归类 approved 真题 90 道
 
@@ -125,3 +125,10 @@
 - past-2025-spring-40
 - past-2025-spring-67
 - past-2025-spring-68
+
+## 已隔离5道(原95口径)
+- past-2021-autumn-6
+- past-2021-autumn-7
+- past-2021-autumn-8
+- past-2024-spring-70
+- past-2024-spring-71

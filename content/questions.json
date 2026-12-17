@@ -6630,7 +6630,7 @@
       "kpSlug": "kp-502",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "平均等待时间最短的调度算法是？",
+      "stem": "所有作业同时到达、不可抢占且运行时间已知时，平均等待时间最短的调度算法是？",
       "options": [
         "先来先服务",
         "短作业优先",
@@ -6796,7 +6796,7 @@
         "OPT",
         "LRU",
         "FIFO",
-        "Clock"
+        "LFU（最不经常使用）"
       ],
       "answer": [
         "C"
@@ -7021,7 +7021,7 @@
       "kpSlug": "kp-504",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "HTTP 无状态意味着？",
+      "stem": "HTTP 协议本身无状态意味着？（应用层会话可用 Cookie/Session 维持）",
       "options": [
         "不能传数据",
         "服务器不保存请求间状态，会话靠 Cookie/Session 维持",
