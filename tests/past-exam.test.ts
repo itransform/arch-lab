@@ -2,7 +2,7 @@
 // Copyright (c) 2026 lutao. All rights reserved.
 import { describe, expect, it } from 'vitest';
 import { loadContentPacks, seedContent } from '../src/content/seed.js';
-import { openDatabase } from '../src/db/database.js';
+import { openDatabase, runMigrations } from '../src/db/database.js';
 import { listBankQuestions } from '../src/domain/bank.js';
 import { quizSession } from '../src/domain/learning.js';
 import { createUser } from '../src/domain/users.js';
@@ -23,8 +23,8 @@ describe('开源真题内容包 past-exam.json', () => {
     expect(pastExam.attribution.counts).toMatchObject({
       sourcePool: 553,
       imported: 526,
-      approved: 506,
-      disputed: 20,
+      approved: 492,
+      disputed: 34,
       excluded: 19,
       deduped: 7,
       invalid: 1,
@@ -91,19 +91,23 @@ describe('开源真题内容包 past-exam.json', () => {
       )
       .all() as { status: string; n: number }[];
     expect(Object.fromEntries(counts.map((r) => [r.status, r.n]))).toEqual({
-      approved: 506,
-      disputed: 20,
+      approved: 492,
+      disputed: 34,
     });
 
     // 用户把一道 approved 真题标为存疑后，重复 seed 不得回滚其状态。
+    const before = db.prepare(
+      `SELECT review_status FROM questions WHERE content_key = 'past-2020-autumn-2'`,
+    ).get() as { review_status: string };
+    expect(before.review_status).toBe('approved');
     db.prepare(
       `UPDATE questions SET review_status = 'disputed'
-       WHERE content_key = 'past-2020-autumn-1'`,
+       WHERE content_key = 'past-2020-autumn-2'`,
     ).run();
     seedContent(db);
     const row = db
       .prepare(
-        `SELECT review_status FROM questions WHERE content_key = 'past-2020-autumn-1'`,
+        `SELECT review_status FROM questions WHERE content_key = 'past-2020-autumn-2'`,
       )
       .get() as { review_status: string };
     expect(row.review_status).toBe('disputed');
@@ -122,5 +126,31 @@ describe('开源真题内容包 past-exam.json', () => {
     const sample = bank.questions.find((q) => q.examYear === 2025);
     expect(sample?.badgeText).toMatch(/^真题·2025[上下]/);
     expect(sample?.provenance).toBe('past_exam');
+  });
+});
+
+describe('V14 迁移保护 rejected', () => {
+  it('只改 approved，不重标 rejected/pending', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/db/migrations.ts', 'utf8');
+    expect(src).toContain("review_status = 'approved' AND content_key IN ('past-2021-autumn-7'");
+  });
+});
+
+describe('V14 迁移实际执行', () => {
+  it('旧库:approved->disputed,rejected/pending/人工修订不变,历史保留', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const set = (k:string,st:string,me=0)=>db.prepare(`UPDATE questions SET review_status=?,manually_edited=? WHERE content_key=?`).run(st,me,k);
+    set('past-2021-autumn-7','approved'); set('past-2021-autumn-70','rejected');
+    set('past-2020-autumn-1','pending'); set('past-2021-autumn-1','approved',1);
+    db.prepare(`DELETE FROM schema_migrations WHERE version=14`).run();
+    expect(runMigrations(db)).toEqual([14]);
+    const get=(k:string)=>(db.prepare(`SELECT review_status FROM questions WHERE content_key=?`).get(k) as any).review_status;
+    expect(get('past-2021-autumn-7')).toBe('disputed');
+    expect(get('past-2021-autumn-70')).toBe('rejected');
+    expect(get('past-2020-autumn-1')).toBe('pending');
+    expect(get('past-2021-autumn-1')).toBe('approved');
+    expect(runMigrations(db)).toEqual([]);
   });
 });

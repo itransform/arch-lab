@@ -1,0 +1,127 @@
+# #59 清单（待 Codex 逐题验收，不批量放行）
+
+## 30 道高频待审
+
+- variant-502-1 (kp-502) 答案B 结论:保留pending待逐题核实
+- variant-502-2 (kp-502) 答案C 结论:保留pending待逐题核实
+- variant-502-3 (kp-502) 答案B 结论:保留pending待逐题核实
+- variant-502-4 (kp-502) 答案B 结论:保留pending待逐题核实
+- variant-502-5 (kp-502) 答案B 结论:保留pending待逐题核实
+- variant-502-6 (kp-502) 答案B 结论:保留pending待逐题核实
+- variant-503-1 (kp-503) 答案C 结论:保留pending待逐题核实
+- variant-503-2 (kp-503) 答案C 结论:保留pending待逐题核实
+- variant-503-3 (kp-503) 答案B 结论:保留pending待逐题核实
+- variant-503-4 (kp-503) 答案A 结论:保留pending待逐题核实
+- variant-503-5 (kp-503) 答案C 结论:保留pending待逐题核实
+- variant-503-6 (kp-503) 答案B 结论:保留pending待逐题核实
+- variant-504-1 (kp-504) 答案B 结论:保留pending待逐题核实
+- variant-504-2 (kp-504) 答案B 结论:保留pending待逐题核实
+- variant-504-3 (kp-504) 答案A 结论:保留pending待逐题核实
+- variant-504-4 (kp-504) 答案C 结论:保留pending待逐题核实
+- variant-504-5 (kp-504) 答案C 结论:保留pending待逐题核实
+- variant-504-6 (kp-504) 答案B 结论:保留pending待逐题核实
+- variant-603-1 (kp-603) 答案B 结论:保留pending待逐题核实
+- variant-603-2 (kp-603) 答案B 结论:保留pending待逐题核实
+- variant-603-3 (kp-603) 答案B 结论:保留pending待逐题核实
+- variant-603-4 (kp-603) 答案D 结论:保留pending待逐题核实
+- variant-603-5 (kp-603) 答案B 结论:保留pending待逐题核实
+- variant-603-6 (kp-603) 答案A 结论:保留pending待逐题核实
+- variant-605-1 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-605-2 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-605-3 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-605-4 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-605-5 (kp-605) 答案B 结论:保留pending待逐题核实
+- variant-605-6 (kp-605) 答案B 结论:保留pending待逐题核实
+
+## 未归类 approved 真题 90 道
+
+- past-2020-autumn-3
+- past-2020-autumn-6
+- past-2020-autumn-7
+- past-2020-autumn-16
+- past-2020-autumn-18
+- past-2020-autumn-19
+- past-2020-autumn-20
+- past-2020-autumn-21
+- past-2020-autumn-23
+- past-2020-autumn-26
+- past-2020-autumn-27
+- past-2020-autumn-28
+- past-2020-autumn-31
+- past-2020-autumn-32
+- past-2020-autumn-36
+- past-2020-autumn-37
+- past-2020-autumn-38
+- past-2020-autumn-56
+- past-2020-autumn-57
+- past-2020-autumn-58
+- past-2020-autumn-69
+- past-2020-autumn-74
+- past-2020-autumn-75
+- past-2021-autumn-9
+- past-2021-autumn-13
+- past-2021-autumn-19
+- past-2021-autumn-22
+- past-2021-autumn-31
+- past-2021-autumn-32
+- past-2021-autumn-37
+- past-2021-autumn-38
+- past-2021-autumn-47
+- past-2021-autumn-49
+- past-2021-autumn-54
+- past-2021-autumn-71
+- past-2021-autumn-75
+- past-2022-autumn-10
+- past-2022-autumn-24
+- past-2022-autumn-69
+- past-2023-autumn-3
+- past-2023-autumn-14
+- past-2023-autumn-20
+- past-2023-autumn-28
+- past-2023-autumn-33
+- past-2023-autumn-35
+- past-2023-autumn-36
+- past-2023-autumn-48
+- past-2023-autumn-51
+- past-2024-autumn-2
+- past-2024-autumn-20
+- past-2024-autumn-27
+- past-2024-autumn-28
+- past-2024-autumn-35
+- past-2024-autumn-58
+- past-2024-autumn-61
+- past-2024-autumn-63
+- past-2024-spring-7
+- past-2024-spring-9
+- past-2024-spring-11
+- past-2024-spring-12
+- past-2024-spring-28
+- past-2024-spring-29
+- past-2024-spring-34
+- past-2024-spring-35
+- past-2024-spring-39
+- past-2024-spring-43
+- past-2024-spring-44
+- past-2024-spring-48
+- past-2024-spring-49
+- past-2024-spring-53
+- past-2024-spring-54
+- past-2024-spring-57
+- past-2024-spring-58
+- past-2025-autumn-10
+- past-2025-autumn-21
+- past-2025-autumn-25
+- past-2025-autumn-43
+- past-2025-autumn-60
+- past-2025-autumn-62
+- past-2025-autumn-65
+- past-2025-spring-1
+- past-2025-spring-2
+- past-2025-spring-4
+- past-2025-spring-5
+- past-2025-spring-8
+- past-2025-spring-30
+- past-2025-spring-39
+- past-2025-spring-40
+- past-2025-spring-67
+- past-2025-spring-68
