@@ -6791,17 +6791,17 @@
       "kpSlug": "kp-503",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "页面置换算法中会出现 Belady 异常的是？",
+      "stem": "FIFO 页面置换、页框初始为空，访问串为 1 2 3 4 1 2 5 1 2 3 4 5。3 个页框与 4 个页框的缺页次数分别是？",
       "options": [
-        "OPT",
-        "LRU",
-        "FIFO",
-        "LFU（最不经常使用）"
+        "8 次、9 次",
+        "9 次、10 次",
+        "10 次、9 次",
+        "9 次、8 次"
       ],
       "answer": [
-        "C"
+        "B"
       ],
-      "explanation": "FIFO 增加页框反而可能增加缺页，即 Belady 异常；LRU/OPT 是栈式算法无此问题。",
+      "explanation": "考点:Belady异常。原理:FIFO按装入顺序淘汰。逐步推演:3框缺页位置1,2,3,4,7,8,9,10,11共9次;4框缺页位置1,2,3,4,7,8,9,10,11,12共10次,容量增大缺页反增。为什么错:A/C/D数值与推演不符。易混对比:OPT/LRU为栈算法无此异常。记忆点:FIFO经典串3框9、4框10。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
       "reviewStatus": "pending",
@@ -7021,7 +7021,7 @@
       "kpSlug": "kp-504",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "HTTP 协议本身无状态意味着？（应用层会话可用 Cookie/Session 维持）",
+      "stem": "HTTP 协议本身无状态意味着？",
       "options": [
         "不能传数据",
         "服务器不保存请求间状态，会话靠 Cookie/Session 维持",

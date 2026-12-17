@@ -9,7 +9,7 @@
 - variant-502-5 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 - variant-502-6 (kp-502) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 - variant-503-1 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
-- variant-503-2 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
+- variant-503-2 (kp-503) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 - variant-503-3 (kp-503) 答案B 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 - variant-503-4 (kp-503) 答案A 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
 - variant-503-5 (kp-503) 答案C 依据:自编变式题,答案与解析自洽待Codex逐题核;结论:保留pending
