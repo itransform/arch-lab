@@ -1,14 +1,19 @@
-// Author: lutao
+// ArchLab Copyright (c) 2026 lutao. All rights reserved.
 import { describe, expect, it } from 'vitest';
-import Database from 'better-sqlite3';
-describe('v15 retire variant-503-2 behavior', () => {
-  it('approved->disputed, rejected/manual preserved, idempotent', () => {
-    const db = new Database(':memory:');
-    db.exec(`CREATE TABLE questions(content_key TEXT, review_status TEXT, manually_edited INTEGER);
-      INSERT INTO questions VALUES ('variant-503-2','approved',0),('x','rejected',0),('variant-503-2','approved',1);`);
-    const sql = `UPDATE questions SET review_status='disputed' WHERE manually_edited=0 AND review_status='approved' AND content_key='variant-503-2'`;
-    db.exec(sql); db.exec(sql);
-    const rows = db.prepare('SELECT review_status FROM questions').all() as any[];
-    expect(rows.map(r=>r.review_status)).toEqual(['disputed','rejected','approved']);
+import { openDatabase, runMigrations } from '../src/db/database.js';
+import { seedContent } from '../src/content/seed.js';
+describe('v15 真实迁移', () => {
+  it('各状态/人工编辑/重复导入', () => {
+    const db = openDatabase(':memory:'); seedContent(db);
+    db.prepare(`INSERT INTO questions(stem,content_key,review_status,manually_edited) VALUES('old','variant-503-2','approved',0)`).run();
+    const run=(st:string,me:number)=>{db.prepare(`UPDATE questions SET review_status=?,manually_edited=? WHERE content_key='variant-503-2'`).run(st,me);db.prepare(`DELETE FROM schema_migrations WHERE version=15`).run();expect(runMigrations(db)).toEqual([15]);return (db.prepare(`SELECT review_status FROM questions WHERE content_key='variant-503-2'`).get() as any).review_status;};
+    expect(run('approved',0)).toBe('disputed');
+    expect(run('rejected',0)).toBe('rejected');
+    expect(run('pending',0)).toBe('pending');
+    expect(run('disputed',0)).toBe('disputed');
+    expect(run('approved',1)).toBe('approved');
+    seedContent(db); seedContent(db);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key='variant-503-2'`).get() as any).c).toBe(1);
+    expect(runMigrations(db)).toEqual([]);
   });
 });
