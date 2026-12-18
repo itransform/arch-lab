@@ -6630,7 +6630,7 @@
       "kpSlug": "kp-502",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "平均等待时间最短的调度算法是？",
+      "stem": "所有作业同时到达、不可抢占且运行时间已知时，平均等待时间最短但长作业持续到达时短作业优先可能使长作业饥饿的调度算法是？",
       "options": [
         "先来先服务",
         "短作业优先",
@@ -6768,7 +6768,7 @@
       "kpSlug": "kp-503",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "分页与分段的根本区别是？",
+      "stem": "分页与分段的根本区别是（分页对程序员透明、固定大小；分段按逻辑模块、可变大小）？",
       "options": [
         "分页按逻辑划分",
         "分段页大小固定",
@@ -6787,21 +6787,21 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-503-2",
+      "contentKey": "variant-503-2-v2",
       "kpSlug": "kp-503",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "页面置换算法中会出现 Belady 异常的是？",
+      "stem": "FIFO 页面置换、页框初始为空，访问串为 1 2 3 4 1 2 5 1 2 3 4 5。3 个页框与 4 个页框的缺页次数分别是？",
       "options": [
-        "OPT",
-        "LRU",
-        "FIFO",
-        "Clock"
+        "8 次、9 次",
+        "9 次、10 次",
+        "10 次、9 次",
+        "9 次、8 次"
       ],
       "answer": [
-        "C"
+        "B"
       ],
-      "explanation": "FIFO 增加页框反而可能增加缺页，即 Belady 异常；LRU/OPT 是栈式算法无此问题。",
+      "explanation": "考点:Belady异常。原理:FIFO按装入顺序淘汰。逐步推演:3框缺页位置1,2,3,4,5,6,7,10,11共9次;4框缺页位置1,2,3,4,7,8,9,10,11,12共10次,容量增大缺页反增。为什么错:A/C/D数值与推演不符。易混对比:OPT/LRU为栈算法无此异常。记忆点:FIFO经典串3框9、4框10。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
       "reviewStatus": "pending",
@@ -6929,7 +6929,7 @@
       "kpSlug": "kp-504",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "适合用 UDP 的场景是？",
+      "stem": "在可容忍少量丢包、强调低时延且应用层可自行处理可靠性的场景下，适合用 UDP 的是？",
       "options": [
         "文件传输",
         "实时音视频",
@@ -6975,7 +6975,7 @@
       "kpSlug": "kp-504",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "DNS 中把域名指向另一个域名的记录类型是？",
+      "stem": "DNS 中把一个域名作为另一个域名的别名（CNAME）指向的记录类型是？",
       "options": [
         "A",
         "AAAA",
@@ -7021,7 +7021,7 @@
       "kpSlug": "kp-504",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "HTTP 无状态意味着？",
+      "stem": "HTTP 协议本身无状态（服务器可用 Cookie/Session 在应用层保存会话）意味着？",
       "options": [
         "不能传数据",
         "服务器不保存请求间状态，会话靠 Cookie/Session 维持",
@@ -7616,7 +7616,7 @@
     },
     {
       "contentKey": "variant-603-2",
-      "kpSlug": "kp-603",
+      "kpSlug": "kp-305",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "ATAM 中权衡点指？",
