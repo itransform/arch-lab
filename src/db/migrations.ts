@@ -659,4 +659,9 @@ UPDATE questions SET review_status = 'disputed'
 WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('past-2021-autumn-7','past-2021-autumn-70','past-2020-autumn-1','past-2021-autumn-1','past-2022-autumn-2','past-2021-autumn-6','past-2021-autumn-8','past-2021-autumn-52','past-2024-spring-69','past-2024-spring-70','past-2024-spring-71','past-2024-spring-72','past-2024-spring-74','past-2024-spring-75');
 `,
   },
+  {
+    version: 15,
+    name: 'retire-variant-503-2-v1',
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key = 'variant-503-2';`,
+  },
 ];
