@@ -24,3 +24,4 @@ android/capacitor-cordova-android-plugins/
 android/.gradle/
 android/app/build/
 android/build/
+/reports/question-quality.*
