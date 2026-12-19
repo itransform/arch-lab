@@ -932,7 +932,7 @@ export function dashboard(db: Db, userId: number) {
     )
     .get(userId) as { n: number };
   const approved = db
-    .prepare("SELECT COUNT(*) AS n FROM questions WHERE review_status = 'approved'")
+    .prepare("SELECT COUNT(*) AS n FROM questions WHERE review_status = 'approved' AND retired = 0")
     .get() as { n: number };
   const studied = db
     .prepare(

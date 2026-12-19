@@ -520,12 +520,13 @@ if (correct) correctCount += 1;
 total += score;
 updateItem.run(score, correct? 1: 0, item.id);
 if (item.question_id && selected.length > 0) {
+// 按原快照计卷面分，但升级后停用的题不再写入学习数据。
+const qrow = db.prepare('SELECT * FROM questions WHERE id = ? AND retired = 0').get(item.question_id) as any;
+if (qrow) {
 db.prepare(
 `INSERT INTO attempts (user_id, question_id, selected_json, correct, source)
 VALUES (?,?,?,?, 'simulation')`,
 ).run(userId, item.question_id, item.selected_json, correct? 1: 0);
-const qrow = db.prepare('SELECT * FROM questions WHERE id = ?').get(item.question_id) as any;
-if (qrow) {
   updateMastery(db, userId, qrow.kp_id, correct);
   if (!correct) enqueueWrongQuestion(db, userId, qrow);
 }
