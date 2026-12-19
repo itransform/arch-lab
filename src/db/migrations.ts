@@ -664,4 +664,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'retire-variant-503-2-v1',
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key = 'variant-503-2';`,
   },
+  {
+    version: 16,
+    name: 'retire-variant-v1-30',
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('variant-502-1','variant-502-2','variant-502-3','variant-502-4','variant-502-5','variant-502-6','variant-503-1','variant-503-2-v2','variant-503-3','variant-503-4','variant-503-5','variant-503-6','variant-504-1','variant-504-2','variant-504-3','variant-504-4','variant-504-5','variant-504-6','variant-603-1','variant-603-2','variant-603-3','variant-603-4','variant-603-5','variant-603-6','variant-605-1','variant-605-2','variant-605-3','variant-605-4','variant-605-5','variant-605-6');`,
+  },
 ];
