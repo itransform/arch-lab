@@ -127,7 +127,7 @@ export function quizSession(
   const mode = input.mode ?? 'mixed';
   const count = Math.max(1, Math.min(50, input.count ?? 10));
   const params: Record<string, unknown> = { userId, count };
-  let where = "q.review_status = 'approved'";
+  let where = "q.review_status = 'approved' AND q.retired = 0";
   if (input.source === 'variant') where += " AND q.provenance = 'variant'";
   if (input.source === 'past') where += " AND q.provenance != 'variant'";
   let order = 'RANDOM()';
@@ -193,10 +193,10 @@ export function quizOverview(db: Db, userId: number) {
   const domains = db.prepare(
     `SELECT d.slug, d.name,
        (SELECT COUNT(*) FROM questions q JOIN knowledge_points kp ON kp.id = q.kp_id
-        WHERE kp.domain_id = d.id AND q.review_status = 'approved') AS total,
+        WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND q.retired = 0) AS total,
        (SELECT COUNT(DISTINCT a.question_id) FROM attempts a
         JOIN questions q ON q.id = a.question_id JOIN knowledge_points kp ON kp.id = q.kp_id
-        WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND a.user_id = ?) AS done,
+        WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND q.retired = 0 AND a.user_id = ?) AS done,
        (SELECT COUNT(*) FROM attempts a JOIN questions q ON q.id = a.question_id
         JOIN knowledge_points kp ON kp.id = q.kp_id
         WHERE kp.domain_id = d.id AND a.user_id = ?) AS attempts,
@@ -215,14 +215,14 @@ export function quizOverview(db: Db, userId: number) {
   ).get(userId) as { n: number };
   const wrong = db.prepare(
     `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a JOIN questions q ON q.id = a.question_id
-     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved'
+     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved' AND q.retired = 0
      AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)`,
   ).get(userId) as { n: number };
   const points = db.prepare(
     `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, d.slug AS domainSlug,
-       (SELECT COUNT(*) FROM questions q WHERE q.kp_id = kp.id AND q.review_status = 'approved') AS total,
+       (SELECT COUNT(*) FROM questions q WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND q.retired = 0) AS total,
        (SELECT COUNT(DISTINCT a.question_id) FROM attempts a JOIN questions q ON q.id = a.question_id
-        WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND a.user_id = ?) AS done,
+        WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND q.retired = 0 AND a.user_id = ?) AS done,
        COALESCE((SELECT m.mastery FROM kp_mastery m WHERE m.kp_id = kp.id AND m.user_id = ?), 0) AS mastery,
        EXISTS (SELECT 1 FROM review_cards rc WHERE rc.user_id = ? AND rc.kp_id = kp.id
          AND rc.next_review_at <= datetime('now')) AS retestDue
@@ -232,7 +232,7 @@ export function quizOverview(db: Db, userId: number) {
   const wrongGroups = db.prepare(
     `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, COUNT(DISTINCT a.question_id) AS wrongCount, MAX(a.created_at) AS lastWrongAt
      FROM attempts a JOIN questions q ON q.id = a.question_id LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
-     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved'
+     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved' AND q.retired = 0
        AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
      GROUP BY q.kp_id ORDER BY lastWrongAt DESC`,
   ).all(userId);
@@ -559,7 +559,7 @@ export function flagQuestion(
     // 已审核题被标记存疑后立即退出组卷，待管理员复核闭环后恢复。
     db.prepare(
       `UPDATE questions SET review_status = 'disputed', updated_at = datetime('now')
-       WHERE id = ? AND review_status = 'approved'`,
+       WHERE id = ? AND review_status = 'approved' AND retired = 0`,
     ).run(questionId);
   })();
   return true;
@@ -612,7 +612,7 @@ export function knowledgePoints(db: Db, userId: number): KnowledgePointView[] {
                  WHERE lp.user_id = @userId AND lp.kp_id = kp.id AND lp.study_count > 0) AS studied,
          EXISTS (SELECT 1 FROM lessons l WHERE l.kp_id = kp.id) AS has_lesson,
          (SELECT COUNT(*) FROM questions q
-          WHERE q.kp_id = kp.id AND q.review_status = 'approved') AS question_count
+          WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND q.retired = 0) AS question_count
        FROM knowledge_points kp
        JOIN knowledge_domains d ON d.id = kp.domain_id
        LEFT JOIN kp_mastery m ON m.user_id = @userId AND m.kp_id = kp.id

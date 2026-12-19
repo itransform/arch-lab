@@ -286,7 +286,7 @@ const domainRows = db
 `SELECT d.slug,
 (SELECT COUNT(*) FROM questions q
 JOIN knowledge_points kp ON kp.id = q.kp_id
-WHERE kp.domain_id = d.id AND q.review_status = 'approved'
+WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND q.retired = 0
 AND q.subject = 'comprehensive') AS available
 FROM knowledge_domains d ORDER BY d.sort_order`,
 )
@@ -308,7 +308,7 @@ const rows = db
 `SELECT q.* FROM questions q
 JOIN knowledge_points kp ON kp.id = q.kp_id
 JOIN knowledge_domains d ON d.id = kp.domain_id
-WHERE d.slug =? AND q.review_status = 'approved'
+WHERE d.slug =? AND q.review_status = 'approved' AND q.retired = 0
 AND q.subject = 'comprehensive'
 ORDER BY RANDOM() LIMIT?`,
 )
@@ -323,7 +323,7 @@ if (picked.length < COMPREHENSIVE_QUESTIONS) {
 const extra = db
 .prepare(
 `SELECT * FROM questions
-WHERE review_status = 'approved' AND subject = 'comprehensive'
+WHERE review_status = 'approved' AND retired = 0 AND subject = 'comprehensive'
 ORDER BY RANDOM() LIMIT?`,
 )
 .all(COMPREHENSIVE_QUESTIONS) as Record<string, unknown>[];
@@ -1005,7 +1005,7 @@ title = `${year}年${session === 'spring'? '上半年': session === 'autumn'? '�
 rows = db
 .prepare(
 `${select}
-WHERE q.provenance = 'past_exam' AND q.review_status = 'approved'
+WHERE q.provenance = 'past_exam' AND q.review_status = 'approved' AND q.retired = 0
 AND q.exam_year = @year AND q.subject = @subject
 AND (@session = 'any' OR q.exam_session = @session)
 AND q.id NOT IN (SELECT question_id FROM paper_questions)
@@ -1025,7 +1025,7 @@ rows = db
 .prepare(
 `${select}
 JOIN paper_questions pq ON pq.question_id = q.id AND pq.paper_id = @paperId
-WHERE q.review_status = 'approved'
+WHERE q.review_status = 'approved' AND q.retired = 0
 ORDER BY pq.position, q.id`,
 )
 .all({ userId, paperId: id}) as Record<string, unknown>[];

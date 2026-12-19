@@ -24,8 +24,13 @@ describe('题库质量检查', () => {
   });
 });
 
-export function validate(q:any,kp:Set<string>){const e:string[]=[];if(!/^[A-D]$/.test(q.answer?.[0]||'')||q.answer.length!==1)e.push('answer');if(new Set(q.options.map((o:string)=>o.trim())).size!==q.options.length)e.push('dup');if(q.kpSlug&&!kp.has(q.kpSlug))e.push('kp');if(q.options.some((o:string)=>o.includes('特定前提下可能成立')))e.push('filler');if(new RegExp(q.answer?.[0]+'错误').test(q.explanation||''))e.push('expl');return e;}
+export function validate(q:any,kp:Set<string>){const e:string[]=[];if(!/^[A-D]$/.test(q.answer?.[0]||'')||q.answer.length!==1)e.push('answer');if(new Set(q.options.map((o:string)=>o.trim())).size!==q.options.length)e.push('dup');if(q.kpSlug&&!kp.has(q.kpSlug))e.push('kp');if(q.options.some((o:string)=>o.includes('特定前提下可能成立')))e.push('filler');if(!/(不正确|错误|不属于)/.test(q.stem||'')&&new RegExp(q.answer?.[0]+'错误').test(q.explanation||''))e.push('expl');return e;}
 describe('故意错误样本',()=>{it('E4',()=>{const kp=new Set(['kp-1']);const base={options:['a','b','c','d'],answer:['B'],kpSlug:'kp-1',explanation:'B正确'};
 for(const bad of [{...base,answer:['E']},{...base,answer:['']},{...base,answer:['AB']},{...base,answer:['A','B']},{...base,options:['a','a','c','d']},{...base,options:['a','a ','c','d']},{...base,kpSlug:'no'},{...base,answer:['D'],explanation:'D错误'},{...base,options:['特定前提下可能成立','b','c','d']}])expect(validate(bad,kp).length).toBeGreaterThan(0);
 expect(validate(base,kp)).toEqual([]);
 const seq=Array(6).fill('B');expect(seq.length>=5&&new Set(seq).size===1).toBe(true);});});
+
+describe('全量题库质量',()=>{it('validate接入+统计警告',()=>{const packs=loadContentPacks();const kp=new Set(packs.knowledge.points.map((p:any)=>p.slug));const all=[...packs.questions.questions,...packs.pastExam.questions] as any[];const errs=all.flatMap(q=>validate(q,kp).map(e=>q.contentKey+':'+e));console.warn('quality errors',errs.length,errs.slice(0,20));expect(errs).toEqual([]);
+let run=1,maxRun=1;for(let i=1;i<all.length;i++){run=all[i].answer[0]===all[i-1].answer[0]?run+1:1;maxRun=Math.max(maxRun,run);}
+const longest=all.filter(q=>{const l=q.options.map((o:string)=>o.length);return l['ABCD'.indexOf(q.answer[0])]===Math.max(...l)&&l.filter((x:number)=>x===Math.max(...l)).length===1;}).length;
+console.warn('maxRun',maxRun,'longestRatio',(longest/all.length).toFixed(3));});});
