@@ -1,0 +1,13 @@
+name: harness
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: 自查表字段门禁
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/harness-check.mjs "$PR_BODY"
