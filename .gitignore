@@ -1,3 +1,4 @@
+/reports/exam-coverage.*
 node_modules/
 dist/
 dist-web/
