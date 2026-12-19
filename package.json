@@ -40,6 +40,7 @@
   },
   "private": true,
   "scripts": {
+    "report:exam": "node scripts/past-exam-stats.mjs",
     "build": "tsc -p tsconfig.server.json && vite build",
     "dev": "tsx watch src/server/index.ts",
     "dev:web": "vite",
