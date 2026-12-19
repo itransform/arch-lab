@@ -35,6 +35,9 @@ export function runMigrations(db: Db): number[] {
     ),
   );
   const newlyApplied: number[] = [];
+  // v16 旧版无 retired 列兼容:引用前确保列存在
+  const cols = db.prepare("PRAGMA table_info(questions)").all() as {name:string}[];
+  if (cols.length && !cols.some(c=>c.name==='retired') && applied.has(16)) db.exec("ALTER TABLE questions ADD COLUMN retired INTEGER NOT NULL DEFAULT 0");
   for (const migration of MIGRATIONS) {
     if (applied.has(migration.version)) continue;
     const apply = db.transaction(() => {

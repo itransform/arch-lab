@@ -35,3 +35,15 @@ describe('版本隔离真实DB',()=>{
   expect((db.prepare(`SELECT review_status FROM questions WHERE content_key='variant-502-3-v2'`).get() as any).review_status).toBe('approved');
  });
 });
+import { answerQuestion, submitQuizBatch } from '../src/domain/learning.js';
+describe('停用题拒提交+v16兼容',()=>{it('单题/批量/旧v16',()=>{
+ const db=openDatabase(':memory:');seedContent(db);db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+ db.prepare(`INSERT INTO questions(stem,options_json,answer_json,content_key,review_status,manually_edited,retired) VALUES('old','["a","b","c","d"]','["B"]','variant-502-3','approved',1,1)`).run();
+ const id=(db.prepare(`SELECT id FROM questions WHERE content_key='variant-502-3'`).get() as any).id;
+ expect(answerQuestion(db,1,{questionId:id,selected:['B']})).toBeNull();
+ expect(submitQuizBatch(db,1,{clientId:'c1',answers:[{questionId:id,selected:['B']}]}).total).toBe(0);
+ expect((db.prepare(`SELECT COUNT(*) c FROM attempts`).get() as any).c).toBe(0);
+ // 模拟旧v16:删列不可行,新建库手工构造
+ const db2=openDatabase(':memory:');db2.exec(`ALTER TABLE questions DROP COLUMN retired`);db2.prepare(`DELETE FROM schema_migrations WHERE version=17`).run();
+ expect(()=>runMigrations(db2)).not.toThrow();expect(runMigrations(db2)).toEqual([]);
+});});

@@ -62,6 +62,7 @@ interface QuestionRow {
   kp_abbr: string | null;
   provenance: string;
   review_status: string;
+  retired?: number;
   exam_year: number | null;
   exam_session: string | null;
   image_ref: string | null;
@@ -366,7 +367,7 @@ export function answerQuestion(
   const row = db
     .prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
     .get({ userId, questionId: input.questionId }) as unknown as QuestionRow | undefined;
-  if (!row || row.review_status !== 'approved') return null;
+  if (!row || row.review_status !== 'approved' || row.retired) return null;
   const answer = JSON.parse(row.answer_json) as string[];
   const correct = gradeAnswer(input.selected, answer);
   const run = db.transaction(() => {
@@ -444,7 +445,7 @@ export function submitQuizBatch(
         unanswered += 1;
         const row = db.prepare(`${QUESTION_SELECT} WHERE q.id = @questionId`)
           .get({ userId, questionId: a.questionId }) as unknown as QuestionRow | undefined;
-        if (row && row.review_status === 'approved') {
+        if (row && row.review_status === 'approved' && !row.retired) {
           results.push({
             correct: false, answer: JSON.parse(row.answer_json) as string[],
             explanation: row.explanation,
