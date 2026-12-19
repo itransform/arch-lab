@@ -71,7 +71,7 @@
     },
     {
       "contentKey": "past-2020-autumn-3",
-      "kpSlug": null,
+      "kpSlug": "kp-503",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "假设某计算机的字长为32位，该计算机文件管理系统磁盘空间管理采用位示图(bitmap)记录磁盘的使用情况。若磁盘的容量为300GB，物理块的大小为4MB，那么位示图的大小为（）个字。",
@@ -140,7 +140,7 @@
     },
     {
       "contentKey": "past-2020-autumn-6",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "给出关系R(U,F)，U={A,B,C,D,E}，F={A→B,D→C,BC→E,AC→B}，求属性闭包的等式成立的是（ ）。",
@@ -163,7 +163,7 @@
     },
     {
       "contentKey": "past-2020-autumn-7",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "给出关系R(U,F)，U={A,B,C,D,E}，F={A→B,D→C,BC→E,AC→B}，R的候选关键字为（ ）。",
@@ -324,7 +324,7 @@
     },
     {
       "contentKey": "past-2020-autumn-16",
-      "kpSlug": null,
+      "kpSlug": "kp-317",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "进行系统监视通常有三种方式：一是通过（ ），如UNIX/Linux系统中的ps、last等；二是通过系统记录文件查阅系统在特定时间内的运行状态；三是集成命令、文件记录和可视化技术的监控工具。",
@@ -370,7 +370,7 @@
     },
     {
       "contentKey": "past-2020-autumn-18",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "政府的业务活动主要围绕政府、企(事)业单位及居民三类行为主体展开。其中人口信息采集、处理和利用业务属于（ ）领域。",
@@ -393,7 +393,7 @@
     },
     {
       "contentKey": "past-2020-autumn-19",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "政府的业务活动主要围绕政府、企(事)业单位及居民三类行为主体展开。其中营业执照的颁发业务属于（ ）领域。",
@@ -416,7 +416,7 @@
     },
     {
       "contentKey": "past-2020-autumn-20",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "政府的业务活动主要围绕政府、企(事)业单位及居民三类行为主体展开。其中户籍管理业务属于（ ）领域。",
@@ -439,7 +439,7 @@
     },
     {
       "contentKey": "past-2020-autumn-21",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "政府的业务活动主要围绕政府、企(事)业单位及居民三类行为主体展开。其中参加政府工程投标活动属于（ ）领域。",
@@ -485,7 +485,7 @@
     },
     {
       "contentKey": "past-2020-autumn-23",
-      "kpSlug": null,
+      "kpSlug": "kp-407",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件的文档可以分为用户文档和系统文档两类。其中，用户文档主要描述（ ）和使用方法，并不关心这些功能是怎样实现的。",
@@ -554,7 +554,7 @@
     },
     {
       "contentKey": "past-2020-autumn-26",
-      "kpSlug": null,
+      "kpSlug": "kp-401",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件过程是制作软件产品的一组活动及其结果。软件活动主要包括软件描述、（ ）、软件有效性验证和软件演化。",
@@ -577,7 +577,7 @@
     },
     {
       "contentKey": "past-2020-autumn-27",
-      "kpSlug": null,
+      "kpSlug": "kp-401",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件过程是制作软件产品的一组活动及其结果。软件活动主要包括软件描述、软件开发、软件有效性验证和（ ）。",
@@ -600,7 +600,7 @@
     },
     {
       "contentKey": "past-2020-autumn-28",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件过程中，（ ）定义了软件功能以及使用的限制。",
@@ -1244,7 +1244,7 @@
     },
     {
       "contentKey": "past-2020-autumn-56",
-      "kpSlug": null,
+      "kpSlug": "kp-402",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在不指定具体类的情况下，（ ）模式为创建一系列相关或相互依赖的对象提供了一个接口。",
@@ -1267,7 +1267,7 @@
     },
     {
       "contentKey": "past-2020-autumn-57",
-      "kpSlug": null,
+      "kpSlug": "kp-402",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "（ ）模式将复杂对象的构建与其表示相分离。",
@@ -1290,7 +1290,7 @@
     },
     {
       "contentKey": "past-2020-autumn-58",
-      "kpSlug": null,
+      "kpSlug": "kp-402",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "（ ）模式允许对象在不了解要创建对象的确切类以及如何创建等细节的情况下创建自定义对象。",
@@ -1543,7 +1543,7 @@
     },
     {
       "contentKey": "past-2020-autumn-69",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "为近似计算XYZ三维空间内由三个圆柱x²+y²≤1，y²+z²≤1，x²+z²≤1相交部分V的体积，以下四种方案中，（）最容易理解，最容易编程实现。",
@@ -1888,7 +1888,7 @@
     },
     {
       "contentKey": "past-2021-autumn-9",
-      "kpSlug": null,
+      "kpSlug": "kp-601",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "片上系统(SoC)设计是嵌入式系统设计的主要发展趋势，以下关于SoC不正确的说法是（）。",
@@ -1980,7 +1980,7 @@
     },
     {
       "contentKey": "past-2021-autumn-13",
-      "kpSlug": null,
+      "kpSlug": "kp-103",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以下关于以太网交换机转发表的叙述中，正确的是（）。",
@@ -2118,7 +2118,7 @@
     },
     {
       "contentKey": "past-2021-autumn-19",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "从信息化建设的角度出发，以下说法错误的是（）。",
@@ -2187,7 +2187,7 @@
     },
     {
       "contentKey": "past-2021-autumn-22",
-      "kpSlug": null,
+      "kpSlug": "kp-401",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "某软件企业在项目开发过程中目标明确，实施过程遵守既定的计划与流程，资源准备充分，权责到人，对整个流程进行严格的监测、控制与审查，符合企业管理体系与流程制度。因此，该企业达到了CMMI评估的（）。",
@@ -2509,7 +2509,7 @@
     },
     {
       "contentKey": "past-2021-autumn-37",
-      "kpSlug": null,
+      "kpSlug": "kp-410",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "为实现对象重用，COM支持两种形式的对象重用。在（）重用形式下，一个外部对象拥有指向一个内部对象的唯一引用，外部对象只是把请求转发给内部对象。",
@@ -2532,7 +2532,7 @@
     },
     {
       "contentKey": "past-2021-autumn-38",
-      "kpSlug": null,
+      "kpSlug": "kp-410",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在（）重用形式下，直接把内部对象的接口引用传给外部对象的客户，而不再转发请求。",
@@ -2670,7 +2670,7 @@
     },
     {
       "contentKey": "past-2021-autumn-44",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "基于架构的软件设计(Architecture-Based Software Design, ABSD)方法是架构驱动的方法，该方法是一个（）的方法。",
@@ -2693,7 +2693,7 @@
     },
     {
       "contentKey": "past-2021-autumn-45",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件系统的架构通过ABSD方法得到细化，直到能产生（）。",
@@ -2739,7 +2739,7 @@
     },
     {
       "contentKey": "past-2021-autumn-47",
-      "kpSlug": null,
+      "kpSlug": "kp-407",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "（）描述了在开发环境中软件的静态组织结构。",
@@ -2785,7 +2785,7 @@
     },
     {
       "contentKey": "past-2021-autumn-49",
-      "kpSlug": null,
+      "kpSlug": "kp-604",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "特定领域软件架构(Domain Specific Software Architecture, DSSA)是指特定应用领域中为一组应用提供组织结构参考的标准软件架构。从功能覆盖的范围角度，（）定义了一个特定的系统族，包含整个系统族内的多个系统，可作为该领域系统的可行解决方案的一个通用软件架构。",
@@ -2900,7 +2900,7 @@
     },
     {
       "contentKey": "past-2021-autumn-54",
-      "kpSlug": null,
+      "kpSlug": "kp-310",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "性能是指系统的响应能力，即经过多长时间才能对某个事件做出响应，或者在某段时间内系统所能处理的事件的（）。",
@@ -3544,7 +3544,7 @@
     },
     {
       "contentKey": "past-2022-autumn-10",
-      "kpSlug": null,
+      "kpSlug": "kp-106",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "GPU目前已广泛应用于各行各业，GPU中集成了同时运行在GHz的频率上的成千上万个core，可以并行处理大量数据。最新的GPU峰值性能可高达( )以上。",
@@ -3705,7 +3705,7 @@
     },
     {
       "contentKey": "past-2022-autumn-24",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "信息建模方法是从数据的角度对现实世界建立模型，模型是现实系统的一个抽象，信息建模方法的基本工具是( )",
@@ -4303,7 +4303,7 @@
     },
     {
       "contentKey": "past-2022-autumn-69",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "计算机产生的随机数大体上能在(0,1)区间内均匀分布。假设某初等函数f(x)在(0,1)区间内取值也在(0,1)区间内，如果由计算机产生的大量的(M个)随机数对(r1,r2)中，符合r2≤f(r1)条件的有N个，则N/M可作为( )的近似计算结果。",
@@ -4372,7 +4372,7 @@
     },
     {
       "contentKey": "past-2023-autumn-3",
-      "kpSlug": null,
+      "kpSlug": "kp-505",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "关于星型拓扑结构，下列说法正确的是（ ）。",
@@ -4625,7 +4625,7 @@
     },
     {
       "contentKey": "past-2023-autumn-14",
-      "kpSlug": null,
+      "kpSlug": "kp-409",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件生存周期各个阶段活动的产物经审批后即可称之为（ ）。",
@@ -4740,7 +4740,7 @@
     },
     {
       "contentKey": "past-2023-autumn-20",
-      "kpSlug": null,
+      "kpSlug": "kp-305",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "下列属于软件架构静态分析方法的是（ ）。",
@@ -4924,7 +4924,7 @@
     },
     {
       "contentKey": "past-2023-autumn-28",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在业务流程分析中，（ ）是一种从流程的角度出发描述和分析复杂系统的模型工具，适用于多种系统的图形化、数学化建模工具。",
@@ -5039,7 +5039,7 @@
     },
     {
       "contentKey": "past-2023-autumn-33",
-      "kpSlug": null,
+      "kpSlug": "kp-315",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "M2M涉及若干重要的技术部分，分别是（ ）（第1空），其中（ ）（第2空）对获得的数据进行加工分析，提供决策依据。（第2空）",
@@ -5085,7 +5085,7 @@
     },
     {
       "contentKey": "past-2023-autumn-35",
-      "kpSlug": null,
+      "kpSlug": "kp-604",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "关于 DSSA（特定领域软件架构）说法正确的是（ ）。",
@@ -5108,7 +5108,7 @@
     },
     {
       "contentKey": "past-2023-autumn-36",
-      "kpSlug": null,
+      "kpSlug": "kp-411",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "根据 DO-178 标准，软件生命周期过程包括（ ）。",
@@ -5223,7 +5223,7 @@
     },
     {
       "contentKey": "past-2023-autumn-41",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在ABSD（基于架构的软件开发）方法中，顶层被分解为（ ）（第1空），ABSD 体系结构需求一般来自3个方面，分别是系统的质量目标、系统的商业目标和（ ）（第2空）。（第1空）",
@@ -5246,7 +5246,7 @@
     },
     {
       "contentKey": "past-2023-autumn-42",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在ABSD（基于架构的软件开发）方法中，顶层被分解为（ ）（第1空），ABSD 体系结构需求一般来自3个方面，分别是系统的质量目标、系统的商业目标和（ ）（第2空）。（第2空）",
@@ -5361,7 +5361,7 @@
     },
     {
       "contentKey": "past-2023-autumn-48",
-      "kpSlug": null,
+      "kpSlug": "kp-305",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在SAAM（软件架构分析方法）中，主要的输入文档包括问题描述、（ ）和架构描述文档。",
@@ -5384,7 +5384,7 @@
     },
     {
       "contentKey": "past-2023-autumn-49",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "ABSD 模型把整个基于体系结构的软件过程划分为体系结构需求、设计、文档化、复审、实现和（ ）6个子过程。",
@@ -5430,7 +5430,7 @@
     },
     {
       "contentKey": "past-2023-autumn-51",
-      "kpSlug": null,
+      "kpSlug": "kp-604",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在 DSSA 中，领域分析阶段获得的主要成果是（ ）（第1空），在领域设计阶段获得的是（ ）（第2空）。（第2空）",
@@ -6028,7 +6028,7 @@
     },
     {
       "contentKey": "past-2024-autumn-2",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在0到1000之间有（ ）个整数恰好有一位数字是5。",
@@ -6419,7 +6419,7 @@
     },
     {
       "contentKey": "past-2024-autumn-20",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "有100人，其中会打篮球的有45人，会打乒乓球的有53人，会踢足球的有55人，既会打篮球也会打乒乓球的有28人，既会打篮球也会踢足球的有32人，既会打乒乓球也会踢足球的有35人，三种球都会的有20人，那么三种球都不会的有（ ）人。",
@@ -6557,7 +6557,7 @@
     },
     {
       "contentKey": "past-2024-autumn-27",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "有两个关系R（a，b，c）和S（b，c，d），将R和S进行自然连接，得到的结果包含（ ）列。",
@@ -6580,7 +6580,7 @@
     },
     {
       "contentKey": "past-2024-autumn-28",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "关系操作中，操作的对象和结果都是（ ）。",
@@ -6741,7 +6741,7 @@
     },
     {
       "contentKey": "past-2024-autumn-35",
-      "kpSlug": null,
+      "kpSlug": "kp-410",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "复用的基本过程主要包括三个阶段：（ ）、管理可复用资产，以及使用可复用资产。",
@@ -7339,7 +7339,7 @@
     },
     {
       "contentKey": "past-2024-autumn-61",
-      "kpSlug": null,
+      "kpSlug": "kp-604",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "下面关于DSSA（Domain Specific Software Architecture）说法正确的是（ ）。",
@@ -7385,7 +7385,7 @@
     },
     {
       "contentKey": "past-2024-autumn-63",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以下关于数据流图的说法错误的是（ ）。",
@@ -7615,7 +7615,7 @@
     },
     {
       "contentKey": "past-2024-spring-7",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "EAI建立一个统一的标准基础平台，将流程、软件、标准和硬件一起整合起来，从下到上提供4个层次的服务为()。",
@@ -7661,7 +7661,7 @@
     },
     {
       "contentKey": "past-2024-spring-9",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "若X和Y均是某线性规划问题的最优解，则λX+μY一定也是最优解的条件是()。",
@@ -7707,7 +7707,7 @@
     },
     {
       "contentKey": "past-2024-spring-11",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "若关系R有m个元组，关系S有n个元组，则R和S的笛卡尔积有()个元组。",
@@ -7730,7 +7730,7 @@
     },
     {
       "contentKey": "past-2024-spring-12",
-      "kpSlug": null,
+      "kpSlug": "kp-601",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "大部分嵌入式系统具有实时性的特点，其体系结构典型概括起来可归纳为以下哪两种模型()。",
@@ -8075,7 +8075,7 @@
     },
     {
       "contentKey": "past-2024-spring-28",
-      "kpSlug": null,
+      "kpSlug": "kp-306",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "三层C/S结构与两层C/S结构比较，增加了应用服务器，此时，整个应用逻辑驻留在应用服务器上，而()驻留在客户机上。",
@@ -8098,7 +8098,7 @@
     },
     {
       "contentKey": "past-2024-spring-29",
-      "kpSlug": null,
+      "kpSlug": "kp-604",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在特定应用领域软件体系结构的设计中，()阶段的主要目标是获得领域模型。",
@@ -8213,7 +8213,7 @@
     },
     {
       "contentKey": "past-2024-spring-34",
-      "kpSlug": null,
+      "kpSlug": "kp-103",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以太网中，数据的传输使用()",
@@ -8236,7 +8236,7 @@
     },
     {
       "contentKey": "past-2024-spring-35",
-      "kpSlug": null,
+      "kpSlug": "kp-602",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以3kHz的频率对某连续时间信号进行采样处理，为了无失真地恢复该连续信号，该连续信号的最高频率可以为()",
@@ -8328,7 +8328,7 @@
     },
     {
       "contentKey": "past-2024-spring-39",
-      "kpSlug": null,
+      "kpSlug": "kp-103",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "二层交换机工作在()。",
@@ -8420,7 +8420,7 @@
     },
     {
       "contentKey": "past-2024-spring-43",
-      "kpSlug": null,
+      "kpSlug": "kp-402",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以下不是创建型模式的是()",
@@ -8443,7 +8443,7 @@
     },
     {
       "contentKey": "past-2024-spring-44",
-      "kpSlug": null,
+      "kpSlug": "kp-314",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "体系结构演化包含六个步骤，按顺序分别()。",
@@ -8535,7 +8535,7 @@
     },
     {
       "contentKey": "past-2024-spring-48",
-      "kpSlug": null,
+      "kpSlug": "kp-307",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "以下关于事件和事件驱动的描述中，()是不正确的。",
@@ -8558,7 +8558,7 @@
     },
     {
       "contentKey": "past-2024-spring-49",
-      "kpSlug": null,
+      "kpSlug": "kp-605",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "UDDI是()Web Service的技术，是Web Service协议栈的重要组成部分。",
@@ -8650,7 +8650,7 @@
     },
     {
       "contentKey": "past-2024-spring-53",
-      "kpSlug": null,
+      "kpSlug": "kp-310",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "性能是指(53)，可通过(54)提高系统的性能。（本题作答第（53）空）",
@@ -8673,7 +8673,7 @@
     },
     {
       "contentKey": "past-2024-spring-54",
-      "kpSlug": null,
+      "kpSlug": "kp-310",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "性能是指(53)，可通过(54)提高系统的性能。（本题作答第（54）空）",
@@ -8742,7 +8742,7 @@
     },
     {
       "contentKey": "past-2024-spring-57",
-      "kpSlug": null,
+      "kpSlug": "kp-304",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件系统在异常情况（如非法的用户操作、相关的软硬件系统发生故障等）下仍然能正常运行的能力称为()",
@@ -8765,7 +8765,7 @@
     },
     {
       "contentKey": "past-2024-spring-58",
-      "kpSlug": null,
+      "kpSlug": "kp-407",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "体系结构在考虑时，需要从不同的()来观察体系结构的描述，这就需要软件设计师考虑体系结构的不同的属性。",
@@ -9340,7 +9340,7 @@
     },
     {
       "contentKey": "past-2025-autumn-10",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在结构化分析方法中，用（27）表示功能模型，用（28）表示行为模型。\n\n（第27空）:",
@@ -9478,7 +9478,7 @@
     },
     {
       "contentKey": "past-2025-autumn-16",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "某公司采用基于架构的软件设计（ABSD）方法。ABSD方法有三个基础，分别是对系统进行功能分解、采用（）实现质量属性和商业需求、采用软件模板设计软件结构。",
@@ -9570,7 +9570,7 @@
     },
     {
       "contentKey": "past-2025-autumn-21",
-      "kpSlug": null,
+      "kpSlug": "kp-306",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在客户机/服务器系统开发中，采用（）时，应将数据层和数据处理层放置于服务器，应用逻辑层、表示逻辑层和表示层放置于客户机。",
@@ -9662,7 +9662,7 @@
     },
     {
       "contentKey": "past-2025-autumn-25",
-      "kpSlug": null,
+      "kpSlug": "kp-506",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "企业信息资源集成管理的前提是对企业（ ）的集成，其核心是对企业（ ）的集成。（本题按第一空作答）",
@@ -10053,7 +10053,7 @@
     },
     {
       "contentKey": "past-2025-autumn-43",
-      "kpSlug": null,
+      "kpSlug": "kp-106",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "GPU目前已广泛应用于各行各业，最新的GPU峰值性能可高达（）以上。",
@@ -10444,7 +10444,7 @@
     },
     {
       "contentKey": "past-2025-autumn-60",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "对实际应用问题建立了数学模型后，一般还需要对该模型进行检验。检验模型的做法有多种，但一般不会（）。",
@@ -10490,7 +10490,7 @@
     },
     {
       "contentKey": "past-2025-autumn-62",
-      "kpSlug": null,
+      "kpSlug": "kp-201",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "给出关系R(U,F)，U={A,B,C,D,E}，F={A→BC, B→D, D→E}。以下关于F说法正确的是（）。",
@@ -10651,7 +10651,7 @@
     },
     {
       "contentKey": "past-2025-autumn-69",
-      "kpSlug": "kp-301",
+      "kpSlug": "kp-603",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "基于软件架构的设计（ABSD）强调由商业、质量和功能需求的组合驱动软件架构设计。它强调采用（）来描述软件架构，采用（）来描述需求。（本题按第一空作答）",
@@ -10697,7 +10697,7 @@
     },
     {
       "contentKey": "past-2025-spring-1",
-      "kpSlug": null,
+      "kpSlug": "kp-103",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "调制解调技术主要用于解决以下哪种信号传输问题?",
@@ -10720,7 +10720,7 @@
     },
     {
       "contentKey": "past-2025-spring-2",
-      "kpSlug": null,
+      "kpSlug": "kp-401",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "CMMI 有阶段式和连续式两个不同划分方式,其中阶段式共分为 () 个阶段",
@@ -10766,7 +10766,7 @@
     },
     {
       "contentKey": "past-2025-spring-4",
-      "kpSlug": null,
+      "kpSlug": "kp-103",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "要想实现半双工通讯,通信双方至少需要 ()",
@@ -10835,7 +10835,7 @@
     },
     {
       "contentKey": "past-2025-spring-8",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "数据流图中 () 描述了输入数据流到输出数据流之间的变换,也就是输入数据流经过什么处理后变成了输出数据流。",
@@ -11203,7 +11203,7 @@
     },
     {
       "contentKey": "past-2025-spring-30",
-      "kpSlug": null,
+      "kpSlug": "kp-405",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "在数据流图中,描述数据流可以产生 b 数据和 c 数据,但是不能同时产生 b 和 c 数据的是 () 符号",
@@ -11295,7 +11295,7 @@
     },
     {
       "contentKey": "past-2025-spring-40",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "总共有 100 个人,其中,27 个人会 Java,35 个人会 C 语言,42 个人会 Python,10 个人既会 Java 又会 C 语言,15 个人既会 C 又会 Python,12 个人既会 Java 又会 Python,5 个人三门语言都会,那么 () 个人什么都不会。",
@@ -11916,7 +11916,7 @@
     },
     {
       "contentKey": "past-2025-spring-67",
-      "kpSlug": null,
+      "kpSlug": "kp-501",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "当前系统中有 5 个对象,每个对象有 2 种不同的取值,如果要把这 5 个对象的所有取值都组合一遍,一共有 () 组合?",

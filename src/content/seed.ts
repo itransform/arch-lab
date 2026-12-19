@@ -293,6 +293,12 @@ export function seedContent(
       );
     }
 
+    // 归类变更后同步历史:记忆卡kp跟随题目(排期不变),掌握度按attempts重算(幂等)
+    db.prepare(`UPDATE review_cards SET kp_id=(SELECT kp_id FROM questions WHERE questions.id=review_cards.question_id) WHERE question_id IS NOT NULL`).run();
+    db.prepare(`DELETE FROM kp_mastery`).run();
+    db.prepare(`INSERT INTO kp_mastery(user_id,kp_id,mastery,attempts,correct,last_verified_at)
+      SELECT a.user_id,q.kp_id,(SUM(a.correct)+1.0)/(COUNT(*)+2.0),COUNT(*),SUM(a.correct),MAX(a.created_at)
+      FROM attempts a JOIN questions q ON q.id=a.question_id WHERE q.kp_id IS NOT NULL GROUP BY a.user_id,q.kp_id`).run();
     const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
     return {
       domains: count('SELECT COUNT(*) AS n FROM knowledge_domains'),
