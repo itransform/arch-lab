@@ -32,7 +32,7 @@
 - variant-502-2-v2 kp=kp-502 status=pending stem=死锁四个必要条件不包括？ 后续:批1逐题核验,核验重点为「死锁四个必要条件不包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-502-3-v2 kp=kp-502 status=pending stem=银行家算法属于哪类死锁处理策略？ 后续:批1逐题核验,核验重点为「银行家算法属于哪类死锁处理策略」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-502-4-v2 kp=kp-502 status=pending stem=资源分配图出现环时，下列说法正确的是？ 后续:批1逐题核验,核验重点为「资源分配图出现环时，下列说法正确的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-502-5-v2 kp=kp-502 status=pending stem=防止优先级调度饥饿的常用方法是？ 后续:批1逐题核验,核验重点为「防止优先级调度饥饿的常用方法是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+- variant-502-5-v3 kp=kp-502 status=pending stem=系统必须保留优先级调度，且高优先级进程仍应优先获得 CPU。为避免低优先级进程无限期等待，应采用哪种机制？ 后续:批1修订题待Codex复验,核验题干保留优先级约束下先来先服务是否已被排除、老化机制是否唯一成立,复验通过才放行,未通过保持pending(替代旧版variant-502-5-v2,旧题retired保留历史)
 - variant-502-6-v2 kp=kp-502 status=pending stem=时间片轮转中时间片过小的主要问题是？ 后续:批1逐题核验,核验重点为「时间片轮转中时间片过小的主要问题是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-503-1-v2 kp=kp-503 status=pending stem=分页与分段的根本区别是？ 后续:批2逐题核验,核验重点为「分页与分段的根本区别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-503-2-v2-v3 kp=kp-503 status=pending stem=FIFO 页面置换、页框初始为空，访问串为 1 2 3 4 1 2 5 1 2 3 4 5。3 个页框与 4 个页框的缺 后续:批2逐题核验,核验重点为「FIFO 页面置换、页框初始为空，访问串为 1 2 3 4 1 2 5 1 2 」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
@@ -45,7 +45,7 @@
 - variant-504-3-v2 kp=kp-504 status=pending stem=HTTPS 默认端口与 HTTP 默认端口分别是？ 后续:批1逐题核验,核验重点为「HTTPS 默认端口与 HTTP 默认端口分别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-504-4-v2 kp=kp-504 status=pending stem=DNS 中把一个域名指向另一个域名作为别名的记录类型是？ 后续:批1逐题核验,核验重点为「DNS 中把一个域名指向另一个域名作为别名的记录类型是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-504-5-v2 kp=kp-504 status=pending stem=TCP 实际发送窗口由什么决定？ 后续:批1逐题核验,核验重点为「TCP 实际发送窗口由什么决定」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-504-6-v2 kp=kp-504 status=pending stem=下列关于HTTP协议无状态特性的描述，正确的是？ 后续:批1逐题核验,核验重点为「下列关于HTTP协议无状态特性的描述，正确的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+- variant-504-6-v3 kp=kp-504 status=pending stem=下列关于 HTTP 协议无状态特性的描述，正确的是？ 后续:批1修订题待Codex复验,核验四项等长后是否仍须理解无状态语义才能区分服务器存储/连接复用/应用层会话三类误读,复验通过才放行,未通过保持pending(替代旧版variant-504-6-v2,旧题retired保留历史)
 - variant-505-1 kp=kp-505 status=pending stem=/26 子网可用主机数为？ 后续:批2逐题核验,核验重点为「/26 子网可用主机数为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-505-2 kp=kp-505 status=pending stem=RIP 与 OSPF 的区别是？ 后续:批2逐题核验,核验重点为「RIP 与 OSPF 的区别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-505-3 kp=kp-505 status=pending stem=VLAN 的主要作用是？ 后续:批2逐题核验,核验重点为「VLAN 的主要作用是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
@@ -88,12 +88,12 @@
 - variant-605-4-v2 kp=kp-605 status=pending stem=分布式事务最终一致常用？ 后续:批2逐题核验,核验重点为「分布式事务最终一致常用」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-605-5-v2 kp=kp-605 status=pending stem=服务熔断的作用是？ 后续:批2逐题核验,核验重点为「服务熔断的作用是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-605-6-v2 kp=kp-605 status=pending stem=分布式单体指？ 后续:批2逐题核验,核验重点为「分布式单体指」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-606-1 kp=kp-606 status=pending stem=TOGAF 核心方法是？ 后续:批1逐题核验,核验重点为「TOGAF 核心方法是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+- variant-606-1-v2 kp=kp-606 status=pending stem=下列哪一项是 TOGAF 组织企业架构开发的核心方法？ 后续:批1修订题待Codex复验,核验ADM与内容框架/企业连续体/能力框架同类组件间是否可凭职责区分,复验通过才放行,未通过保持pending(替代旧版variant-606-1,旧题retired保留历史)
 - variant-606-2 kp=kp-606 status=pending stem=TOGAF 四类架构不包括？ 后续:批1逐题核验,核验重点为「TOGAF 四类架构不包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-606-3 kp=kp-606 status=pending stem=ADM 中贯穿始终的是？ 后续:批1逐题核验,核验重点为「ADM 中贯穿始终的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+- variant-606-3-v2 kp=kp-606 status=pending stem=ADM 各阶段均可回流、贯穿始终的中心活动是？ 后续:批1修订题待Codex复验,核验需求管理居中与愿景/迁移/治理三阶段位置之辨是否成立,复验通过才放行,未通过保持pending(替代旧版variant-606-3,旧题retired保留历史)
 - variant-606-4 kp=kp-606 status=pending stem=ADM 第一阶段（初步后）是？ 后续:批1逐题核验,核验重点为「ADM 第一阶段（初步后）是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-606-5 kp=kp-606 status=pending stem=技术架构描述的是？ 后续:批1逐题核验,核验重点为「技术架构描述的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-606-6 kp=kp-606 status=pending stem=企业连续体的作用是？ 后续:批1逐题核验,核验重点为「企业连续体的作用是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+- variant-606-6-v2 kp=kp-606 status=pending stem=企业连续体在 TOGAF 中的主要作用是？ 后续:批1修订题待Codex复验,核验资产分类复用与治理合规/变更影响/迁移规划四类架构资产管理概念是否可区分,复验通过才放行,未通过保持pending(替代旧版variant-606-6,旧题retired保留历史)
 
 ## 未归类28(16 approved 只待分类 + 12 disputed 与隔离组重合)
 - past-2020-autumn-31 kp=无 status=approved stem=软件设计包括四个既独立又相互联系的活动：（ ）、软件结构设计、人机界面设计和过程设计。 说明:候选方向:软件工程/软件设计四活动之数据设计(四活动连题第1空,空缺为数据设计);待归类原因:现有考点中无"软件设计活动"对应细目,须由Codex定归入软件设计类考点或新建细目;已approved可练,只待分类,不改审核状态
