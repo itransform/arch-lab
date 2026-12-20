@@ -8006,23 +8006,23 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-606-1-v2",
+      "contentKey": "variant-606-1-v3",
       "kpSlug": "kp-606",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "下列哪一项是 TOGAF 组织企业架构开发的核心方法？",
       "options": [
-        "架构内容元模型框架",
-        "ADM架构开发方法",
-        "企业连续体分类框架",
-        "架构能力成熟度框架"
+        "架构内容框架",
+        "架构开发方法",
+        "企业连续体",
+        "架构能力框架"
       ],
       "answer": [
         "B"
       ],
-      "explanation": "考点：TOGAF 核心方法。原理：ADM（Architecture Development Method，架构开发方法）是 TOGAF 的核心，以循环迭代的阶段活动组织企业架构的开发与演进，其余组件都围绕它配合使用。为什么错：A 架构内容框架规定架构工件与元模型的构成，回答“产出什么”，不是开发过程本身；C 企业连续体把架构资产按通用到专用分类沉淀，回答“资产如何组织复用”，不组织开发活动；D 架构能力框架描述企业建立架构职能所需的组织、流程与技能，回答“谁来做、凭什么做”，不是开发方法。易混：ADM 管开发过程，内容框架管工件，连续体管资产，能力框架管职能。记忆点：TOGAF 核心是 ADM。",
+      "explanation": "考点：TOGAF 核心方法。原理：B 架构开发方法即 ADM（Architecture Development Method），是 TOGAF 组织企业架构开发与演进的核心方法，以初步阶段、阶段 A 至 H 与需求管理构成循环迭代过程，其余组件围绕它配合。为什么错：A 架构内容框架（Architecture Content Framework）规定架构工件、交付物与内容元模型的构成，回答“产出什么”，不组织开发过程；C 企业连续体（Enterprise Continuum）把架构资产按通用到组织专用分类沉淀，回答“资产如何组织复用”，不组织开发活动；D 架构能力框架（Architecture Capability Framework）描述企业建立架构职能所需的组织、流程、技能与治理，回答“谁来做、凭什么做”，不是开发方法本身，也不等同于成熟度评估。易混：ADM 管开发过程，内容框架管工件，连续体管资产，能力框架管职能。记忆点：TOGAF 核心是 ADM。术语出处：TOGAF 9.1 ADM 与架构能力框架章节（The Open Group）。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-1",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-1；版本隔离:替代旧版variant-606-1-v2；术语出处:TOGAF 9.1 Architecture Development Method/Architecture Content Framework/Enterprise Continuum/Architecture Capability Framework",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
@@ -8052,23 +8052,23 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-606-3-v2",
+      "contentKey": "variant-606-3-v3",
       "kpSlug": "kp-606",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "ADM 各阶段均可回流、贯穿始终的中心活动是？",
       "options": [
-        "架构愿景制定",
-        "迁移规划编制",
-        "需求变更管理",
-        "实施治理监督"
+        "架构愿景",
+        "迁移规划",
+        "需求管理",
+        "实施治理"
       ],
       "answer": [
         "C"
       ],
-      "explanation": "考点：ADM 需求管理。原理：需求管理位于 ADM 环形图的中心，各阶段产生与变更的需求都要回流到中心统一跟踪，需求变更须评估对业务、数据、应用、技术各层架构的影响后再决定是否调整。为什么错：A 架构愿景是阶段 A 的工作，确定范围、干系人与目标，只在启动时集中进行；B 迁移规划是阶段 F 的工作，安排从基线到目标架构的过渡项目，位置在环的后段；D 实施治理是阶段 G 的工作，监督实施项目是否符合架构，同样是环上的一个阶段而非中心。易混：愿景、迁移、治理都是环上阶段，需求管理才是中心。记忆点：ADM 图中心是需求管理。",
+      "explanation": "考点：ADM 需求管理。原理：C 需求管理（Requirements Management）位于 ADM 环形图中心，是贯穿各阶段的动态过程：各阶段识别出的架构需求在此记录、基线化并跨阶段跟踪，需求变更也要经此记录优先级、评估对各层架构的影响，再回流相关阶段处理，变更只是其中一部分而非全部。为什么错：A 架构愿景（Architecture Vision）是阶段 A，确定范围、干系人与目标愿景；B 迁移规划（Migration Planning）是阶段 F，安排基线到目标架构的过渡项目；D 实施治理（Implementation Governance）是阶段 G，监督实施项目符合架构。三者都是环上的单个阶段，不承担跨阶段需求的识别、记录、跟踪与变更管理。易混：愿景、迁移、治理在环上，需求管理在中心。记忆点：ADM 图中心是需求管理。术语出处：TOGAF 9.1 ADM Architecture Requirements Management，https://coe.qualiware.com/resources/togaf/9-1/part2-adm/adm-architecture-requirements-management/",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-3",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-3；版本隔离:替代旧版variant-606-3-v2；术语出处:TOGAF 9.1 ADM Architecture Requirements Management https://coe.qualiware.com/resources/togaf/9-1/part2-adm/adm-architecture-requirements-management/",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,

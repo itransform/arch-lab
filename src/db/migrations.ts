@@ -675,4 +675,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'retire-batch1-fix5-old-keys',
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('variant-502-5-v2','variant-504-6-v2','variant-606-1','variant-606-3','variant-606-6'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-502-5-v2','variant-504-6-v2','variant-606-1','variant-606-3','variant-606-6');`,
   },
+  {
+    version: 19,
+    name: 'retire-batch1-fix2-old-keys',
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('variant-606-1-v2','variant-606-3-v2'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-606-1-v2','variant-606-3-v2');`,
+  },
 ];

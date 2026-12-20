@@ -13,8 +13,8 @@ import {
 const MAP: Record<string, string> = {
   'variant-502-5-v2': 'variant-502-5-v3',
   'variant-504-6-v2': 'variant-504-6-v3',
-  'variant-606-1': 'variant-606-1-v2',
-  'variant-606-3': 'variant-606-3-v2',
+  'variant-606-1-v2': 'variant-606-1-v3',
+  'variant-606-3-v2': 'variant-606-3-v3',
   'variant-606-6': 'variant-606-6-v2',
 };
 const OLD_KEYS = Object.keys(MAP);
@@ -53,6 +53,19 @@ describe('批1修订5道 内容包', () => {
     for (const key of KEEP13) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
     // 502-5 题干须限定保留优先级调度，排除先来先服务双解
     expect(byKey.get('variant-502-5-v3').stem).toContain('保留优先级调度');
+    // 606-1/606-3 二次修订：官方术语与逐项解析一致，不靠凑字数
+    const q6061 = byKey.get('variant-606-1-v3');
+    expect(q6061.options).toEqual(['架构内容框架', '架构开发方法', '企业连续体', '架构能力框架']);
+    expect(q6061.answer).toEqual(['B']);
+    expect(q6061.explanation).toContain('Architecture Capability Framework');
+    expect(q6061.explanation).not.toContain('成熟度框架');
+    const q6063 = byKey.get('variant-606-3-v3');
+    expect(q6063.options).toEqual(['架构愿景', '迁移规划', '需求管理', '实施治理']);
+    expect(q6063.answer).toEqual(['C']);
+    expect(q6063.explanation).toContain('Requirements Management');
+    expect(q6063.explanation).toContain('识别');
+    expect(q6063.explanation).toContain('跨阶段跟踪');
+    expect(q6063.options).not.toContain('需求变更管理');
   });
 });
 
@@ -84,8 +97,8 @@ describe('批1修订5道 v18迁移与真实入口', () => {
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key IN (${OLD_KEYS.map(() => '?').join(',')}) AND review_status='approved' AND retired=0`).get(...OLD_KEYS) as any).c,
     ).toBe(5);
 
-    db.prepare(`DELETE FROM schema_migrations WHERE version=18`).run();
-    expect(runMigrations(db)).toEqual([18]);
+    db.prepare(`DELETE FROM schema_migrations WHERE version IN (18,19)`).run();
+    expect(runMigrations(db)).toEqual([18, 19]);
     expect(runMigrations(db)).toEqual([]);
     seedContent(db);
     seedContent(db);
@@ -146,8 +159,8 @@ describe('批1修订5道 v18迁移与真实入口', () => {
     insert('variant-606-6', 'rejected', 0);
     insert('variant-502-5-v2', 'disputed', 0);
 
-    db.prepare(`DELETE FROM schema_migrations WHERE version=18`).run();
-    expect(runMigrations(db)).toEqual([18]);
+    db.prepare(`DELETE FROM schema_migrations WHERE version IN (18,19)`).run();
+    expect(runMigrations(db)).toEqual([18, 19]);
 
     const get = (key: string) =>
       db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;

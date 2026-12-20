@@ -88,9 +88,9 @@
 - variant-605-4-v2 kp=kp-605 status=pending stem=分布式事务最终一致常用？ 后续:批2逐题核验,核验重点为「分布式事务最终一致常用」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-605-5-v2 kp=kp-605 status=pending stem=服务熔断的作用是？ 后续:批2逐题核验,核验重点为「服务熔断的作用是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-605-6-v2 kp=kp-605 status=pending stem=分布式单体指？ 后续:批2逐题核验,核验重点为「分布式单体指」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-606-1-v2 kp=kp-606 status=pending stem=下列哪一项是 TOGAF 组织企业架构开发的核心方法？ 后续:批1修订题待Codex复验,核验ADM与内容框架/企业连续体/能力框架同类组件间是否可凭职责区分,复验通过才放行,未通过保持pending(替代旧版variant-606-1,旧题retired保留历史)
+- variant-606-1-v3 kp=kp-606 status=pending stem=下列哪一项是 TOGAF 组织企业架构开发的核心方法？ 后续:批1二次修订题待Codex复验,核验四项官方术语架构内容框架/架构开发方法(ADM)/企业连续体/架构能力框架与逐项解析是否一致且B唯一正确,复验通过才放行,未通过保持pending(替代旧版variant-606-1-v2,旧题retired保留历史)
 - variant-606-2 kp=kp-606 status=pending stem=TOGAF 四类架构不包括？ 后续:批1逐题核验,核验重点为「TOGAF 四类架构不包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-606-3-v2 kp=kp-606 status=pending stem=ADM 各阶段均可回流、贯穿始终的中心活动是？ 后续:批1修订题待Codex复验,核验需求管理居中与愿景/迁移/治理三阶段位置之辨是否成立,复验通过才放行,未通过保持pending(替代旧版variant-606-3,旧题retired保留历史)
+- variant-606-3-v3 kp=kp-606 status=pending stem=ADM 各阶段均可回流、贯穿始终的中心活动是？ 后续:批1二次修订题待Codex复验,核验C需求管理(Requirements Management)覆盖识别/记录/跨阶段跟踪/变更且与架构愿景/迁移规划/实施治理三阶段可区分,复验通过才放行,未通过保持pending(替代旧版variant-606-3-v2,旧题retired保留历史)
 - variant-606-4 kp=kp-606 status=pending stem=ADM 第一阶段（初步后）是？ 后续:批1逐题核验,核验重点为「ADM 第一阶段（初步后）是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-606-5 kp=kp-606 status=pending stem=技术架构描述的是？ 后续:批1逐题核验,核验重点为「技术架构描述的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-606-6-v2 kp=kp-606 status=pending stem=企业连续体在 TOGAF 中的主要作用是？ 后续:批1修订题待Codex复验,核验资产分类复用与治理合规/变更影响/迁移规划四类架构资产管理概念是否可区分,复验通过才放行,未通过保持pending(替代旧版variant-606-6,旧题retired保留历史)
