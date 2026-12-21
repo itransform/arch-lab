@@ -944,6 +944,7 @@ virtual: boolean;
 /**
 * 真题卷列表：显式 papers + 已导入真题按年份/上下半年自动组卷（虚拟卷）。
 * 只统计 approved 且未停用（retired=0）题，与 paperDetail 下发口径一致；无数据时返回空列表（前端空状态）。
+* 虚拟卷 id 中 any 表示未标场次（exam_session IS NULL），不是全年卷，详情只含未标场次题。
 */
 export function listPapers(db: Db): PaperSummary[] {
 const explicit = db
@@ -1010,7 +1011,7 @@ rows = db
 `${select}
 WHERE q.provenance = 'past_exam' AND q.review_status = 'approved' AND q.retired = 0
 AND q.exam_year = @year AND q.subject = @subject
-AND (@session = 'any' OR q.exam_session = @session)
+AND ((@session = 'any' AND q.exam_session IS NULL) OR q.exam_session = @session)
 AND q.id NOT IN (SELECT question_id FROM paper_questions)
 ORDER BY q.id`,
 )
