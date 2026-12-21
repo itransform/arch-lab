@@ -49,28 +49,13 @@ function addAttempt(
 }
 
 describe('停用题不计入当前统计，历史保留', () => {
+  // createApp 会灌入完整种子题库（content/*.json），本例先采基线再插夹具，
+  // 全部全局计数只断言差量：新增 1 道 live 应 +1，retired/pending/disputed 应 +0。
+  // 其余用例不建 app、不触发 seed，是隔离空库夹具，用户维度计数可直接断言。
   it('summary/domains/listPapers/errorCategory/prediction 与可练口径一致', async () => {
     const db = openDatabase(':memory:');
     try {
       const user = createUser(db, { username: 'learner', password: 'password-1', role: 'admin' });
-      addDomainKp(db, 1);
-      const past = { kpId: 1, provenance: 'past_exam', examYear: 2024, examSession: 'autumn' };
-      const live = addQuestion(db, { stem: 'Q1 live', status: 'approved', retired: 0, ...past });
-      const retiredApproved = addQuestion(db, { stem: 'Q2 retired-approved', status: 'approved', retired: 1, ...past });
-      const pending = addQuestion(db, { stem: 'Q3 pending', status: 'pending', retired: 0, ...past });
-      const retiredDisputed = addQuestion(db, { stem: 'Q4 retired-disputed', status: 'disputed', retired: 1, ...past });
-      addQuestion(db, { stem: 'Q5 retired-pending', status: 'pending', retired: 1, ...past });
-      addAttempt(db, user.id, live, 1);
-      addAttempt(db, user.id, retiredApproved, 0, '概念不清');
-      addAttempt(db, user.id, pending, 0, '概念不清');
-      addAttempt(db, user.id, retiredDisputed, 0, '概念不清');
-      db.prepare(
-        `INSERT INTO review_cards (user_id, question_id, kp_id, front, back, source, next_review_at)
-         VALUES (?, ?, 1, 'Q2题面', '答案A', 'wrong', datetime('now', '-1 hour'))`,
-      ).run(user.id, retiredApproved);
-      db.prepare('INSERT INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(user.id, retiredApproved);
-
-      // HTTP 入口：summary 与完整 dashboard、domains 与 quizOverview 域 total 同口径
       const app = createApp({
         db,
         config: { mode: 'local', host: '127.0.0.1', port: 8080, dbPath: ':memory:', cookieSecure: false },
@@ -82,17 +67,61 @@ describe('停用题不计入当前统计，历史保留', () => {
       });
       expect(login.status).toBe(200);
       const cookie = (login.headers.get('set-cookie') ?? '').match(/archlab_session=[^;]+/)?.[0] ?? '';
-      const summary = await (await app.request('/api/dashboard/summary', { headers: { cookie } })).json() as {
+      const fetchSummary = async () => (await app.request('/api/dashboard/summary', { headers: { cookie } })).json() as {
         approvedQuestions: number; attemptsTotal: number; reviewDue: number;
       };
-      expect(summary.approvedQuestions).toBe(1);
-      expect(summary.approvedQuestions).toBe(dashboard(db, user.id).approvedQuestions);
-      const domains = await (await app.request('/api/domains', { headers: { cookie } })).json() as {
-        domains: { slug: string; question_count: number }[];
+      const fetchDomains = async () => (await app.request('/api/domains', { headers: { cookie } })).json() as {
+        domains: { slug: string; point_count: number; question_count: number }[];
       };
-      expect(domains.domains).toHaveLength(1);
-      expect(domains.domains[0]).toMatchObject({ slug: 'd1', point_count: 1, question_count: 1 });
-      expect(domains.domains[0].question_count).toBe(quizOverview(db, user.id).domains[0].total);
+      const countRows = (table: string) =>
+        (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+      // 完整种子库基线（不写死种子数字，种子增减时差量断言仍成立）
+      const baseSummary = await fetchSummary();
+      const baseDomains = await fetchDomains();
+      const baseDomainCounts = new Map(baseDomains.domains.map((d) => [d.slug, d.question_count]));
+      const basePapers = new Map(listPapers(db).map((paper) => [paper.id, paper.questionCount]));
+      const baseQuestions = countRows('questions');
+      const baseAttempts = countRows('attempts');
+      expect(baseSummary.approvedQuestions).toBeGreaterThan(0);
+
+      const domainId = Number(db.prepare(
+        'INSERT INTO knowledge_domains (slug, name, sort_order) VALUES (?, ?, ?)',
+      ).run('retired-stats-domain', '停用统计夹具域', 999).lastInsertRowid);
+      const kpId = Number(db.prepare(
+        'INSERT INTO knowledge_points (domain_id, slug, name, sort_order) VALUES (?, ?, ?, 1)',
+      ).run(domainId, 'retired-stats-kp', '停用统计夹具考点').lastInsertRowid);
+      const past = { kpId, provenance: 'past_exam', examYear: 2024, examSession: 'autumn' };
+      const live = addQuestion(db, { stem: 'Q1 live', status: 'approved', retired: 0, ...past });
+      const retiredApproved = addQuestion(db, { stem: 'Q2 retired-approved', status: 'approved', retired: 1, ...past });
+      const pending = addQuestion(db, { stem: 'Q3 pending', status: 'pending', retired: 0, ...past });
+      const retiredDisputed = addQuestion(db, { stem: 'Q4 retired-disputed', status: 'disputed', retired: 1, ...past });
+      addQuestion(db, { stem: 'Q5 retired-pending', status: 'pending', retired: 1, ...past });
+      addAttempt(db, user.id, live, 1);
+      addAttempt(db, user.id, retiredApproved, 0, '概念不清');
+      addAttempt(db, user.id, pending, 0, '概念不清');
+      addAttempt(db, user.id, retiredDisputed, 0, '概念不清');
+      db.prepare(
+        `INSERT INTO review_cards (user_id, question_id, kp_id, front, back, source, next_review_at)
+         VALUES (?, ?, ?, 'Q2题面', '答案A', 'wrong', datetime('now', '-1 hour'))`,
+      ).run(user.id, retiredApproved, kpId);
+      db.prepare('INSERT INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(user.id, retiredApproved);
+
+      // HTTP 入口差量：5 道夹具只有 Q1 live 进可练集合，summary 只 +1，
+      // 且与完整 dashboard 同口径
+      const summary = await fetchSummary();
+      expect(summary.approvedQuestions).toBe(baseSummary.approvedQuestions + 1);
+      expect(summary.approvedQuestions).toBe(dashboard(db, user.id).approvedQuestions);
+      const domains = await fetchDomains();
+      expect(domains.domains).toHaveLength(baseDomains.domains.length + 1);
+      expect(domains.domains.find((d) => d.slug === 'retired-stats-domain'))
+        .toMatchObject({ point_count: 1, question_count: 1 });
+      for (const domain of domains.domains) {
+        if (domain.slug === 'retired-stats-domain') continue;
+        expect(domain.question_count).toBe(baseDomainCounts.get(domain.slug));
+      }
+      expect(quizOverview(db, user.id).domains.find((d) => d.slug === 'retired-stats-domain')?.total)
+        .toBe(1);
 
       // 错因分布与错题分组同源：最新答错全在停用/待审/存疑题上，应为 0
       const overview = quizOverview(db, user.id);
@@ -103,12 +132,19 @@ describe('停用题不计入当前统计，历史保留', () => {
       expect(stats.reduce((sum, s) => sum + s.count, 0))
         .toBe((overview.wrongGroups as { wrongCount: number }[]).reduce((sum, g) => sum + g.wrongCount, 0));
 
-      // 真题卷列表计数与详情下发一致
+      // 真题卷列表差量：夹具同属 2024 下半年综合虚拟卷，该卷只 +1（仅 Q1），
+      // 其余卷不变，且列表计数与详情下发一致
       const papers = listPapers(db);
-      expect(papers).toHaveLength(1);
-      expect(papers[0].questionCount).toBe(1);
-      expect(papers[0].questionCount)
-        .toBe(paperDetail(db, user.id, papers[0].id)?.questions.length);
+      expect(papers).toHaveLength(basePapers.size);
+      for (const paper of papers) {
+        const expected = (basePapers.get(paper.id) ?? 0)
+          + (paper.id === 'virtual-2024-autumn-comprehensive' ? 1 : 0);
+        expect(paper.questionCount).toBe(expected);
+      }
+      const targetPaper = papers.find((paper) => paper.id === 'virtual-2024-autumn-comprehensive');
+      expect(targetPaper).toBeDefined();
+      expect(targetPaper?.questionCount)
+        .toBe(paperDetail(db, user.id, targetPaper!.id)?.questions.length);
 
       // 预测样本与首答题源只计 live：distinct=1，首答正确率只看 Q1
       const prediction = predictScores(db, user.id);
@@ -127,8 +163,8 @@ describe('停用题不计入当前统计，历史保留', () => {
       expect(exported.attempts).toHaveLength(4);
       expect(exported.bookmarks).toEqual([{ stem: 'Q2 retired-approved' }]);
       expect(exported.reviewCards).toHaveLength(1);
-      expect((db.prepare('SELECT COUNT(*) AS n FROM questions').get() as { n: number }).n).toBe(5);
-      expect((db.prepare('SELECT COUNT(*) AS n FROM attempts').get() as { n: number }).n).toBe(4);
+      expect(countRows('questions')).toBe(baseQuestions + 5);
+      expect(countRows('attempts')).toBe(baseAttempts + 4);
     } finally {
       db.close();
     }
