@@ -488,7 +488,8 @@ export function setErrorCategory(db: Db, userId: number, questionId: number, cat
 export function errorCategoryStats(db: Db, userId: number): { category: string; count: number }[] {
   const rows = db.prepare(
     `SELECT COALESCE(a.error_category, '未分类') AS category, COUNT(DISTINCT a.question_id) AS count
-     FROM attempts a WHERE a.user_id = ? AND a.correct = 0
+     FROM attempts a JOIN questions q ON q.id = a.question_id
+     WHERE a.user_id = ? AND a.correct = 0 AND q.review_status = 'approved' AND q.retired = 0
        AND a.id = (SELECT MAX(a2.id) FROM attempts a2 WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
      GROUP BY category`,
   ).all(userId) as { category: string; count: number }[];

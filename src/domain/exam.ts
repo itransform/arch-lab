@@ -943,14 +943,16 @@ virtual: boolean;
 
 /**
 * 真题卷列表：显式 papers + 已导入真题按年份/上下半年自动组卷（虚拟卷）。
-* 只统计 approved 题；无数据时返回空列表（前端空状态）。
+* 只统计 approved 且未停用（retired=0）题，与 paperDetail 下发口径一致；无数据时返回空列表（前端空状态）。
 */
 export function listPapers(db: Db): PaperSummary[] {
 const explicit = db
 .prepare(
-`SELECT p.*, COUNT(pq.question_id) AS question_count
+`SELECT p.*, COUNT(q.id) AS question_count
 FROM papers p
 LEFT JOIN paper_questions pq ON pq.paper_id = p.id
+LEFT JOIN questions q ON q.id = pq.question_id
+AND q.review_status = 'approved' AND q.retired = 0
 GROUP BY p.id ORDER BY p.exam_year DESC, p.id DESC`,
 )
 .all() as Record<string, unknown>[];
@@ -958,7 +960,7 @@ const virtual = db
 .prepare(
 `SELECT exam_year, exam_session, subject, COUNT(*) AS question_count
 FROM questions
-WHERE provenance = 'past_exam' AND review_status = 'approved'
+WHERE provenance = 'past_exam' AND review_status = 'approved' AND retired = 0
 AND exam_year IS NOT NULL
 AND id NOT IN (SELECT question_id FROM paper_questions)
 GROUP BY exam_year, exam_session, subject

@@ -166,6 +166,7 @@ export function predictScores(db: Db, userId: number) {
       `SELECT a.correct, (julianday('now') - julianday(a.created_at)) AS age_days
        FROM attempts a JOIN questions q ON q.id = a.question_id
        WHERE a.user_id = ? AND q.provenance = 'past_exam'
+         AND q.review_status = 'approved' AND q.retired = 0
          AND a.id = (SELECT MIN(a2.id) FROM attempts a2
                      WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
        ORDER BY a.id DESC LIMIT 300`,
@@ -173,7 +174,8 @@ export function predictScores(db: Db, userId: number) {
     .all(userId) as { correct: number; age_days: number }[];
   const practiceRows = attemptRows.length ? [] : (db.prepare(
       `SELECT a.correct, (julianday('now') - julianday(a.created_at)) AS age_days
-       FROM attempts a WHERE a.user_id = ?
+       FROM attempts a JOIN questions q ON q.id = a.question_id
+       WHERE a.user_id = ? AND q.review_status = 'approved' AND q.retired = 0
          AND a.id = (SELECT MIN(a2.id) FROM attempts a2
                      WHERE a2.user_id = a.user_id AND a2.question_id = a.question_id)
        ORDER BY a.id DESC LIMIT 300`).all(userId) as { correct: number; age_days: number }[]);
@@ -202,7 +204,7 @@ export function predictScores(db: Db, userId: number) {
     `SELECT COUNT(DISTINCT a.question_id) AS n, COUNT(DISTINCT kp.domain_id) AS domains
      FROM attempts a JOIN questions q ON q.id = a.question_id
      LEFT JOIN knowledge_points kp ON kp.id = q.kp_id
-     WHERE a.user_id = ? AND q.review_status = 'approved'`,
+     WHERE a.user_id = ? AND q.review_status = 'approved' AND q.retired = 0`,
   ).get(userId) as { n: number; domains: number };
   const compUnlocked = (distinct.n >= 30 && distinct.domains >= 5) || !!compSim;
   const comprehensive = !compUnlocked

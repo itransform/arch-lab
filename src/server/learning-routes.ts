@@ -49,7 +49,7 @@ export function registerLearningRoutes(
         `SELECT d.slug, d.name,
            (SELECT COUNT(*) FROM knowledge_points kp WHERE kp.domain_id = d.id) AS point_count,
            (SELECT COUNT(*) FROM questions q JOIN knowledge_points kp ON kp.id = q.kp_id
-            WHERE kp.domain_id = d.id AND q.review_status = 'approved') AS question_count
+            WHERE kp.domain_id = d.id AND q.review_status = 'approved' AND q.retired = 0) AS question_count
          FROM knowledge_domains d ORDER BY d.sort_order`,
       )
       .all();
