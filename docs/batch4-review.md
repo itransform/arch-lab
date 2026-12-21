@@ -257,3 +257,13 @@
 - **考点**：领域设计产出，归 kp-604 无误。
 - **最长暗示**：A/B/C 并列4字，非唯一最长。
 - **结论**：建议批准待 Codex 定版——参考架构与验证交付商务产出之辨清楚，长度无提示。
+
+---
+
+## 交验证据附记（2026-12-21 补全量证据，回应 Codex harness 退回）
+
+- 退回点：Codex 评论确认上一 HEAD d163b86132c8c7cd6bc0d07cb7006afc886a2820 的 CI run 50715690647 通过、harness run 50715690640 因 missing:全量 退出码 1；本附记与 PR 正文同步补真实全量证据后以新 HEAD 重新交验，不改逐题结论。
+- 全量范围与数字（口径明示）：本 PR 仅新增审核文档 docs/batch4-review.md，不改代码、题包与测试文件，全量测试范围与 base main 08ef034599d70604a220da20296743eb3ce79b9b 完全一致。base 所含 PR #75（HEAD 22f3c2f91d2fd7d7a5293c25ffdbe1229e50e0ae）正文记录的本地全量为 `npx vitest run` 43 个测试文件、192/192 通过，`npm run typecheck` 与 `npm run build` 均通过；该数字为本地口径、非 CI 日志原文。
+- CI 依据：本 PR 上一 HEAD 的 CI run 50715690647 已经 Codex 评论确认通过；连接器 get_check_runs 实测返回 403（Resource not accessible by integration），读不到 Actions 日志逐行文件/测试数，故不冒充 CI 日志数字，新 HEAD 的 CI（pnpm 口径）以推送后 Actions 结果为准、待 Codex 复验时核对。
+- 状态不变：批4 24 道全部保持 pending，建议批准 16 道不提前放行；需修订 8 道（506-3/506-4/506-5/506-6/603-2-v2/604-2/604-3/604-5）选项结构泄答判定、薄解析 12 道登记与批次级位置偏差（答案 B 占 62.5%、15/24；正确项唯一最长 12/24）保留，修订换 key 时统筹轮换，定版归 Codex。
+- 未验证：官方大纲/教材原文逐字核对、24 题语义与放行定版、8 道修订后新 key 长度复测、新 HEAD CI 与 harness 重检结果。
