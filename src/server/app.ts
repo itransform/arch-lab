@@ -326,7 +326,7 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
       )
       .get(userId) as { n: number };
     const questions = db
-      .prepare("SELECT COUNT(*) AS n FROM questions WHERE review_status = 'approved'")
+      .prepare("SELECT COUNT(*) AS n FROM questions WHERE review_status = 'approved' AND retired = 0")
       .get() as { n: number };
     return c.json({
       attemptsTotal: attempts.total,
