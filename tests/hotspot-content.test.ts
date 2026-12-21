@@ -60,7 +60,12 @@ describe('热点方向内容包', () => {
           expect(q.explanation, `${q.contentKey} 解析缺 ${letter}`).toContain(letter);
         }
         expect(q.provenance).toBe('variant');
-        expect(q.reviewStatus).toBe('pending');
+        // 批3候选2道已放行 approved（docs/batch3-release2.md），其余热点变式保持 pending 待修订
+        expect(q.reviewStatus).toBe(
+          ['variant-hotspot-hallucination-3', 'variant-hotspot-datalake-1'].includes(q.contentKey)
+            ? 'approved'
+            : 'pending',
+        );
         expect(q.sourceNote).toContain('自编');
         expect(q.sourceNote).toContain('待审核');
         expect(q.examYear).toBeNull();
@@ -116,7 +121,8 @@ describe('热点方向内容包', () => {
            WHERE kp.slug = ? AND q.review_status = 'pending'`,
         )
         .get(h.slug) as { n: number };
-      expect(pending.n).toBeGreaterThanOrEqual(3);
+      // kp-321/kp-323 各放行 1 道后 pending 剩 2，kp-322/kp-324 仍 3
+      expect(pending.n).toBe(h.slug === 'kp-322' || h.slug === 'kp-324' ? 3 : 2);
     }
   });
 

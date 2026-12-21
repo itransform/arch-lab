@@ -6275,7 +6275,7 @@
       ],
       "provenance": "variant",
       "qtype": "single",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "sourceNote": "自编方向材料·待审核（非真题原文）",
       "stem": "某代码助手常虚构不存在的第三方库 API，生成的代码看似合理却无法编译。团队已接入官方文档检索。下列措施中，对治理此类幻觉作用最有限的是（）。",
       "subject": "comprehensive"
@@ -6367,7 +6367,7 @@
       ],
       "provenance": "variant",
       "qtype": "single",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "sourceNote": "自编方向材料·待审核（非真题原文）",
       "stem": "某零售企业每天产生交易表、App埋点日志、客服录音转写文本与门店图片，未来可能用于报表、质检与模型训练，但用途尚未完全确定。架构师希望先低成本保留原始数据，后续按需加工。最合理的设计是？",
       "subject": "comprehensive"

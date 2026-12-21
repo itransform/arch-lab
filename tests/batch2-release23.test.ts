@@ -22,11 +22,11 @@ const REVISE7 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批2候选23道放行 内容包', () => {
-  it('354 不变、approved 311/pending 43、23 approved、修订7道-v2保持 pending', () => {
+  it('354 不变、approved 313/pending 41、23 approved、修订7道-v2保持 pending', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(311);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(43);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(313);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(41);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE23) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     for (const key of REVISE7) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
@@ -45,7 +45,7 @@ describe('批2候选23道放行 内容包', () => {
 });
 
 describe('批2候选23道放行 v22迁移与真实入口', () => {
-  it('全新库：23 道 approved 进考点组卷可提交，计数 803/43，重复 seed 幂等', () => {
+  it('全新库：23 道 approved 进考点组卷可提交，计数 805/41，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -57,10 +57,10 @@ describe('批2候选23道放行 v22迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(803);
+    ).toBe(805);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(43);
+    ).toBe(41);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
     for (const slug of ['kp-503', 'kp-505', 'kp-601', 'kp-602', 'kp-605']) {
