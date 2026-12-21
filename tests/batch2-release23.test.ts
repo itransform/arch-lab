@@ -16,13 +16,13 @@ const RELEASE23 = [
   'variant-605-4-v2', 'variant-605-5-v2', 'variant-605-6-v2',
 ];
 const REVISE7 = [
-  'variant-505-2', 'variant-505-6', 'variant-601-3', 'variant-601-6',
-  'variant-602-1', 'variant-602-5', 'variant-602-6',
+  'variant-505-2-v2', 'variant-505-6-v2', 'variant-601-3-v2', 'variant-601-6-v2',
+  'variant-602-1-v2', 'variant-602-5-v2', 'variant-602-6-v2',
 ];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批2候选23道放行 内容包', () => {
-  it('354 不变、approved 311/pending 43、23 approved、7 保持 pending', () => {
+  it('354 不变、approved 311/pending 43、23 approved、修订7道-v2保持 pending', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
     expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(311);

@@ -7063,23 +7063,23 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-505-2",
+      "contentKey": "variant-505-2-v2",
       "kpSlug": "kp-505",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "RIP 与 OSPF 的区别是？",
       "options": [
+        "RIP 距离向量、OSPF 链路状态",
         "RIP 链路状态、OSPF 距离向量",
-        "RIP 距离向量（跳数≤15）、OSPF 链路状态",
-        "两者相同",
-        "OSPF 只能静态配置"
+        "RIP 用 TCP、OSPF 用 UDP",
+        "RIP 以带宽、OSPF 以跳数度量"
       ],
       "answer": [
-        "B"
+        "A"
       ],
-      "explanation": "RIP 距离向量以跳数度量、上限 15；OSPF 链路状态全网拓扑一致收敛快。",
+      "explanation": "考点：RIP 与 OSPF。原理：RIP 是距离向量协议，以跳数为度量（上限 15），与邻居逐跳交换距离向量；OSPF 是链路状态协议，泛洪链路状态信息，各路由器据全网拓扑计算最短路径。为什么错：B 把两者类型对调；C 传输方式错误，RIP 使用 UDP，OSPF 直接封装在 IP 中（协议号 89），不是 TCP/UDP 配对；D 度量对调，RIP 用跳数，OSPF 代价通常与链路带宽相关。易混：距离向量只知邻居的距离，链路状态掌握全网拓扑。记忆点：RIP 数跳数，OSPF 看拓扑。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-505-2；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
@@ -7155,23 +7155,23 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-505-6",
+      "contentKey": "variant-505-6-v2",
       "kpSlug": "kp-505",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "带宽增大但传播时延不变时，下列说法正确的是？",
+      "stem": "报文长度固定，链路带宽增大、传播距离与介质不变时，下列说法正确的是？",
       "options": [
-        "时延必然减半",
-        "发送时延减小、传播时延不变",
-        "所有时延都不变",
-        "吞吐不变"
+        "发送时延不变、传播时延减小",
+        "发送时延减小、传播时延减小",
+        "发送时延增大、传播时延不变",
+        "发送时延减小、传播时延不变"
       ],
       "answer": [
-        "B"
+        "D"
       ],
-      "explanation": "带宽影响发送时延，传播时延只取决于距离与介质速度。",
+      "explanation": "考点：发送时延与传播时延。原理：发送时延=报文长度/带宽，报文长度固定时带宽增大则发送时延减小；传播时延=传播距离/介质中传播速度，距离与介质不变则传播时延不变。为什么错：A 发送时延并非不变、传播时延也不会减小，两处都反；B 传播时延不随带宽减小；C 发送时延与公式相反，带宽增大不会使发送时延增大。易混：带宽影响把比特推上链路的快慢，不影响比特在介质中跑的速度；实际吞吐还受发送端速率等限制，不能仅由带宽增大推出必然变化。记忆点：发送看带宽，传播看距离。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-505-6；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
@@ -7362,23 +7362,23 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-601-3",
+      "contentKey": "variant-601-3-v2",
       "kpSlug": "kp-601",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "优先级反转的典型对策是？",
+      "stem": "单核抢占式调度中，低优先级任务持有互斥锁、高优先级任务等待该锁、中优先级任务可抢占低优先级任务。要求保留抢占、不永久改变各任务基础优先级，并考查互斥锁协议，典型对策是？",
       "options": [
-        "提高时钟频率",
-        "优先级继承或天花板协议",
-        "增加内存",
-        "关闭中断"
+        "永久提高低任务的基础优先级",
+        "持锁期间全面禁止任务抢占",
+        "优先级继承或优先级天花板协议",
+        "仅缩短时间片轮转运行中任务"
       ],
       "answer": [
-        "B"
+        "C"
       ],
-      "explanation": "考点：优先级反转。原理：低优先级任务持锁、中优先级任务抢占低任务、高任务等锁被间接阻塞，解法是让持锁者临时继承等待者优先级或用天花板协议。为什么错：A 提频不改阻塞关系；C 加内存无关；D 关中断破坏实时性。易混：反转是高任务被中任务间接拖住。记忆点：继承优先级解反转。",
+      "explanation": "考点：优先级反转。原理：低任务持锁时中任务抢占它、高任务等锁被间接阻塞；优先级继承让持锁者临时继承等待者的优先级，天花板协议把持锁者临时抬到预定上限，释放锁后恢复，只在持锁期间改变有效优先级。为什么错：A 违反题干「不永久改变基础优先级」，且与具体持锁关系无关地长期扭曲调度；B 单核持锁区禁止抢占确实能阻断中任务插入、并非毫无作用，但违反题干「保留抢占」，也不是所考查的互斥锁协议，还会扩大持锁阻塞、损害实时性；D 只改时间片长度，不改变持锁与等待关系，中任务仍可反复抢占持锁者，高任务阻塞无界。易混：反转是高任务被中任务间接拖住，继承只在持锁期临时生效。记忆点：临时继承解反转。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-601-3；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
@@ -7431,46 +7431,46 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-601-6",
+      "contentKey": "variant-601-6-v2",
       "kpSlug": "kp-601",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "看门狗定时器的作用是？",
+      "stem": "系统处于正常运行而非休眠状态，看门狗超时动作配置为复位。下列哪种情况会触发看门狗复位？",
       "options": [
-        "加速启动",
-        "系统跑飞时复位恢复",
-        "存储日志",
-        "网络校时"
+        "掉电瞬间需要保存现场数据",
+        "电压跌落需要切换备用电源",
+        "程序跑飞长期未喂狗超时",
+        "处理器进入休眠等待唤醒"
       ],
       "answer": [
-        "B"
+        "C"
       ],
-      "explanation": "考点：看门狗。原理：看门狗是独立定时器，程序正常时周期喂狗清零，跑飞或死锁无法喂狗则超时复位系统自恢复。为什么错：A 不加速启动；C 日志存储非其责；D 校时靠 RTC/NTP。易混：看门狗防死机不防断电。记忆点：不喂狗就复位。",
+      "explanation": "考点：看门狗定时器。原理：看门狗是独立定时器，程序正常运行时周期喂狗清零；跑飞或死锁后长期未喂狗，计数超时即触发复位使系统自恢复。为什么错：A 保存现场靠掉电检测、后备供电与软件保存，超时复位本身不保证保存数据；B 切换备用电源是电源监控与切换电路的职责；D 部分看门狗支持待机休眠超时唤醒、反复进入待机可周期唤醒，但本题明示正常运行非休眠、超时动作配置为复位，进入休眠等待唤醒不是本题的触发条件。易混：看门狗防死机不防断电，唤醒与复位是不同超时配置。记忆点：不喂狗就超时复位。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-601-6；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
       "imageRef": null
     },
     {
-      "contentKey": "variant-602-1",
+      "contentKey": "variant-602-1-v2",
       "kpSlug": "kp-602",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "JPEG 压缩属于？",
+      "stem": "JPEG 基线 DCT 量化压缩属于？",
       "options": [
         "无损压缩",
-        "有损压缩",
         "熵编码",
-        "字典编码"
+        "字典编码",
+        "有损压缩"
       ],
       "answer": [
-        "B"
+        "D"
       ],
-      "explanation": "考点：JPEG 压缩。原理：JPEG 对静止图像做 DCT 变换并量化，丢弃人眼不敏感的高频信息，属有损压缩，压缩比高但不可完全还原。为什么错：A 无损可完全还原与 JPEG 不符；C 熵编码是其内部一步不是整体性质；D 字典编码如 LZ。易混：JPEG 静图有损，PNG 无损。记忆点：JPEG 有损换压缩比。",
+      "explanation": "考点：JPEG 基线压缩。原理：常见 JPEG 基线模式对静止图像做 DCT 变换并量化，丢弃人眼不敏感的高频信息，解压不能完全还原原图，属有损压缩；本题限定基线 DCT 量化模式，ITU-T T.81 还定义了无损等其他编码过程，不能把结论推广为所有 JPEG 过程都进行有损量化。为什么错：A 无损压缩可完全还原，与基线量化丢弃信息不符；B 熵编码只是压缩流程中的一步，不是整体性质；C 字典编码如 LZ，不是 JPEG 基线路线。易混：JPEG 基线静图有损，PNG 无损。记忆点：基线量化换压缩比。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-1；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
@@ -7546,30 +7546,30 @@
       "imageRef": null
     },
     {
-      "contentKey": "variant-602-5",
+      "contentKey": "variant-602-5-v2",
       "kpSlug": "kp-602",
       "subject": "comprehensive",
       "qtype": "single",
-      "stem": "MPEG/H.264 主要用于？",
+      "stem": "MPEG 视频编码部分与 H.264 主要用于？",
       "options": [
-        "静图",
-        "视频压缩",
-        "音频无损",
-        "文本"
+        "静止图像压缩",
+        "视频数据压缩",
+        "音频无损压缩",
+        "文本数据压缩"
       ],
       "answer": [
         "B"
       ],
-      "explanation": "考点：视频编码标准。原理：MPEG 系列与 H.264 利用帧间预测去除时间冗余，专为视频压缩。为什么错：A 静图是 JPEG；C 音频无损如 FLAC；D 文本用通用压缩。易混：静图 JPEG、视频 MPEG/H.264、音频 MP3。记忆点：动图找 MPEG。",
+      "explanation": "考点：视频编码标准。原理：本题限定 MPEG 的视频编码部分与 H.264，二者利用帧间预测去除视频的时间冗余，主要用于视频数据压缩；MPEG 并非专为视频，MPEG-1 Part 3 是音频编码标准（MP3 即出自该部分），故不能把 MPEG 全系列概括为视频压缩。为什么错：A 静止图像压缩是 JPEG 的领域；C 音频无损压缩如 FLAC，且本题已限定视频编码部分；D 文本用通用压缩，不靠帧间预测。易混：静图 JPEG、视频 H.264、音频 MP3，MPEG 含音频部分。记忆点：动图找视频编码。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-5；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
       "imageRef": null
     },
     {
-      "contentKey": "variant-602-6",
+      "contentKey": "variant-602-6-v2",
       "kpSlug": "kp-602",
       "subject": "comprehensive",
       "qtype": "single",
@@ -7583,9 +7583,9 @@
       "answer": [
         "A"
       ],
-      "explanation": "考点：MP3 原理。原理：MP3 利用人耳听觉掩蔽，强音附近的弱音听不见可丢弃，以有损换高压缩比。为什么错：A 正是原理；B 视觉冗余是图像压缩；C 空间冗余指相邻像素；D 时间冗余指视频帧间。易混：音频靠听觉掩蔽，图像靠视觉不敏感。记忆点：MP3 丢听不见的音。",
+      "explanation": "考点：MP3 原理。A 正是原理：MP3 利用人耳听觉掩蔽，强音附近的弱音听不见可丢弃，以有损换高压缩比。为什么错：B 视觉冗余是图像压缩概念；C 空间冗余指相邻像素之间的相关性；D 时间冗余指视频帧间相关性。易混：音频靠听觉掩蔽，图像靠视觉不敏感。记忆点：MP3 丢听不见的音。",
       "provenance": "variant",
-      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
+      "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-6；按#86 verified方案改写，待Codex复验",
       "reviewStatus": "pending",
       "examYear": null,
       "examSession": null,
