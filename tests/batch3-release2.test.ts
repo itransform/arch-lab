@@ -8,16 +8,17 @@ import { startSimulation } from '../src/domain/exam.js';
 // 批3候选2道放行：pending -> approved，内容与 key 不改；
 // 逐题依据见 docs/batch3-release2.md（源自 docs/batch3-review.md 逐题结论），定版归 Codex。
 const RELEASE2 = ['variant-hotspot-hallucination-3', 'variant-hotspot-datalake-1'];
+// 需修订10道已改写换 -v2 key（v26，见 docs/batch3-revision10.md），仍 pending 不可提交
 const REVISE10 = [
-  'variant-hotspot-hallucination-1', 'variant-hotspot-hallucination-2',
-  'variant-hotspot-rag-1', 'variant-hotspot-rag-2', 'variant-hotspot-rag-3',
-  'variant-hotspot-datalake-2', 'variant-hotspot-datalake-3',
-  'variant-hotspot-aiops-1', 'variant-hotspot-aiops-2', 'variant-hotspot-aiops-3',
+  'variant-hotspot-hallucination-1-v2', 'variant-hotspot-hallucination-2-v2',
+  'variant-hotspot-rag-1-v2', 'variant-hotspot-rag-2-v2', 'variant-hotspot-rag-3-v2',
+  'variant-hotspot-datalake-2-v2', 'variant-hotspot-datalake-3-v2',
+  'variant-hotspot-aiops-1-v2', 'variant-hotspot-aiops-2-v2', 'variant-hotspot-aiops-3-v2',
 ];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批3候选2道放行 内容包', () => {
-  it('354 不变、approved 326/pending 28、2 approved、需修订10道保持 pending', () => {
+  it('354 不变、approved 326/pending 28、2 approved、需修订10道改写后保持 pending', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
     expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(326);
