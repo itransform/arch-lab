@@ -1,25 +1,25 @@
-# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行同步）
+# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行+批3需修订10道改写换key同步）
 
 ## 基线与计数验算
-- 全库基线(全新库):total 880 = approved 818 + pending 28 + disputed 34(818+28+34=880,验算一致);内容包变式 354 = approved 326 + pending 28。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key保持pending,旧key不在内容包;批3需修订10道与批4需修订11道保持pending另行改写换key。升级库另有旧7道行保留历史:v23将其非人工approved/pending转disputed并一律retired=1,故升级库total 887 = approved 818 + pending 28 + disputed 41(818+28+41=887),与全新库口径不同、不得混报。
+- 全库基线(全新库):total 880 = approved 818 + pending 28 + disputed 34(818+28+34=880,验算一致);内容包变式 354 = approved 326 + pending 28。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key保持pending,旧key不在内容包;批3需修订10道已改写换-v2 key保持pending、旧key不在内容包;批4需修订11道保持pending另行改写换key。升级库另有旧7+旧10道行保留历史:v23/v26将其非人工approved/pending转disputed并一律retired=1,故累计升级库total 897 = approved 818 + pending 28 + disputed 51(818+28+51=897;构造口径仅插批3旧10行时890=818+28+44),与全新库口径不同、不得混报。
 - 未归类 28 = approved 16 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 90 条、去重后 78 道(28+28+34-12=78),另已放行 56 道(批1共18+批2共23+批3候选2+批4候选13)单列,跟踪合计仍 134 道(78+56=134)。
-- 批2候选23道、批3候选2道与批4候选13道放行只改 reviewStatus(pending->approved);批2需修订7道改写按#86方案实质改题换-v2 key保持pending、旧key retired保留历史;批3需修订10道与批4需修订11道保持pending。未归类 16 道 approved 保持可练只待分类,隔离 34 保持 disputed(升级库另加旧7道retired行)。
+- 批2候选23道、批3候选2道与批4候选13道放行只改 reviewStatus(pending->approved);批2需修订7道改写按#86方案实质改题换-v2 key保持pending、旧key retired保留历史;批3需修订10道改写换key保持pending、旧key retired保留历史;批4需修订11道保持pending。未归类 16 道 approved 保持可练只待分类,隔离 34 保持 disputed(升级库另加旧7+旧10道retired行)。
 - 测试证据见本批 PR 正文(本地全量/类型检查/构建与 CI 口径分开标注),台账不复述数字以免过期;新 HEAD 的 CI 以推送后结果为准(见文末未验证项)。
 - 连退两次根因与本版方法:上一版隔离理由只根据本台账截短的 stem 摘录推断,未逐条读完整题包(content/past-exam.json)的 stem/options/answer/explanation/sourceNote,故把题包已有表格误写成缺表、把已记录的判分冲突误写成待复算。本版逐条以 contentKey 回查完整题包,隔离理由按 sourceNote 已记录类别归类,并分清三件事:台账摘录截短(仅本文件展示问题)、题包现有材料(题干/选项/答案/解析/sourceNote 实际有什么)、原卷核实情况(本轮未核官方原卷)。sourceNote 中的审计备注是存疑记录、不是标准答案(个别审计备注本身亦有误,见 past-2025-spring-11),恢复前须核原卷或教材原文。
 - 隔离 34 按 sourceNote 类别验算:12+2+2+14+4=34。其中 #58 缺必要材料 12 道(past-2020-autumn-1、past-2021-autumn-1/6/8/52、past-2022-autumn-2、past-2024-spring-69/70/71/72/74/75);另 2 道题干引用图示缺失(past-2022-autumn-1、past-2025-autumn-6);#57 判分与题面复算冲突 2 道(past-2021-autumn-7/70);审计存疑 14 道;补写解析时发现口径冲突 4 道(past-2024-spring-24/26/38/62)。逐题类别与依据见隔离组各条。
 
 ## 待审28(全部 pending,逐题核验分批计划,不批量放行)
-构成:批2需修订7道已改写换-v2 key待Codex复验(kp-505/601/602);批3需修订10道(kp-321/kp-322/kp-323/kp-324 热点专题);批4需修订11道(kp-501/kp-506/kp-603含 variant-603-2-v2 的 kp-302/kp-604)。合计 7+10+11=28。每批逐题核题干/选项/答案/解析一致性后交 Codex 审核,审核通过才放行,未核实保持 pending。
-- variant-hotspot-hallucination-1 kp=kp-321 status=pending stem=某政务问答系统上线后，用户反映它经常编造不存在的法规条文编号并给出貌似合理的条文内容。法规原文已存入可检索的知识库。下列 后续:批3逐题核验,核验重点为「某政务问答系统上线后，用户反映它经常编造不存在的法规条文编号并给出貌似合理的条文」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-hallucination-2 kp=kp-321 status=pending stem=某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量。关于该场景的治理设计，下列说法正确的是（）。 后续:批3逐题核验,核验重点为「某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-rag-1 kp=kp-322 status=pending stem=某企业制度问答系统已接入最新版考勤制度，但员工问“出差返程当天如何打卡”时，系统常引用年假、加班等语义相近却不相关的条款 后续:批3逐题核验,核验重点为「某企业制度问答系统已接入最新版考勤制度，但员工问“出差返程当天如何打卡”时，系统」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-rag-2 kp=kp-322 status=pending stem=某公司知识库同时存放公开产品手册与仅限财务部门查看的薪酬核算细则。普通员工提问时，系统偶尔在回答中泄露薪酬细则片段。架构 后续:批3逐题核验,核验重点为「某公司知识库同时存放公开产品手册与仅限财务部门查看的薪酬核算细则」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-rag-3 kp=kp-322 status=pending stem=某售后知识库上周发布了新版退换货政策并上传了新文档，但客服问答仍频繁引用旧版时限。检查发现新文档已成功向量化入库，旧版文 后续:批3逐题核验,核验重点为「某售后知识库上周发布了新版退换货政策并上传了新文档，但客服问答仍频繁引用旧版时限」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-datalake-2 kp=kp-323 status=pending stem=某公司已把数据搬入湖中，但财务、运营与风控对同一指标算出三个结果，追查发现各团队直接读原始文件、各自过滤异常订单且无人维 后续:批3逐题核验,核验重点为「某公司已把数据搬入湖中，但财务、运营与风控对同一指标算出三个结果，追查发现各团队」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-datalake-3 kp=kp-323 status=pending stem=湖上订单表由两个任务并发更新，偶发读到写了一半的数据，误写后也无法回到昨日版本。引入表格式后，其核心原理是？ 后续:批3逐题核验,核验重点为「湖上订单表由两个任务并发更新，偶发读到写了一半的数据，误写后也无法回到昨日版本」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-aiops-1 kp=kp-324 status=pending stem=某电商大促期间，支付服务数据库连接池耗尽，短时间内订单、库存、网关等上百个服务相继报超时告警，值班群被刷屏。此时最优先引 后续:批3逐题核验,核验重点为「某电商大促期间，支付服务数据库连接池耗尽，短时间内订单、库存、网关等上百个服务相」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-aiops-2 kp=kp-324 status=pending stem=某系统夜间流量低、白天有明显高峰，固定 CPU 阈值导致白天频繁误报、夜间异常又难以及时发现。更合适的改进是（ ）。 后续:批3逐题核验,核验重点为「某系统夜间流量低、白天有明显高峰，固定 CPU 阈值导致白天频繁误报、夜间异常又」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-hotspot-aiops-3 kp=kp-324 status=pending stem=团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪费。下列护栏设计最合理的是（ ）。 后续:批3逐题核验,核验重点为「团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
+构成:批2需修订7道已改写换-v2 key待Codex复验(kp-505/601/602);批3需修订10道已改写换-v2 key待Codex复验(kp-321/kp-322/kp-323/kp-324 热点专题);批4需修订11道(kp-501/kp-506/kp-603含 variant-603-2-v2 的 kp-302/kp-604)。合计 7+10+11=28。每批逐题核题干/选项/答案/解析一致性后交 Codex 审核,审核通过才放行,未核实保持 pending。
+- variant-hotspot-hallucination-1-v2 kp=kp-321 status=pending stem=某政务问答系统上线后，用户反映它经常编造不存在的法规条文编号并给出貌似合理的条文内容。法规原文已存入可检索的知识库。下列 后续:按批3审核方案改写换key,干扰项补真实误区删绝对化收尾、答案B→D,旧variant-hotspot-hallucination-1由v26 retired,依据docs/batch3-revision10.md,Codex复验通过才放行
+- variant-hotspot-hallucination-2-v2 kp=kp-321 status=pending stem=某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量。关于该场景的治理设计，下列说法正确的是（）。 后续:猜剂量项重写为常用量参考值真实误区、答案B→A,旧variant-hotspot-hallucination-2由v26 retired,Codex复验通过才放行
+- variant-hotspot-rag-1-v2 kp=kp-322 status=pending stem=某企业制度问答系统已接入最新版考勤制度，但员工问“出差返程当天如何打卡”时，系统常引用年假、加班等语义相近却不相关的条款 后续:纯向量/全文项改真实取舍删绝对化、答案B→D,旧variant-hotspot-rag-1由v26 retired,Codex复验通过才放行
+- variant-hotspot-rag-2-v2 kp=kp-322 status=pending stem=某公司知识库同时存放公开产品手册与仅限财务部门查看的薪酬核算细则。普通员工提问时，系统偶尔在回答中泄露薪酬细则片段。架构 后续:提示/扫描/切分项补实施细节、答案C→B,旧variant-hotspot-rag-2由v26 retired,Codex复验通过才放行
+- variant-hotspot-rag-3-v2 kp=kp-322 status=pending stem=某售后知识库上周发布了新版退换货政策并上传了新文档，但客服问答仍频繁引用旧版时限。检查发现新文档已成功向量化入库，旧版文 后续:无关温度项换刷缓存真实捷径、答案A→C,旧variant-hotspot-rag-3由v26 retired,Codex复验通过才放行
+- variant-hotspot-datalake-2-v2 kp=kp-323 status=pending stem=某公司已把数据搬入湖中，但财务、运营与风控对同一指标算出三个结果，追查发现各团队直接读原始文件、各自过滤异常订单且无人维 后续:荒谬图片格式项换自建指标表对账治理、答案C→D,旧variant-hotspot-datalake-2由v26 retired,Codex复验通过才放行
+- variant-hotspot-datalake-3-v2 kp=kp-323 status=pending stem=湖上订单表由两个任务并发更新，偶发读到写了一半的数据，误写后也无法回到昨日版本。引入表格式后，其核心原理是？ 后续:压实加锁/影子重建/清单三项升级为像样工程方案、答案A保持,旧variant-hotspot-datalake-3由v26 retired,Codex复验通过才放行
+- variant-hotspot-aiops-1-v2 kp=kp-324 status=pending stem=某电商大促期间，支付服务数据库连接池耗尽，短时间内订单、库存、网关等上百个服务相继报超时告警，值班群被刷屏。此时最优先引入的 AIOps 机制是（ ）。 后续:调阈值/受控重启/限流三项写成真实运维手段、答案B→C,旧variant-hotspot-aiops-1由v26 retired,Codex复验通过才放行
+- variant-hotspot-aiops-2-v2 kp=kp-324 status=pending stem=某系统夜间流量低、白天有明显高峰，固定 CPU 阈值导致白天频繁误报、夜间异常又难以及时发现。更合适的改进是（ ）。 后续:业务指标/分时段阈值/带上限扩容三项同构、答案C→A,旧variant-hotspot-aiops-2由v26 retired,Codex复验通过才放行
+- variant-hotspot-aiops-3-v2 kp=kp-324 status=pending stem=团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪费。下列护栏设计最合理的是（ ）。 后续:违反审计/限幅常识三项换护栏取舍真实误区、答案A→B,旧variant-hotspot-aiops-3由v26 retired,Codex复验通过才放行
 - variant-501-1 kp=kp-501 status=pending stem=某系统由两个部件串联，部件可靠度均为 0.9，系统可靠度为？ 后续:批4逐题核验,核验重点为「某系统由两个部件串联，部件可靠度均为 0.9，系统可靠度为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-501-2 kp=kp-501 status=pending stem=两部件并联冗余，各自可靠度 0.9，系统可靠度为？ 后续:批4逐题核验,核验重点为「两部件并联冗余，各自可靠度 0.9，系统可靠度为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-501-4 kp=kp-501 status=pending stem=排队系统利用率 ρ 接近 1 时，响应时间表现为？ 后续:批4逐题核验,核验重点为「排队系统利用率 ρ 接近 1 时，响应时间表现为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
@@ -131,7 +131,7 @@
 - past-2025-spring-66 kp=kp-301 status=disputed stem=在黑板架构风格中,数据处理单元是 () 隔离类别:审计存疑。题包题干/选项完整:黑板架构风格的数据处理单元应为 B「知识源」,库内答案 A「中央数据结构」,解析把仓库风格的中央数据结构混入黑板风格,sourceNote 已记录。恢复条件:核原卷选项转录;若题包无误,另开内容修订改判分/解析并经 Codex 审核,核实前保持 disputed
 
 ## 未验证项
-- 本批新 HEAD 的 CI 以推送后 GitHub Actions 结果为准;真实用户库 v20->v21 升级未验(测试为构造旧库真实迁移路径)。
+- 本批新 HEAD 的 CI 以推送后 GitHub Actions 结果为准;真实用户库 v25->v26 升级未验(测试为构造旧库真实迁移路径)。
 - 未核官方原卷:隔离 34 的恢复条件中核原卷/教材、补图补材料、改判分均尚未执行,34 道继续 disputed;审计备注与补写解析均未当作标准答案。未归类 16 道候选方向已按完整题包选项/解析校正(past-2020-autumn-38 改为负载均衡和高可用性),最终考点归属待 Codex 定版。
 - 待审 28 道按上文批次另行逐题交验;批1共18道、批2候选23道、批3候选2道与批4候选13道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md、docs/batch4-release13.md),606-1 与 606-6 同卷提示的组卷策略未定版。
 
