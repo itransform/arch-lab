@@ -187,6 +187,11 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   useEffect(() => {
     api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null));
   }, []);
+  // 判分后重拉 overview：右侧复习优先级/领域进度/薄弱 TOP5 与落账同步，
+  // 避免练习逐题判分后停留在进页快照（#79 D2）。失败保留旧值，不清空面板。
+  const refreshOverview = useCallback(() => {
+    void api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => {});
+  }, []);
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -297,7 +302,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     setResult(res);
     setPracticeResults((prev) => ({ ...prev, [question.id]: res }));
     setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), done: s.done + 1 }));
-  }, [question, selected, result, mode]);
+    refreshOverview();
+  }, [question, selected, result, mode, refreshOverview]);
 
   const next = useCallback(() => {
     const unfinished = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
@@ -387,7 +393,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
         }) });
       setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
-      void api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => {});
+      refreshOverview();
       localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index }));
       localStorage.removeItem(draftKey);
     } catch (err) {
@@ -620,7 +626,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
             </p>
             <strong>薄弱考点 TOP5</strong>
             {overview.weakTop5.length === 0
-              ? <p className="muted">暂无薄弱数据，先刷一组题，答错的知识点会出现在这里。</p>
+              ? <p className="muted">暂无薄弱数据。同一考点累计作答 ≥5 次后，按掌握度排序出现在这里。</p>
               : (
                 <ul className="tasks">
                   {overview.weakTop5.map((w) => (
