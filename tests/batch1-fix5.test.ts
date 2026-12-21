@@ -19,7 +19,7 @@ const MAP: Record<string, string> = {
 };
 const OLD_KEYS = Object.keys(MAP);
 const NEW_KEYS = Object.values(MAP);
-// 批1 其余 13 道已于首批放行 approved（本批 5 道修订题仍 pending）
+// 批1 其余 13 道已于首批放行 approved（本批 5 道修订题已于剩余放行 approved）
 const KEEP13 = [
   'variant-502-1-v2', 'variant-502-2-v2', 'variant-502-3-v2', 'variant-502-4-v2',
   'variant-502-6-v2', 'variant-504-1-v2', 'variant-504-2-v2', 'variant-504-3-v2',
@@ -28,14 +28,14 @@ const KEEP13 = [
 ];
 
 describe('批1修订5道 内容包', () => {
-  it('新key pending入包、旧key不在包、13道已放行、正确项非唯一最长', () => {
+  it('新key已放行入包、旧key不在包、13道已放行、正确项非唯一最长', () => {
     const qs = loadContentPacks().questions.questions as any[];
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
       const q = byKey.get(newKey);
       expect(q, newKey).toBeTruthy();
-      expect(q.reviewStatus).toBe('pending');
+      expect(q.reviewStatus).toBe('approved'); // 批1剩余5道已放行
       expect(q.sourceNote).toContain(`版本隔离:替代旧版${oldKey}`);
       expect(q.options).toHaveLength(4);
       expect(new Set(q.options).size).toBe(4);
@@ -70,7 +70,7 @@ describe('批1修订5道 内容包', () => {
 });
 
 describe('批1修订5道 v18迁移与真实入口', () => {
-  it('旧题停用不进组卷/提交/错题计数，新题pending不进组卷，历史保留，幂等', () => {
+  it('旧题停用不进组卷/提交/错题计数，新题已放行可组卷，历史保留，幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
@@ -110,7 +110,7 @@ describe('批1修订5道 v18迁移与真实入口', () => {
     }
     for (const key of NEW_KEYS) {
       const row = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;
-      expect(row, key).toEqual({ review_status: 'pending', retired: 0 });
+      expect(row, key).toEqual({ review_status: 'approved', retired: 0 }); // 剩余5道已放行
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(1);
     }
     // 历史保留：答题/收藏/记忆卡不丢、排期不变
@@ -118,24 +118,36 @@ describe('批1修订5道 v18迁移与真实入口', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(5);
     expect((db.prepare(`SELECT COUNT(*) c FROM review_cards WHERE user_id=1 AND next_review_at LIKE '2030%'`).get() as any).c).toBe(5);
 
-    // 组卷：旧题（retired）与新题（pending）都不进
+    // 组卷：旧题（retired）不进；新题已放行，kp-606 的 3 道新题进组卷
     const session = quizSession(db, 1, { mode: 'kp', kpSlug: 'kp-606', count: 50 });
     const sessionIds = new Set(session.map((q: any) => q.id));
     const newIds = NEW_KEYS.map(
       (k) => (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(k) as any).id,
     );
-    for (const id of [...oldIds, ...newIds]) expect(sessionIds.has(id)).toBe(false);
+    for (const id of oldIds) expect(sessionIds.has(id)).toBe(false);
+    for (const key of ['variant-606-1-v3', 'variant-606-3-v3', 'variant-606-6-v2']) {
+      const id = (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id;
+      expect(sessionIds.has(id), key).toBe(true);
+    }
 
-    // 提交：单题与批量都拒，attempts 不增
-    for (const id of [...oldIds, ...newIds]) {
+    // 提交：旧题单题与批量都拒；新题已放行可答（用标答不新增错题）
+    for (const id of oldIds) {
       expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] })).toBeNull();
     }
     const batch = submitQuizBatch(db, 1, {
       clientId: 'batch1-fix5',
-      answers: [...oldIds, ...newIds].map((questionId) => ({ questionId, selected: ['A'] })),
+      answers: oldIds.map((questionId) => ({ questionId, selected: ['A'] })),
     });
     expect(batch.total).toBe(0);
-    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(5);
+    const correctOf: Record<string, string> = {
+      'variant-502-5-v3': 'A', 'variant-504-6-v3': 'D', 'variant-606-1-v3': 'B',
+      'variant-606-3-v3': 'C', 'variant-606-6-v2': 'A',
+    };
+    for (const key of NEW_KEYS) {
+      const id = (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id;
+      expect(answerQuestion(db, 1, { questionId: id, selected: [correctOf[key]] }), key).not.toBeNull();
+    }
+    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(10);
 
     // 错题计数/分组：旧题错答历史保留但不再计入待复习错题
     const overview = quizOverview(db, 1);
@@ -173,7 +185,7 @@ describe('批1修订5道 v18迁移与真实入口', () => {
     expect(runMigrations(db)).toEqual([]);
   });
 
-  it('全新库：旧key不存在、新key pending，重复 seed 不重复', () => {
+  it('全新库：旧key不存在、新key已放行，重复 seed 不重复', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -182,7 +194,7 @@ describe('批1修订5道 v18迁移与真实入口', () => {
     }
     for (const key of NEW_KEYS) {
       const rows = db.prepare(`SELECT review_status FROM questions WHERE content_key=?`).all(key) as any[];
-      expect(rows).toEqual([{ review_status: 'pending' }]);
+      expect(rows).toEqual([{ review_status: 'approved' }]);
     }
   });
 });

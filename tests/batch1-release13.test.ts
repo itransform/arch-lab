@@ -6,28 +6,28 @@ import { answerQuestion, quizSession } from '../src/domain/learning.js';
 import { startSimulation } from '../src/domain/exam.js';
 
 // 批1首批13道独立放行：pending -> approved，内容与 key 不改；
-// 批1修订 5 道保持 pending 待 Codex 复验，不随本批放行。
+// 批1修订 5 道已于剩余放行批次 approved（见 batch1-release5.test.ts）。
 const RELEASE13 = [
   'variant-502-1-v2', 'variant-502-2-v2', 'variant-502-3-v2', 'variant-502-4-v2',
   'variant-502-6-v2', 'variant-504-1-v2', 'variant-504-2-v2', 'variant-504-3-v2',
   'variant-504-4-v2', 'variant-504-5-v2', 'variant-606-2', 'variant-606-4',
   'variant-606-5',
 ];
-const KEEP_PENDING5 = [
+const RELEASE5 = [
   'variant-502-5-v3', 'variant-504-6-v3', 'variant-606-1-v3',
   'variant-606-3-v3', 'variant-606-6-v2',
 ];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批1首批13道放行 内容包', () => {
-  it('354 不变、approved 283/pending 71、13 道 approved、修订 5 道 pending', () => {
+  it('354 不变、approved 288/pending 66、13 道与修订 5 道均 approved', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(283);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(71);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(288);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(66);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE13) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
-    for (const key of KEEP_PENDING5) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
+    for (const key of RELEASE5) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     // 长度提示登记：504-4 唯一最长源于记录名本身；606-5 正确项复合定义偏长、干扰项成体系
     const lens = (key: string) => byKey.get(key).options.map((o: string) => o.length);
     expect(lens('variant-504-4-v2')).toEqual([1, 4, 5, 2]);
@@ -37,7 +37,7 @@ describe('批1首批13道放行 内容包', () => {
 });
 
 describe('批1首批13道放行 v20迁移与真实入口', () => {
-  it('全新库：13 道 approved 可组卷，修订 5 道 pending 不进组卷/提交，重复 seed 幂等', () => {
+  it('全新库：13 道与修订 5 道 approved 可组卷/提交，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -49,32 +49,31 @@ describe('批1首批13道放行 v20迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(775);
+    ).toBe(780);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(71);
+    ).toBe(66);
 
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
-    // 考点组卷：三考点放行题全进、修订题不进
-    const kpCases: [string, string[], string[]][] = [
-      ['kp-502', RELEASE13.slice(0, 5), ['variant-502-5-v3']],
-      ['kp-504', RELEASE13.slice(5, 10), ['variant-504-6-v3']],
-      ['kp-606', RELEASE13.slice(10), ['variant-606-1-v3', 'variant-606-3-v3', 'variant-606-6-v2']],
+    // 考点组卷：三考点 18 道（首批13+剩余5）全进
+    const kpCases: [string, string[]][] = [
+      ['kp-502', [...RELEASE13.slice(0, 5), 'variant-502-5-v3']],
+      ['kp-504', [...RELEASE13.slice(5, 10), 'variant-504-6-v3']],
+      ['kp-606', [...RELEASE13.slice(10), 'variant-606-1-v3', 'variant-606-3-v3', 'variant-606-6-v2']],
     ];
-    for (const [slug, inside, outside] of kpCases) {
+    for (const [slug, inside] of kpCases) {
       const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
       for (const key of inside) expect(ids.has(idOf(key)), `${slug} ${key}`).toBe(true);
-      for (const key of outside) expect(ids.has(idOf(key)), `${slug} ${key}`).toBe(false);
     }
-    // 提交：放行题可答、pending 修订题拒答
+    // 提交：放行题可答
     expect(answerQuestion(db, 1, { questionId: idOf('variant-502-1-v2'), selected: ['B'] })).not.toBeNull();
-    for (const key of KEEP_PENDING5) {
-      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).toBeNull();
+    for (const key of RELEASE5) {
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
   });
 
-  it('普通/智能/顺序/模考组卷可抽到 13 道且抽不到 pending 5 道', () => {
+  it('普通/智能/顺序/模考组卷只抽到保留的 13 道（其余 approved 转 disputed 隔离）', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();

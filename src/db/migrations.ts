@@ -685,4 +685,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'approve-batch1-release13',
     sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-502-1-v2','variant-502-2-v2','variant-502-3-v2','variant-502-4-v2','variant-502-6-v2','variant-504-1-v2','variant-504-2-v2','variant-504-3-v2','variant-504-4-v2','variant-504-5-v2','variant-606-2','variant-606-4','variant-606-5');`,
   },
+  {
+    version: 21,
+    name: 'approve-batch1-release5',
+    sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-502-5-v3','variant-504-6-v3','variant-606-1-v3','variant-606-3-v3','variant-606-6-v2');`,
+  },
 ];

@@ -6735,7 +6735,7 @@
       "explanation": "考点：优先级饥饿。原理：老化机制让进程等待越久、有效优先级逐步越高，在仍保留优先级次序的前提下保证低优先级进程最终能获得 CPU。为什么错：B 缩短时间片只改变轮转频率，不改变优先级排序，低优先级进程仍可能一直排在新到高优先级进程之后；C 先来先服务确实不再有优先级饥饿，但它取消了优先级调度，违反题干“保留优先级调度”的约束；D 扩大内存缓解的是页面置换与缺页问题，不改变 CPU 就绪队列的排序。易混：老化提升的是等待者的优先级，不是把调度算法换掉。记忆点：等得越久，优先级越高。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-5；版本隔离:替代旧版variant-502-5-v2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7034,7 +7034,7 @@
       "explanation": "考点：HTTP 无状态。原理：无状态指协议本身不保存请求间的会话上下文，每个请求自带服务器理解它所需的上下文信息，服务器不必依赖此前请求建立的状态。为什么错：A 把“协议不保存上下文”扩大成“服务器不能存数据”，服务器完全可以保存业务数据与会话数据；B 把无状态与连接复用混为一谈，同一连接上连续发送多个请求（keep-alive）与无状态并不冲突；C 否认了应用层会话机制，Cookie、Session 或令牌正是跨请求维持登录状态的常用手段。易混：无状态约束的是协议层上下文，不是服务器存储、连接复用或应用层会话。记忆点：请求自带上下文，登录靠会话机制。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-6；版本隔离:替代旧版variant-504-6-v2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8023,7 +8023,7 @@
       "explanation": "考点：TOGAF 核心方法。原理：B 架构开发方法即 ADM（Architecture Development Method），是 TOGAF 组织企业架构开发与演进的核心方法，以初步阶段、阶段 A 至 H 与需求管理构成循环迭代过程，其余组件围绕它配合。为什么错：A 架构内容框架（Architecture Content Framework）规定架构工件、交付物与内容元模型的构成，回答“产出什么”，不组织开发过程；C 企业连续体（Enterprise Continuum）把架构资产按通用到组织专用分类沉淀，回答“资产如何组织复用”，不组织开发活动；D 架构能力框架（Architecture Capability Framework）描述企业建立架构职能所需的组织、流程、技能与治理，回答“谁来做、凭什么做”，不是开发方法本身，也不等同于成熟度评估。易混：ADM 管开发过程，内容框架管工件，连续体管资产，能力框架管职能。记忆点：TOGAF 核心是 ADM。术语出处：TOGAF 9.1 ADM 与架构能力框架章节（The Open Group）。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-1；版本隔离:替代旧版variant-606-1-v2；术语出处:TOGAF 9.1 Architecture Development Method/Architecture Content Framework/Enterprise Continuum/Architecture Capability Framework",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8069,7 +8069,7 @@
       "explanation": "考点：ADM 需求管理。原理：C 需求管理（Requirements Management）位于 ADM 环形图中心，是贯穿各阶段的动态过程：各阶段识别出的架构需求在此记录、基线化并跨阶段跟踪，需求变更也要经此记录优先级、评估对各层架构的影响，再回流相关阶段处理，变更只是其中一部分而非全部。为什么错：A 架构愿景（Architecture Vision）是阶段 A，确定范围、干系人与目标愿景；B 迁移规划（Migration Planning）是阶段 F，安排基线到目标架构的过渡项目；D 实施治理（Implementation Governance）是阶段 G，监督实施项目符合架构。三者都是环上的单个阶段，不承担跨阶段需求的识别、记录、跟踪与变更管理。易混：愿景、迁移、治理在环上，需求管理在中心。记忆点：ADM 图中心是需求管理。术语出处：TOGAF 9.1 ADM Architecture Requirements Management，https://coe.qualiware.com/resources/togaf/9-1/part2-adm/adm-architecture-requirements-management/",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-3；版本隔离:替代旧版variant-606-3-v2；术语出处:TOGAF 9.1 ADM Architecture Requirements Management https://coe.qualiware.com/resources/togaf/9-1/part2-adm/adm-architecture-requirements-management/",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8138,7 +8138,7 @@
       "explanation": "考点：企业连续体。原理：企业连续体把架构资产按从通用、行业通用到组织专用的谱系分类沉淀，形成可跨项目检索与复用的资产库，并支持资产随企业演进不断专用化。为什么错：B 监督实施合规性是架构治理与实施治理（阶段 G）的职责，管的是项目是否偏离架构；C 评估变更影响属于需求管理与架构变更管理（阶段 H），管的是变更要不要做、影响多大；D 规划向目标架构的迁移是机会与解决方案、迁移规划（阶段 E/F）的工作，管的是过渡路径与项目排序。易混：连续体管资产分类复用，治理管合规，变更管理管影响评估，迁移规划管过渡路径。记忆点：连续体沉淀架构资产。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-606-6",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
