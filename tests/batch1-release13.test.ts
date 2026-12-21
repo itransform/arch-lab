@@ -20,11 +20,11 @@ const RELEASE5 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批1首批13道放行 内容包', () => {
-  it('354 不变、approved 288/pending 66、13 道与修订 5 道均 approved', () => {
+  it('354 不变、approved 311/pending 43、13 道与修订 5 道均 approved', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(288);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(66);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(311);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(43);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE13) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     for (const key of RELEASE5) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
@@ -49,10 +49,10 @@ describe('批1首批13道放行 v20迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(780);
+    ).toBe(803);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(66);
+    ).toBe(43);
 
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;

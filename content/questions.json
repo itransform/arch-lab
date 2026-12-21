@@ -6781,7 +6781,7 @@
       "explanation": "考点：分页与分段。原理：分页是物理划分，页大小固定相等，对程序员透明；分段按程序逻辑模块划分，段长可变。为什么错：A 把分页说成逻辑划分；C 把两者正好说反；D 忽略分段的逻辑性。易混：页是物理的、段是逻辑的。记忆点：分页等大物理，分段可变逻辑。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6804,7 +6804,7 @@
       "explanation": "考点：Belady 异常。原理：FIFO 按装入顺序淘汰。逐步推演：3 框缺页位置 1,2,3,4,5,6,7,10,11 共 9 次；4 框缺页位置 1,2,3,4,7,8,9,10,11,12 共 10 次，容量增大缺页反增。为什么错：A、B、C 的数值与逐步推演不符。易混：OPT、LRU 是栈算法，无 Belady 异常。记忆点：FIFO 经典串 3 框 9 次、4 框 10 次。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-2-v2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6827,7 +6827,7 @@
       "explanation": "考点：TLB。原理：TLB（快表）缓存常用页表项，地址转换时先查 TLB，避免每次访存都去内存查页表。为什么错：A 缓存指令和数据的是 Cache；B TLB 不增加内存容量；C 文件目录由文件系统管理。易混：TLB 缓存的是页表项，不是数据。记忆点：快表快在免查页表。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6850,7 +6850,7 @@
       "explanation": "考点：分页地址划分。原理：页号 = 5000 ÷ 1024 = 4（取整），页内偏移 = 5000 − 4×1024 = 904。为什么错：B 页号和偏移都算错；C 偏移 500 不是余数；D 页号多算了 1。易混：页号取商、偏移取余。记忆点：商是页号，余是偏移。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-4",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6873,7 +6873,7 @@
       "explanation": "考点：文件分配方式。原理：索引分配用索引块记录各数据块位置，可直接定位任意块支持随机访问，数据块离散存放无外碎片。为什么错：A 连续分配随机访问快但有外碎片；C 链接分配只能顺链查找、随机访问慢；D 顺序分配本质仍是连续存放。易混：索引块换随机访问与无外碎片。记忆点：查索引块直达数据块。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-5",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6896,7 +6896,7 @@
       "explanation": "考点：LRU 置换。原理：LRU 淘汰最久未被使用的页面，基于局部性原理，效果接近 OPT。为什么错：B 最先装入是 FIFO；C 引用次数最少是 LFU；D 页大小固定，不存在占用最大的页。易混：LRU 看最近使用时间，LFU 看使用次数。记忆点：LRU 淘汰最久没用的。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-503-6",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7057,7 +7057,7 @@
       "explanation": "主机位 6 位，2^6-2=62，去掉网络与广播地址。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7103,7 +7103,7 @@
       "explanation": "VLAN 在二层逻辑隔离广播域，跨 VLAN 需三层设备转发。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7126,7 +7126,7 @@
       "explanation": "发送时延=报文长度/带宽；距离/传播速度是传播时延。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7149,7 +7149,7 @@
       "explanation": "/26 每子网 64 地址，130 落在 128~191 段，网络地址 .128。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7333,7 +7333,7 @@
       "explanation": "考点：硬实时与软实时。原理：实时性看错过截止期的后果，硬实时如汽车制动控制，超时即功能失效甚至事故；软实时如视频播放，偶尔超时只是卡顿。为什么错：A 响应快慢是程度不是分类标准；C 是否用 RTOS 与截止期后果无关，裸机也可硬实时；D 功耗是另一维度。易混：硬/软不是快/慢，而是后果是否可容忍。记忆点：硬实时错过即失败。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7356,7 +7356,7 @@
       "explanation": "考点：交叉开发。原理：目标板资源弱且架构常与开发机不同，代码在宿主机上用交叉编译器生成目标机指令，再下载运行调试。为什么错：A 目标机通常无完整工具链；C 两者同时编译无此流程；D 云端只是宿主机的一种位置，不是必需。易混：交叉指编译机与运行机不同。记忆点：宿主机编、目标机跑。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7402,7 +7402,7 @@
       "explanation": "考点：嵌入式系统特点。原理：嵌入式为特定应用定制，软硬件可裁剪，资源、功耗、成本受限且强调可靠性。为什么错：A 通用性是通用计算机特点；C 屏幕大小非本质，很多嵌入式无屏；D 任意安装违背专用与受控。易混：专用、受限、可靠三词定性。记忆点：专用受限是嵌入式。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7425,7 +7425,7 @@
       "explanation": "考点：低功耗设计。原理：功耗随电压频率上升，动态调压调频、空闲休眠、低功耗器件都能降耗。为什么错：A/B/C 都是有效手段，只有 D 提高主频常开与降耗目标相反，故选 D。易混：本题问不包括，先排除正确手段。记忆点：降频休眠选低功耗件。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7494,7 +7494,7 @@
       "explanation": "考点：哈夫曼编码。原理：哈夫曼按符号出现概率分配变长码，高频短码低频长码，解码可完全还原，属无损熵编码。为什么错：A 有损会丢信息；C 变换编码如 DCT；D 预测编码用邻近值预测。易混：熵编码利用概率分布。记忆点：高频短码是哈夫曼。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7517,7 +7517,7 @@
       "explanation": "考点：流媒体 QoS。原理：网络时延抖动使数据到达不均匀，播放缓冲先存一段再播吸收抖动，自适应码率随带宽升降画质。为什么错：A 加大文件更占带宽；C 提分辨率加剧卡顿；D 下载完再播就不是流媒体。易混：缓冲治抖动，码率治带宽变化。记忆点：流媒靠缓冲抗抖动。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7540,7 +7540,7 @@
       "explanation": "考点：QoS 指标。原理：服务质量从网络传输角度衡量：带宽、时延、抖动、丢包率。为什么错：A/B/C 都是典型 QoS 指标，只有 D 文件大小是内容属性不是传输质量，故选 D。易混：QoS 看传输不看文件本身。记忆点：带宽时延抖动丢包。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7885,7 +7885,7 @@
       "explanation": "考点：ESB 作用。原理：企业服务总线作服务中介，负责消息路由、协议转换、格式适配，让服务松耦合集成。为什么错：A 存储是数据库职责；B 前端渲染与 ESB 无关；D 编译部署是构建环节。易混：ESB 是集成中介，不是业务服务本身。记忆点：ESB 管路由、转换、集成。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7908,7 +7908,7 @@
       "explanation": "考点：SOA 与微服务。原理：微服务把服务拆细，每个独立部署、独立数据、去中心治理；传统 SOA 更偏企业集成与集中式 ESB。为什么错：B 共用数据库恰是耦合的表现；C 微服务同样有接口契约；D SOA 正是以服务为基本单元。易混：区别在粒度与自治程度。记忆点：微服务独立部署、自治治理。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7931,7 +7931,7 @@
       "explanation": "微服务拆分应结合业务能力和领域边界，尽量保证服务内部高内聚、服务之间低耦合，使各业务能够独立部署和演进。A错误，按物理表拆分容易割裂完整业务操作，增加跨服务调用。B错误，按技术层拆分容易导致一次业务变更需要多个服务协同修改。C错误，代码规模和工作量不能准确反映业务边界，可能增加跨服务依赖。D正确，基于业务能力和限界上下文拆分有助于明确职责与数据所有权。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7954,7 +7954,7 @@
       "explanation": "考点：分布式事务。原理：跨服务强一致代价高，Saga 把长事务拆为一系列本地事务加补偿动作，失败时逆序补偿，达到最终一致。为什么错：A 两阶段提交是强一致方案且会阻塞；C、D 的单机锁、文件锁跨不了服务边界。易混：Saga 用补偿换最终一致。记忆点：Saga 失败就逆序补偿。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-4",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7977,7 +7977,7 @@
       "explanation": "考点：服务熔断。原理：下游故障时熔断器快速失败、不再等待，防止线程堆积与级联雪崩，恢复后再半开试探。为什么错：A 熔断不加速正常请求；B 加密、C 压缩与故障隔离无关。易混：熔断治的是级联失败。记忆点：熔断隔离故障防雪崩。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-5",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8000,7 +8000,7 @@
       "explanation": "考点：分布式单体。原理：服务拆了却强耦合、共享数据库、必须一起部署，只有分布式的复杂性，没有独立演进的收益。为什么错：A 单机应用不是分布式单体；C 有无数据库不是定义；D 用户数量与耦合无关。易混：拆了服务不等于微服务。记忆点：强耦合拆分是分布式单体。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-605-6",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
