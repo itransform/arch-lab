@@ -83,3 +83,17 @@
   （354 题全扫）；provenance 全为 variant，603-2-v3 的 kpSlug 为 kp-302（批4 文档已登记）。
 - 未验：vitest 本体与放行后组卷/提交真实入口、真实用户库 v23/v26/v27 升级、CI 结果回读、
   官方大纲逐字核对、Codex 语义定版。
+
+## 执行附记（2026-12-21，放行 PR 同步）
+
+- Codex 定版：#94 review（2026-12-21T12:14:47Z，HEAD `9f9db592`）verified——放行 26、
+  保持 `variant-hotspot-hallucination-2-v2`（第二可辩护项）与 `variant-602-6-v2`
+  （结构性泄答未消除）pending；601-3-v2 仅多 1 字、语义唯一性可接受。#94 已合并，
+  main `4f4edbf` 为本批基线。
+- 本批执行：内容包 26 道 `reviewStatus: pending->approved`（内容与 key 不改），
+  迁移 v28 `approve-release28-review26` 同款守卫
+  （`manually_edited=0 AND review_status='pending' AND retired=0`，人工保护/历史保留/幂等）；
+  执行后口径：内容包 354 = approved 352 + pending 2，全新库 880 = 844 + 2 + 34。
+  上文 326/28、818/28 为复验时口径，保留作依据记录。
+- 保持 2 道的后续改题（换 key）不在本批范围；真实用户库升级、CI/harness 与
+  官方大纲逐字核对仍未验证，见 PR 正文未验证项。

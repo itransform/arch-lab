@@ -60,11 +60,10 @@ describe('热点方向内容包', () => {
           expect(q.explanation, `${q.contentKey} 解析缺 ${letter}`).toContain(letter);
         }
         expect(q.provenance).toBe('variant');
-        // 批3候选2道已放行 approved（docs/batch3-release2.md），其余热点变式保持 pending 待修订
+        // 批3候选2道 + 修订10道复验放行9道 approved（#94 定版），
+        // 仅 hallucination-2-v2 保持 pending
         expect(q.reviewStatus).toBe(
-          ['variant-hotspot-hallucination-3', 'variant-hotspot-datalake-1'].includes(q.contentKey)
-            ? 'approved'
-            : 'pending',
+          q.contentKey === 'variant-hotspot-hallucination-2-v2' ? 'pending' : 'approved',
         );
         expect(q.sourceNote).toContain('自编');
         expect(q.sourceNote).toContain('待审核');
@@ -96,7 +95,7 @@ describe('热点方向内容包', () => {
     expect(hotspotText).not.toContain('必考');
   });
 
-  it('种子导入后四方向可在知识精讲中学习，变式题进入待审核池', () => {
+  it('种子导入后四方向可在知识精讲中学习，变式题复验状态正确', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db); // 幂等：重复导入不重复、不覆盖审核状态
@@ -121,8 +120,8 @@ describe('热点方向内容包', () => {
            WHERE kp.slug = ? AND q.review_status = 'pending'`,
         )
         .get(h.slug) as { n: number };
-      // kp-321/kp-323 各放行 1 道后 pending 剩 2，kp-322/kp-324 仍 3
-      expect(pending.n).toBe(h.slug === 'kp-322' || h.slug === 'kp-324' ? 3 : 2);
+      // 复验放行后仅 kp-321 的 hallucination-2-v2 保持 pending，其余方向 pending 清零
+      expect(pending.n).toBe(h.slug === 'kp-321' ? 1 : 0);
     }
   });
 

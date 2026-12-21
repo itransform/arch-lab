@@ -1,0 +1,133 @@
+// ArchLab Copyright (c) 2026 lutao. All rights reserved.
+import { describe, expect, it } from 'vitest';
+import { openDatabase, runMigrations } from '../src/db/database.js';
+import { loadContentPacks, seedContent } from '../src/content/seed.js';
+import { answerQuestion, quizSession } from '../src/domain/learning.js';
+import { startSimulation } from '../src/domain/exam.js';
+
+// 28道修订题复验放行26（#94 Codex verified 定版：放行26、保持2 pending）；
+// 内容与 key 不改，仅 reviewStatus pending->approved + v28 迁移。
+const RELEASE26 = [
+  'variant-hotspot-hallucination-1-v2', 'variant-hotspot-rag-1-v2', 'variant-hotspot-rag-2-v2',
+  'variant-hotspot-rag-3-v2', 'variant-hotspot-datalake-2-v2', 'variant-hotspot-datalake-3-v2',
+  'variant-hotspot-aiops-1-v2', 'variant-hotspot-aiops-2-v2', 'variant-hotspot-aiops-3-v2',
+  'variant-501-1-v2', 'variant-501-2-v2', 'variant-501-4-v2',
+  'variant-505-2-v2', 'variant-505-6-v2',
+  'variant-506-3-v2', 'variant-506-4-v2', 'variant-506-5-v2', 'variant-506-6-v2',
+  'variant-601-3-v2', 'variant-601-6-v2',
+  'variant-602-1-v2', 'variant-602-5-v2',
+  'variant-603-2-v3',
+  'variant-604-2-v2', 'variant-604-3-v2', 'variant-604-5-v2',
+];
+const KEEP2 = ['variant-hotspot-hallucination-2-v2', 'variant-602-6-v2'];
+const ph = (keys: string[]) => keys.map(() => '?').join(',');
+
+describe('复验放行26 内容包', () => {
+  it('354 不变、approved 352/pending 2、26 approved、保持2 pending', () => {
+    const qs = loadContentPacks().questions.questions as any[];
+    expect(qs).toHaveLength(354);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
+    expect(qs.filter((q) => q.reviewStatus === 'pending').map((q) => q.contentKey).sort())
+      .toEqual([...KEEP2].sort());
+    const byKey = new Map(qs.map((q) => [q.contentKey, q]));
+    for (const key of RELEASE26) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
+  });
+});
+
+describe('复验放行26 v28迁移与真实入口', () => {
+  it('全新库：计数 880=844+2+34，26 可提交、保持2不可提交，重复 seed 幂等', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(844);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
+    const idOf = (key: string) =>
+      (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
+    for (const key of RELEASE26) {
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
+    }
+    for (const key of KEEP2) {
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).toBeNull();
+    }
+  });
+
+  it('普通/智能/顺序/随机/模考组卷可抽到 26 道（隔离其余 approved）', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    db.prepare(
+      `UPDATE questions SET review_status='disputed' WHERE review_status='approved' AND content_key NOT IN (${ph(RELEASE26)})`,
+    ).run(...RELEASE26);
+    const idOf = (key: string) =>
+      (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
+    const want = new Set(RELEASE26.map(idOf));
+    for (const mode of ['mixed', 'smart', 'sequence', 'random'] as const) {
+      const ids = quizSession(db, 1, { mode, count: 50 }).map((q: any) => q.id);
+      expect(new Set(ids), mode).toEqual(want);
+    }
+    const sim = startSimulation(db, 1, 'comprehensive') as any;
+    expect(sim.error).toBeUndefined();
+    const itemIds = (db.prepare(
+      `SELECT question_id FROM simulation_items WHERE simulation_id=?`,
+    ).all(sim.id) as any[]).map((r) => r.question_id);
+    expect(new Set(itemIds)).toEqual(want);
+  });
+
+  it('升级库：v28 只放行非人工 pending，历史保留，幂等', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    db.prepare(
+      `UPDATE questions SET review_status='pending',manually_edited=0,retired=0 WHERE content_key IN (${ph(RELEASE26)})`,
+    ).run(...RELEASE26);
+    const qid = db.prepare(`SELECT id,kp_id FROM questions WHERE content_key='variant-604-5-v2'`).get() as any;
+    db.prepare(`INSERT INTO attempts(user_id,question_id,selected_json,correct) VALUES(1,?,'["A"]',1)`).run(qid.id);
+    db.prepare(`INSERT INTO bookmarks(user_id,question_id) VALUES(1,?)`).run(qid.id);
+    db.prepare(
+      `INSERT INTO review_cards(user_id,question_id,kp_id,front,back,next_review_at) VALUES(1,?,?,'f','b','2030-01-01')`,
+    ).run(qid.id, qid.kp_id);
+    db.prepare(`DELETE FROM schema_migrations WHERE version=28`).run();
+    expect(runMigrations(db)).toEqual([28]);
+    expect(runMigrations(db)).toEqual([]);
+    seedContent(db);
+    seedContent(db);
+    expect(
+      (db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key IN (${ph(RELEASE26)}) AND review_status='approved' AND retired=0`).get(...RELEASE26) as any).c,
+    ).toBe(26);
+    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(1);
+    expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(1);
+    expect(
+      (db.prepare(`SELECT COUNT(*) c FROM review_cards WHERE user_id=1 AND next_review_at LIKE '2030%'`).get() as any).c,
+    ).toBe(1);
+  });
+
+  it('人工保护：人工 rejected/编辑 pending/存疑/停用不被 v28 覆盖，保持2不放行', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const set = (key: string, status: string, manual: number, retired = 0) =>
+      db.prepare(`UPDATE questions SET review_status=?,manually_edited=?,retired=? WHERE content_key=?`)
+        .run(status, manual, retired, key);
+    set(RELEASE26[0], 'rejected', 1);
+    set(RELEASE26[1], 'pending', 1);
+    set(RELEASE26[2], 'disputed', 0);
+    set(RELEASE26[3], 'pending', 0, 1);
+    db.prepare(
+      `UPDATE questions SET review_status='pending',manually_edited=0,retired=0 WHERE content_key IN (${ph(RELEASE26.slice(4))})`,
+    ).run(...RELEASE26.slice(4));
+    db.prepare(`DELETE FROM schema_migrations WHERE version=28`).run();
+    expect(runMigrations(db)).toEqual([28]);
+    seedContent(db);
+    const get = (key: string) =>
+      (db.prepare(`SELECT review_status FROM questions WHERE content_key=?`).get(key) as any).review_status;
+    expect(get(RELEASE26[0])).toBe('rejected');
+    expect(get(RELEASE26[1])).toBe('pending');
+    expect(get(RELEASE26[2])).toBe('disputed');
+    expect(get(RELEASE26[3])).toBe('pending');
+    for (const key of RELEASE26.slice(4)) expect(get(key), key).toBe('approved');
+    for (const key of KEEP2) expect(get(key), key).toBe('pending');
+    expect(runMigrations(db)).toEqual([]);
+  });
+});
