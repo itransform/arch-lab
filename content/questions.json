@@ -6252,7 +6252,7 @@
       "explanation": "选C。剂量是高危硬事实，题干已明示每例摘要生效前逐例核对、不得以抽检代替。B 的句级引用绑定与覆盖率质检在辅助回看、批次质检目标下本身成立，但引用存在不证明引用支持结论（可能张冠李戴），且其明示抽检通过后全量生效，恰与逐例核对要求冲突，故排除；A 把群体常用量写成参考值，仍可能被当作本例医嘱执行，高危字段应留空待填；D 微调注入的是通用知识与模板，注入不了这位患者的个体医嘱。C 结构化抽取后逐例回查病历与医嘱，低置信标红、医生确认才生效，满足逐例核对与责任边界。易混：可溯源不等于已验证，抽检合格不等于本例正确。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-hallucination-2-v2；按#79 Codex安排补题干逐例约束并排除抽检全量生效，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7586,7 +7586,7 @@
       "explanation": "选B。MP3 是音频有损压缩，利用人耳听觉掩蔽：强音附近频率相近的弱音听不见，可量化丢弃以换高压缩比。A 视觉掩蔽属图像与视频的感知处理，与音频编码无关；C 空间相关冗余指图像相邻像素的相关性，是帧内压缩去除的对象；D 时间相关冗余指视频相邻帧的相关性，是帧间压缩去除的对象。易混：音频靠听觉掩蔽，图像靠视觉不敏感与空间相关，视频再加时间相关。记忆点：MP3 丢听不见的音。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-6-v2；按#79 Codex安排统一选项粒度消除正确项独长，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null

@@ -60,11 +60,8 @@ describe('热点方向内容包', () => {
           expect(q.explanation, `${q.contentKey} 解析缺 ${letter}`).toContain(letter);
         }
         expect(q.provenance).toBe('variant');
-        // 批3候选2道 + 修订10道复验放行9道 approved（#94 定版），
-        // 仅 hallucination-2-v3 保持 pending
-        expect(q.reviewStatus).toBe(
-          q.contentKey === 'variant-hotspot-hallucination-2-v3' ? 'pending' : 'approved',
-        );
+        // 热点题全部 approved（hallucination-2-v3 随 v30 放行）
+        expect(q.reviewStatus).toBe('approved');
         expect(q.sourceNote).toContain('自编');
         expect(q.sourceNote).toContain('待审核');
         expect(q.examYear).toBeNull();
@@ -120,8 +117,8 @@ describe('热点方向内容包', () => {
            WHERE kp.slug = ? AND q.review_status = 'pending'`,
         )
         .get(h.slug) as { n: number };
-      // 复验放行后仅 kp-321 的 hallucination-2-v3 保持 pending，其余方向 pending 清零
-      expect(pending.n).toBe(h.slug === 'kp-321' ? 1 : 0);
+      // v30 放行后各方向 pending 清零
+      expect(pending.n).toBe(0);
     }
   });
 

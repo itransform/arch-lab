@@ -1,17 +1,17 @@
-# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行+批3需修订10道改写换key+批4需修订11道改写换key+映射一期1道归kp-301+复验放行26道+保持2道修订换-v3 key同步）
+# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行+批3需修订10道改写换key+批4需修订11道改写换key+映射一期1道归kp-301+复验放行26道+保持2道修订换-v3 key+剩余2道放行同步）
 
 ## 基线与计数验算
-- 全库基线(全新库):total 880 = approved 844 + pending 2 + disputed 34(844+2+34=880,验算一致);内容包变式 354 = approved 352 + pending 2。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key、批3需修订10道改写换-v2 key、批4需修订11道改写换key,旧key均不在内容包;28道修订题经复验(#94 Codex verified定版)放行26道approved、保持2道pending并已按#79安排修订换-v3 key(variant-hotspot-hallucination-2-v3、variant-602-6-v3,仍pending待复验,依据docs/pending2-revision.md)。升级库另有旧7+旧10+旧11+旧2道行保留历史:v23/v26/v27/v29将其非人工approved/pending转disputed并一律retired=1,故累计升级库total 910 = approved 844 + pending 2 + disputed 64(844+2+64=910;构造口径仅插本批旧2行时882=844+2+36),与全新库口径不同、不得混报。
-- 未归类 27 = approved 15 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 63 条、去重后 51 道(2+27+34-12=51),另已放行 82 道(批1共18+批2共23+批3候选2+批4候选13+复验放行26)与映射一期已归类 1 道(past-2021-autumn-71 归 kp-301)单列,跟踪合计仍 134 道(51+82+1=134)。
-- 批2候选23道、批3候选2道、批4候选13道与复验放行26道只改 reviewStatus(pending->approved,复验放行迁移v28带人工保护守卫);批2需修订7道改写按#86方案实质改题换-v2 key、批3需修订10道改写换key、批4需修订11道改写换key,旧key retired保留历史;保持pending的2道已改题换-v3 key、仍pending待Codex复验,不在本批放行。未归类 15 道 approved 保持可练只待分类(另 15 道缺细目保留清单不强挂、待二期定版),past-2021-autumn-71 按 #79 评论 7907811663 定版方向归 kp-301(仅 kpSlug 变更,状态不变,seed 同步不新增迁移),隔离 34 保持 disputed(升级库另加旧7+旧10+旧11+旧2道retired行)。
+- 全库基线(全新库):total 880 = approved 846 + pending 0 + disputed 34(846+0+34=880,验算一致);内容包变式 354 = approved 354 + pending 0。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key、批3需修订10道改写换-v2 key、批4需修订11道改写换key,旧key均不在内容包;28道修订题经复验(#94 Codex verified定版)放行26道approved、保持2道按#79安排修订换-v3 key(variant-hotspot-hallucination-2-v3、variant-602-6-v3,依据docs/pending2-revision.md),经#98 Codex verified后单提放行PR、迁移v30仅放行未人工编辑且未停用的pending。升级库另有旧7+旧10+旧11+旧2道行保留历史:v23/v26/v27/v29将其非人工approved/pending转disputed并一律retired=1,故累计升级库total 910 = approved 846 + pending 0 + disputed 64(846+0+64=910;构造口径仅插旧2行时882=846+0+36),与全新库口径不同、不得混报。
+- 未归类 27 = approved 15 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 61 条、去重后 49 道(0+27+34-12=49),另已放行 84 道(批1共18+批2共23+批3候选2+批4候选13+复验放行26+剩余2道放行)与映射一期已归类 1 道(past-2021-autumn-71 归 kp-301)单列,跟踪合计仍 134 道(49+84+1=134)。
+- 批2候选23道、批3候选2道、批4候选13道与复验放行26道只改 reviewStatus(pending->approved,复验放行迁移v28带人工保护守卫);批2需修订7道改写按#86方案实质改题换-v2 key、批3需修订10道改写换key、批4需修订11道改写换key,旧key retired保留历史;保持pending的2道已改题换-v3 key,经#98复验后由迁移v30放行(仅未人工编辑、未停用、当前pending)。未归类 15 道 approved 保持可练只待分类(另 15 道缺细目保留清单不强挂、待二期定版),past-2021-autumn-71 按 #79 评论 7907811663 定版方向归 kp-301(仅 kpSlug 变更,状态不变,seed 同步不新增迁移),隔离 34 保持 disputed(升级库另加旧7+旧10+旧11+旧2道retired行)。
 - 测试证据见本批 PR 正文(本地全量/类型检查/构建与 CI 口径分开标注),台账不复述数字以免过期;新 HEAD 的 CI 以推送后结果为准(见文末未验证项)。
 - 连退两次根因与本版方法:上一版隔离理由只根据本台账截短的 stem 摘录推断,未逐条读完整题包(content/past-exam.json)的 stem/options/answer/explanation/sourceNote,故把题包已有表格误写成缺表、把已记录的判分冲突误写成待复算。本版逐条以 contentKey 回查完整题包,隔离理由按 sourceNote 已记录类别归类,并分清三件事:台账摘录截短(仅本文件展示问题)、题包现有材料(题干/选项/答案/解析/sourceNote 实际有什么)、原卷核实情况(本轮未核官方原卷)。sourceNote 中的审计备注是存疑记录、不是标准答案(个别审计备注本身亦有误,见 past-2025-spring-11),恢复前须核原卷或教材原文。
 - 隔离 34 按 sourceNote 类别验算:12+2+2+14+4=34。其中 #58 缺必要材料 12 道(past-2020-autumn-1、past-2021-autumn-1/6/8/52、past-2022-autumn-2、past-2024-spring-69/70/71/72/74/75);另 2 道题干引用图示缺失(past-2022-autumn-1、past-2025-autumn-6);#57 判分与题面复算冲突 2 道(past-2021-autumn-7/70);审计存疑 14 道;补写解析时发现口径冲突 4 道(past-2024-spring-24/26/38/62)。逐题类别与依据见隔离组各条。
 
-## 待审2(修订换-v3 key,仍 pending 待复验)
-构成:28道修订题复验后放行26道,以下2道按#79 Codex安排修订换key、新稿保持pending待复验,放行另提PR,不批量放行。
-- variant-hotspot-hallucination-2-v3 kp=kp-321 status=pending stem=某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量。院方要求剂量等关键字段在每例摘要生效前必须逐例核对，不得以抽检代替。最能满足该要求的治理设计是（）。 后续:旧-v2第二可辩护项已修订(题干逐例约束+B明示抽检全量生效,答案轮换C),待Codex复验,依据docs/pending2-revision.md
-- variant-602-6-v3 kp=kp-602 status=pending stem=MP3 压缩主要利用的是（）。 后续:旧-v2正确项独长8对4/4/4已修订(四项等长6字,答案轮换B),待Codex复验,依据docs/pending2-revision.md
+## 剩余2道已放行(修订换-v3 key,pending->approved)
+构成:28道修订题复验后放行26道,以下2道按#79 Codex安排修订换key、经#98 Codex verified后单提放行PR,迁移v30仅放行未人工编辑且未停用的pending,内容与key未改。
+- variant-hotspot-hallucination-2-v3 kp=kp-321 status=approved stem=某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量。院方要求剂量等关键字段在每例摘要生效前必须逐例核对，不得以抽检代替。最能满足该要求的治理设计是（）。 后续:旧-v2第二可辩护项已修订(题干逐例约束+B明示抽检全量生效,答案轮换C),#98复验通过后v30放行,依据docs/pending2-revision.md
+- variant-602-6-v3 kp=kp-602 status=approved stem=MP3 压缩主要利用的是（）。 后续:旧-v2正确项独长8对4/4/4已修订(四项等长6字,答案轮换B),#98复验通过后v30放行,依据docs/pending2-revision.md
 
 ## 批1首批13道已放行(pending->approved,2026-12-21)
 依据 docs/batch1-review.md 逐题结论与 Codex 定版,内容与 key 未改;升级库由迁移 v20 仅放行非人工编辑且仍 pending 的同 key 记录,人工 rejected/编辑/存疑不覆盖。
@@ -110,9 +110,9 @@
 ## 未验证项
 - 本批新 HEAD 的 CI 以推送后 GitHub Actions 结果为准;真实用户库升级未验(映射一期以构造旧库 seed 同步验证:全新/升级/人工保护,见 PR 正文),人工编辑过的 past-2021-autumn-71 实际分布未实证。
 - 未核官方原卷:隔离 34 的恢复条件中核原卷/教材、补图补材料、改判分均尚未执行,34 道继续 disputed;审计备注与补写解析均未当作标准答案。未归类 15 道 approved 候选方向已按完整题包选项/解析校正(past-2020-autumn-38 改为负载均衡和高可用性),为缺细目清单,最终考点归属/是否新建细目待 Codex 二期定版,不强挂;past-2021-autumn-71 已按 #79 评论 7907811663 归 kp-301。
-- 保持 pending 的 2 道已修订换-v3 key(hallucination-2-v3 逐例约束、602-6-v3 等长选项)待 Codex 复验,放行另批;批1共18道、批2候选23道、批3候选2道、批4候选13道与复验26道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md、docs/batch4-release13.md、docs/release28-review.md),606-1 与 606-6 同卷提示的组卷策略未定版。
+- 原保持 pending 的 2 道已修订换-v3 key(hallucination-2-v3 逐例约束、602-6-v3 等长选项)经#98复验、v30放行;批1共18道、批2候选23道、批3候选2道、批4候选13道、复验26道与剩余2道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md、docs/batch4-release13.md、docs/release28-review.md),606-1 与 606-6 同卷提示的组卷策略未定版。
 
-台账状态：批1共18道、批2候选23道、批3候选2道、批4候选13道与复验26道已放行 approved、待审 2 保持 pending、隔离 34 保持 disputed、未归类 27(approved 15+disputed 12)、映射一期 past-2021-autumn-71 已归 kp-301;本批待 Codex 验收。
+台账状态：批1共18道、批2候选23道、批3候选2道、批4候选13道、复验26道与剩余2道已放行 approved、待审 0、隔离 34 保持 disputed、未归类 27(approved 15+disputed 12)、映射一期 past-2021-autumn-71 已归 kp-301;本批待 Codex 验收。
 
 ## 批2放行23道(2026-12-21,逐题依据见 docs/batch2-release23.md)
 - variant-503-1-v2 分页与分段的根本区别: pending->approved,依据见 batch2-review.md 逐题结论与 batch2-release23.md
