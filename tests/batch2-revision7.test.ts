@@ -1,0 +1,189 @@
+// ArchLab Copyright (c) 2026 lutao. All rights reserved.
+import { describe, expect, it } from 'vitest';
+import { openDatabase, runMigrations } from '../src/db/database.js';
+import { loadContentPacks, seedContent } from '../src/content/seed.js';
+import {
+  answerQuestion,
+  quizOverview,
+  quizSession,
+  submitQuizBatch,
+} from '../src/domain/learning.js';
+
+// 批2需修订7道：按 #86 verified 方案改写换 -v2 key、新题 pending、旧题 retired 保留历史；
+// 601-6 按 Codex 建议改问触发复位条件。逐题依据见 docs/batch2-revision7.md，定版归 Codex。
+const MAP: Record<string, string> = {
+  'variant-505-2': 'variant-505-2-v2',
+  'variant-505-6': 'variant-505-6-v2',
+  'variant-601-3': 'variant-601-3-v2',
+  'variant-601-6': 'variant-601-6-v2',
+  'variant-602-1': 'variant-602-1-v2',
+  'variant-602-5': 'variant-602-5-v2',
+  'variant-602-6': 'variant-602-6-v2',
+};
+const OLD_KEYS = Object.keys(MAP);
+const NEW_KEYS = Object.values(MAP);
+const ph = (keys: string[]) => keys.map(() => '?').join(',');
+
+describe('批2需修订7道改写 内容包', () => {
+  it('354 不变、311/43、新key pending、旧key不在包、答案A2/B1/C2/D2、解析逐项引用', () => {
+    const qs = loadContentPacks().questions.questions as any[];
+    expect(qs).toHaveLength(354);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(311);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(43);
+    const byKey = new Map(qs.map((q) => [q.contentKey, q]));
+    for (const [oldKey, newKey] of Object.entries(MAP)) {
+      expect(byKey.has(oldKey), oldKey).toBe(false);
+      const q = byKey.get(newKey);
+      expect(q, newKey).toBeTruthy();
+      expect(q.reviewStatus, newKey).toBe('pending');
+      expect(q.sourceNote).toContain(`版本隔离:替代旧版${oldKey}`);
+      expect(q.options).toHaveLength(4);
+      expect(new Set(q.options).size).toBe(4);
+      for (const letter of 'ABCD') {
+        if (letter !== q.answer[0]) expect(q.explanation, `${newKey} ${letter}`).toContain(`${letter} `);
+      }
+    }
+    const dist = NEW_KEYS.map((k) => byKey.get(k).answer[0]).sort().join('');
+    expect(dist).toBe('AABCCDD');
+    // 正确项唯一最长仅登记的 601-3（多1字，方案复算）与 602-6（原题面保留）
+    const ul = NEW_KEYS.filter((key) => {
+      const q = byKey.get(key);
+      const lens = q.options.map((o: string) => o.length);
+      const cl = lens['ABCD'.indexOf(q.answer[0])];
+      return cl === Math.max(...lens) && lens.filter((x: number) => x === Math.max(...lens)).length === 1;
+    });
+    expect(ul).toEqual(['variant-601-3-v2', 'variant-602-6-v2']);
+    // 方案限定条件落题干/解析
+    expect(byKey.get('variant-505-6-v2').stem).toContain('报文长度固定');
+    expect(byKey.get('variant-601-3-v2').stem).toContain('保留抢占');
+    expect(byKey.get('variant-601-3-v2').stem).toContain('不永久改变');
+    expect(byKey.get('variant-601-6-v2').stem).toContain('哪种情况会触发看门狗复位');
+    expect(byKey.get('variant-601-6-v2').explanation).toContain('待机休眠超时唤醒');
+    expect(byKey.get('variant-602-1-v2').stem).toContain('基线 DCT 量化');
+    expect(byKey.get('variant-602-5-v2').stem).toContain('MPEG 视频编码部分');
+    expect(byKey.get('variant-602-6-v2').explanation).not.toContain('为什么错：A');
+  });
+});
+
+describe('批2需修订7道 v23迁移与真实入口', () => {
+  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数803/43、幂等', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    for (const key of OLD_KEYS) {
+      expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
+    }
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(803);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(43);
+    for (const slug of ['kp-505', 'kp-601', 'kp-602']) {
+      const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
+      for (const key of NEW_KEYS) {
+        const row = db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any;
+        expect(ids.has(row.id), `${slug} ${key}`).toBe(false);
+      }
+    }
+    for (const key of NEW_KEYS) {
+      const id = (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id;
+      expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] }), key).toBeNull();
+    }
+  });
+
+  it('升级库：旧7道 pending 转 disputed+retired、新题 pending、历史保留、提交全拒、幂等', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    // 模拟升级前旧库：7 道旧题 pending 且有答题/收藏/记忆卡历史
+    const kp = db.prepare(`SELECT id FROM knowledge_points WHERE slug='kp-602'`).get() as any;
+    const oldIds: number[] = [];
+    for (const key of OLD_KEYS) {
+      const info = db.prepare(
+        `INSERT INTO questions(stem,options_json,answer_json,content_key,kp_id,review_status,manually_edited)
+         VALUES('旧题','["甲","乙","丙","丁"]','["A"]',?,?,'pending',0)`,
+      ).run(key, kp.id);
+      oldIds.push(Number(info.lastInsertRowid));
+    }
+    for (const id of oldIds) {
+      db.prepare(`INSERT INTO attempts(user_id,question_id,selected_json,correct) VALUES(1,?,'["B"]',0)`).run(id);
+      db.prepare(`INSERT INTO bookmarks(user_id,question_id) VALUES(1,?)`).run(id);
+      db.prepare(
+        `INSERT INTO review_cards(user_id,question_id,kp_id,front,back,next_review_at)
+         VALUES(1,?,?,'f','b','2030-01-01')`,
+      ).run(id, kp.id);
+    }
+    expect(
+      (db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key IN (${ph(OLD_KEYS)}) AND review_status='pending' AND retired=0`).get(...OLD_KEYS) as any).c,
+    ).toBe(7);
+
+    db.prepare(`DELETE FROM schema_migrations WHERE version=23`).run();
+    expect(runMigrations(db)).toEqual([23]);
+    expect(runMigrations(db)).toEqual([]);
+    seedContent(db);
+    seedContent(db);
+
+    for (const key of OLD_KEYS) {
+      const row = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;
+      expect(row, key).toEqual({ review_status: 'disputed', retired: 1 });
+    }
+    for (const key of NEW_KEYS) {
+      const rows = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).all(key) as any[];
+      expect(rows, key).toEqual([{ review_status: 'pending', retired: 0 }]);
+    }
+    // 升级库计数：887 = 803 + 43 + 41
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(887);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(43);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(41);
+    // 历史保留
+    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(7);
+    expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(7);
+    expect((db.prepare(`SELECT COUNT(*) c FROM review_cards WHERE user_id=1 AND next_review_at LIKE '2030%'`).get() as any).c).toBe(7);
+    // 组卷与提交隔离：旧 retired、新 pending 均不进、不可答
+    const sessionIds = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: 'kp-602', count: 50 }).map((q: any) => q.id));
+    const newIds = NEW_KEYS.map((k) => (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(k) as any).id);
+    for (const id of [...oldIds, ...newIds]) {
+      expect(sessionIds.has(id)).toBe(false);
+      expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] })).toBeNull();
+    }
+    const batch = submitQuizBatch(db, 1, {
+      clientId: 'batch2-revision7',
+      answers: [...oldIds, ...newIds].map((questionId) => ({ questionId, selected: ['A'] })),
+    });
+    expect(batch.total).toBe(0);
+    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(7);
+    const overview = quizOverview(db, 1);
+    expect(overview.reviewPriority.wrongQuestions).toBe(0);
+    expect(overview.wrongGroups).toEqual([]);
+  });
+
+  it('人工编辑保护：manual 状态不覆盖但 retired 拒提交；rejected/disputed 不变', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    const insert = (key: string, status: string, manual: number) =>
+      Number(
+        db.prepare(
+          `INSERT INTO questions(stem,options_json,answer_json,content_key,review_status,manually_edited)
+           VALUES('旧题','["甲","乙","丙","丁"]','["A"]',?,?,?)`,
+        ).run(key, status, manual).lastInsertRowid,
+      );
+    const manualApproved = insert('variant-505-2', 'approved', 1);
+    const manualPending = insert('variant-505-6', 'pending', 1);
+    insert('variant-601-3', 'rejected', 0);
+    insert('variant-601-6', 'disputed', 0);
+    insert('variant-602-1', 'approved', 0);
+
+    db.prepare(`DELETE FROM schema_migrations WHERE version=23`).run();
+    expect(runMigrations(db)).toEqual([23]);
+    const get = (key: string) =>
+      db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;
+    expect(get('variant-505-2')).toEqual({ review_status: 'approved', retired: 1 });
+    expect(get('variant-505-6')).toEqual({ review_status: 'pending', retired: 1 });
+    expect(get('variant-601-3')).toEqual({ review_status: 'rejected', retired: 1 });
+    expect(get('variant-601-6')).toEqual({ review_status: 'disputed', retired: 1 });
+    expect(get('variant-602-1')).toEqual({ review_status: 'disputed', retired: 1 });
+    expect(answerQuestion(db, 1, { questionId: manualApproved, selected: ['A'] })).toBeNull();
+    expect(answerQuestion(db, 1, { questionId: manualPending, selected: ['A'] })).toBeNull();
+    expect(runMigrations(db)).toEqual([]);
+  });
+});
