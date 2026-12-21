@@ -149,3 +149,13 @@
 - 长度判定口径一致：以超出次长项的绝对字数与倍率双指标判定，datalake-1（+2 字、1.06 倍）判无泄答，rag-3（+8 字、1.29 倍且一项可常识排除）判需修订，阈值在两题之间明示。
 - 未验证：官方大纲原文与教材逐字核对、12 题语义定版与放行、修订后新 key 的长度复测，均归 Codex 定版后处理。
 - 可流转至：独立测试复验后由主聊天推独立 PR（docs/batch3-review）交 Codex 定版；本批不批量放行，2 道建议批准也保持 pending 等 Codex 指令。
+
+---
+
+## 交验证据附记（2026-12-21 补全量证据，回应 Codex harness 退回）
+
+- 退回点：Codex 评论确认上一 HEAD 44ea5e25f77293010f55fae7aaf255e43f50c9a6 的 CI run 50715178358 通过、harness run 50715178326 因 missing:全量 退出码 1；本附记与 PR 正文同步补真实全量证据后以新 HEAD 重新交验，不改逐题结论。
+- 全量范围与数字（口径明示）：本 PR 仅新增审核文档 docs/batch3-review.md，不改代码、题包与测试文件，全量测试范围与 base main 08ef034599d70604a220da20296743eb3ce79b9b 完全一致。base 所含 PR #75（HEAD 22f3c2f91d2fd7d7a5293c25ffdbe1229e50e0ae）正文记录的本地全量为 `npx vitest run` 43 个测试文件、192/192 通过，`npm run typecheck` 与 `npm run build` 均通过；该数字为本地口径、非 CI 日志原文。
+- CI 依据：本 PR 上一 HEAD 的 CI run 50715178358 已经 Codex 评论确认通过；连接器 get_check_runs 实测返回 403（Resource not accessible by integration），读不到 Actions 日志逐行文件/测试数，故不冒充 CI 日志数字，新 HEAD 的 CI（pnpm 口径）以推送后 Actions 结果为准、待 Codex 复验时核对。
+- 状态不变：批3 12 道全部保持 pending，建议批准 2 道（hallucination-3、datalake-1）不提前放行；需修订 10 道的结构不对称泄答判定（正确项唯一最长 11/12，逐题字数倍率与修订方向）与答案分布 A3/B5/C4/D0 登记保留，定版归 Codex。
+- 未验证：官方大纲/教材原文逐字核对、12 题语义与放行定版、10 道修订后新 key 长度复测、新 HEAD CI 与 harness 重检结果。
