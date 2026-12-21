@@ -13,15 +13,16 @@ const RELEASE13 = [
   'variant-603-1-v2', 'variant-603-3-v2', 'variant-603-4-v2', 'variant-603-5-v2', 'variant-603-6-v2',
   'variant-604-1', 'variant-604-4', 'variant-604-6',
 ];
+// 需修订11道已改写换 key（v27，见 docs/batch4-revision11.md），仍 pending 不可提交
 const REVISE11 = [
-  'variant-501-1', 'variant-501-2', 'variant-501-4', 'variant-603-2-v2',
-  'variant-506-3', 'variant-506-4', 'variant-506-5', 'variant-506-6',
-  'variant-604-2', 'variant-604-3', 'variant-604-5',
+  'variant-501-1-v2', 'variant-501-2-v2', 'variant-501-4-v2', 'variant-603-2-v3',
+  'variant-506-3-v2', 'variant-506-4-v2', 'variant-506-5-v2', 'variant-506-6-v2',
+  'variant-604-2-v2', 'variant-604-3-v2', 'variant-604-5-v2',
 ];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批4候选13道放行 内容包', () => {
-  it('354 不变、approved 326/pending 28、13 approved、需修订11道保持 pending', () => {
+  it('354 不变、approved 326/pending 28、13 approved、需修订11道改写后保持 pending', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
     expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(326);
