@@ -13,7 +13,7 @@ import {
 // 逐题依据见 docs/batch3-revision10.md，定版与放行归 Codex。
 const MAP: Record<string, string> = {
   'variant-hotspot-hallucination-1': 'variant-hotspot-hallucination-1-v2',
-  'variant-hotspot-hallucination-2': 'variant-hotspot-hallucination-2-v2',
+  'variant-hotspot-hallucination-2': 'variant-hotspot-hallucination-2-v3',
   'variant-hotspot-rag-1': 'variant-hotspot-rag-1-v2',
   'variant-hotspot-rag-2': 'variant-hotspot-rag-2-v2',
   'variant-hotspot-rag-3': 'variant-hotspot-rag-3-v2',
@@ -27,11 +27,11 @@ const OLD_KEYS = Object.keys(MAP);
 const NEW_KEYS = Object.values(MAP);
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 // 复验放行（#94 Codex 定版，v28）：新 key 中放行者 approved，保持者 pending
-const KEEP_PENDING = ['variant-hotspot-hallucination-2-v2'];
-const RELEASED_KEYS = NEW_KEYS.filter((k) => k !== 'variant-hotspot-hallucination-2-v2');
+const KEEP_PENDING = ['variant-hotspot-hallucination-2-v3'];
+const RELEASED_KEYS = NEW_KEYS.filter((k) => k !== 'variant-hotspot-hallucination-2-v3');
 
 describe('批3需修订10道改写 内容包', () => {
-  it('354 不变、352/2、新key 复验状态、旧key不在包、答案A3/B2/C2/D3、唯一最长0/10、解析逐项引用', () => {
+  it('354 不变、352/2、新key 复验状态、旧key不在包、答案A2/B2/C3/D3、唯一最长0/10、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
     expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
@@ -41,7 +41,7 @@ describe('批3需修订10道改写 内容包', () => {
       expect(byKey.has(oldKey), oldKey).toBe(false);
       const q = byKey.get(newKey);
       expect(q, newKey).toBeTruthy();
-      expect(q.reviewStatus, newKey).toBe(newKey === 'variant-hotspot-hallucination-2-v2' ? 'pending' : 'approved');
+      expect(q.reviewStatus, newKey).toBe(newKey === 'variant-hotspot-hallucination-2-v3' ? 'pending' : 'approved');
       expect(q.sourceNote).toContain(`版本隔离:替代旧版${oldKey}`);
       expect(q.options).toHaveLength(4);
       expect(new Set(q.options).size).toBe(4);
@@ -51,7 +51,7 @@ describe('批3需修订10道改写 内容包', () => {
       expect(q.explanation).toContain(`选${q.answer[0]}`);
     }
     const dist = NEW_KEYS.map((k) => byKey.get(k).answer[0]).sort().join('');
-    expect(dist).toBe('AAABBCCDDD');
+    expect(dist).toBe('AABBCCCDDD');
     const ul = NEW_KEYS.filter((key) => {
       const q = byKey.get(key);
       const lens = q.options.map((o: string) => o.length);
