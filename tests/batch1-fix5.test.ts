@@ -19,7 +19,7 @@ const MAP: Record<string, string> = {
 };
 const OLD_KEYS = Object.keys(MAP);
 const NEW_KEYS = Object.values(MAP);
-// 批1 其余 13 道本批不改状态，保持 pending
+// 批1 其余 13 道已于首批放行 approved（本批 5 道修订题仍 pending）
 const KEEP13 = [
   'variant-502-1-v2', 'variant-502-2-v2', 'variant-502-3-v2', 'variant-502-4-v2',
   'variant-502-6-v2', 'variant-504-1-v2', 'variant-504-2-v2', 'variant-504-3-v2',
@@ -28,7 +28,7 @@ const KEEP13 = [
 ];
 
 describe('批1修订5道 内容包', () => {
-  it('新key pending入包、旧key不在包、13道不变、正确项非唯一最长', () => {
+  it('新key pending入包、旧key不在包、13道已放行、正确项非唯一最长', () => {
     const qs = loadContentPacks().questions.questions as any[];
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
@@ -50,7 +50,7 @@ describe('批1修订5道 内容包', () => {
         if (letter !== q.answer[0]) expect(q.explanation).toContain(`${letter} `);
       }
     }
-    for (const key of KEEP13) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
+    for (const key of KEEP13) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     // 502-5 题干须限定保留优先级调度，排除先来先服务双解
     expect(byKey.get('variant-502-5-v3').stem).toContain('保留优先级调度');
     // 606-1/606-3 二次修订：官方术语与逐项解析一致，不靠凑字数
