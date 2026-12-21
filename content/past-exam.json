@@ -3268,7 +3268,7 @@
     },
     {
       "contentKey": "past-2021-autumn-71",
-      "kpSlug": null,
+      "kpSlug": "kp-301",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "（英语阅读理解）The prevailing distributed computing model of the current era is called client/server computing. A (71) is a solution in which the presentation, presentation logic, application logic, data manipulation and data layers are distributed between client PCs and one or more servers.",
