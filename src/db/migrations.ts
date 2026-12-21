@@ -715,4 +715,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'retire-batch3-revision10-old-keys',
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-hotspot-hallucination-1','variant-hotspot-hallucination-2','variant-hotspot-rag-1','variant-hotspot-rag-2','variant-hotspot-rag-3','variant-hotspot-datalake-2','variant-hotspot-datalake-3','variant-hotspot-aiops-1','variant-hotspot-aiops-2','variant-hotspot-aiops-3'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-hotspot-hallucination-1','variant-hotspot-hallucination-2','variant-hotspot-rag-1','variant-hotspot-rag-2','variant-hotspot-rag-3','variant-hotspot-datalake-2','variant-hotspot-datalake-3','variant-hotspot-aiops-1','variant-hotspot-aiops-2','variant-hotspot-aiops-3');`,
   },
+  {
+    version: 27,
+    name: 'retire-batch4-revision11-old-keys',
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-501-1','variant-501-2','variant-501-4','variant-603-2-v2','variant-506-3','variant-506-4','variant-506-5','variant-506-6','variant-604-2','variant-604-3','variant-604-5'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-501-1','variant-501-2','variant-501-4','variant-603-2-v2','variant-506-3','variant-506-4','variant-506-5','variant-506-6','variant-604-2','variant-604-3','variant-604-5');`,
+  },
 ];
