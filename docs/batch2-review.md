@@ -301,3 +301,13 @@
 | 未验证项 | 未核教材原文与官方大纲原文，kp 定义以题面主题推断、未与知识点定义表逐字核对；语义最终定版归 Codex，本文件 25 道「建议批准」不等于已放行，30 道状态未作任何变更，题包未改、未推送 |
 
 **可流转至**：独立测试（核对本文件 30 道 key/计数/去重与远端题包一致性），其后等 P1 串行推 PR 交 Codex 定版；5 道需修订题按各题结论改后换新 key、保持 pending 重新待审，不得批量放行。
+
+---
+
+## 交验证据附记（2026-12-21 补全量证据，回应 Codex harness 退回）
+
+- 退回点：Codex 评论确认上一 HEAD 79132776def522ea19db643e470eea559dc132d7 的 CI run 50713421634 通过、harness run 50713421583 因 missing:全量 退出码 1；本附记与 PR 正文同步补真实全量证据后以新 HEAD 重新交验，不改逐题结论。
+- 全量范围与数字（口径明示）：本 PR 仅新增审核文档 docs/batch2-review.md，不改代码、题包与测试文件，全量测试范围与 base main 08ef034599d70604a220da20296743eb3ce79b9b 完全一致。base 所含 PR #75（HEAD 22f3c2f91d2fd7d7a5293c25ffdbe1229e50e0ae）正文记录的本地全量为 `npx vitest run` 43 个测试文件、192/192 通过，`npm run typecheck` 与 `npm run build` 均通过；该数字为本地口径、非 CI 日志原文。
+- CI 依据：本 PR 上一 HEAD 的 CI run 50713421634 已经 Codex 评论确认通过；连接器 get_check_runs 实测返回 403（Resource not accessible by integration），读不到 Actions 日志逐行文件/测试数，故不冒充 CI 日志数字，新 HEAD 的 CI（pnpm 口径）以推送后 Actions 结果为准、待 Codex 复验时核对。
+- 状态不变：批2 30 道全部保持 pending，建议批准 25 道不提前放行；需修订 5 道（variant-505-2、variant-505-6、variant-601-3、variant-601-6 泄答，variant-602-6 解析标签）与批次级位置偏差（答案 B 占 60%、18/30；正确项唯一最长 9/30）登记保留，定版归 Codex。
+- 未验证：25 道放行与 5 道修订定版、教材/官方大纲原文逐字核对、新 HEAD CI 与 harness 重检结果。
