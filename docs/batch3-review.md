@@ -159,3 +159,11 @@
 - CI 依据：本 PR 上一 HEAD 的 CI run 50715178358 已经 Codex 评论确认通过；连接器 get_check_runs 实测返回 403（Resource not accessible by integration），读不到 Actions 日志逐行文件/测试数，故不冒充 CI 日志数字，新 HEAD 的 CI（pnpm 口径）以推送后 Actions 结果为准、待 Codex 复验时核对。
 - 状态不变：批3 12 道全部保持 pending，建议批准 2 道（hallucination-3、datalake-1）不提前放行；需修订 10 道的结构不对称泄答判定（正确项唯一最长 11/12，逐题字数倍率与修订方向）与答案分布 A3/B5/C4/D0 登记保留，定版归 Codex。
 - 未验证：官方大纲/教材原文逐字核对、12 题语义与放行定版、10 道修订后新 key 长度复测、新 HEAD CI 与 harness 重检结果。
+
+---
+
+## 交验证据附记二（2026-12-21 补 CI 数字与链接，回应 Codex harness 退回）
+
+- CI 数字与链接：上一 HEAD cd8a370e1cca4d301b1dc05d9174720224da71f5 的 CI run [50717200885](https://github.com/itransform/arch-lab/actions/runs/50717200885) 经 Codex 核实为 44 个文件、197/197 通过；harness 因触发事件正文为旧模板退回。本次先保存并回读新模板 PR 正文，再推送本附记新提交触发同步事件，使 harness 读到含全量证据的事件正文；不靠空提交或填关键词。
+- 状态不变：批3 12 道全部保持 pending，建议批准 2 / 需修订 10 / 待确认 0（2+10+0=12），逐题结论与结构不对称泄答判定（正确项唯一最长 11/12）不变，定版归 Codex。
+- 未验证：官方大纲/教材原文逐字核对、12 题定版、10 道修订后新 key 长度复测、新 HEAD 的 CI 与 harness 结果（连接器读不到 Actions 日志，待 Codex 复验核对，不冒充已通过）。
