@@ -18,17 +18,17 @@ const MAP: Record<string, string> = {
   'variant-601-6': 'variant-601-6-v2',
   'variant-602-1': 'variant-602-1-v2',
   'variant-602-5': 'variant-602-5-v2',
-  'variant-602-6': 'variant-602-6-v2',
+  'variant-602-6': 'variant-602-6-v3',
 };
 const OLD_KEYS = Object.keys(MAP);
 const NEW_KEYS = Object.values(MAP);
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 // 复验放行（#94 Codex 定版，v28）：新 key 中放行者 approved，保持者 pending
-const KEEP_PENDING = ['variant-602-6-v2'];
-const RELEASED_KEYS = NEW_KEYS.filter((k) => k !== 'variant-602-6-v2');
+const KEEP_PENDING = ['variant-602-6-v3'];
+const RELEASED_KEYS = NEW_KEYS.filter((k) => k !== 'variant-602-6-v3');
 
 describe('批2需修订7道改写 内容包', () => {
-  it('354 不变、352/2、新key 复验状态、旧key不在包、答案A2/B1/C2/D2、解析逐项引用', () => {
+  it('354 不变、352/2、新key 复验状态、旧key不在包、答案A1/B2/C2/D2、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
     expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
@@ -38,7 +38,7 @@ describe('批2需修订7道改写 内容包', () => {
       expect(byKey.has(oldKey), oldKey).toBe(false);
       const q = byKey.get(newKey);
       expect(q, newKey).toBeTruthy();
-      expect(q.reviewStatus, newKey).toBe(newKey === 'variant-602-6-v2' ? 'pending' : 'approved');
+      expect(q.reviewStatus, newKey).toBe(newKey === 'variant-602-6-v3' ? 'pending' : 'approved');
       expect(q.sourceNote).toContain(`版本隔离:替代旧版${oldKey}`);
       expect(q.options).toHaveLength(4);
       expect(new Set(q.options).size).toBe(4);
@@ -47,15 +47,15 @@ describe('批2需修订7道改写 内容包', () => {
       }
     }
     const dist = NEW_KEYS.map((k) => byKey.get(k).answer[0]).sort().join('');
-    expect(dist).toBe('AABCCDD');
-    // 正确项唯一最长仅登记的 601-3（多1字，方案复算）与 602-6（原题面保留）
+    expect(dist).toBe('ABBCCDD');
+    // 正确项唯一最长仅登记的 601-3（多1字）；602-6 已修订换 -v3 四项等长（pending2）
     const ul = NEW_KEYS.filter((key) => {
       const q = byKey.get(key);
       const lens = q.options.map((o: string) => o.length);
       const cl = lens['ABCD'.indexOf(q.answer[0])];
       return cl === Math.max(...lens) && lens.filter((x: number) => x === Math.max(...lens)).length === 1;
     });
-    expect(ul).toEqual(['variant-601-3-v2', 'variant-602-6-v2']);
+    expect(ul).toEqual(['variant-601-3-v2']);
     // 方案限定条件落题干/解析
     expect(byKey.get('variant-505-6-v2').stem).toContain('报文长度固定');
     expect(byKey.get('variant-601-3-v2').stem).toContain('保留抢占');
@@ -64,7 +64,7 @@ describe('批2需修订7道改写 内容包', () => {
     expect(byKey.get('variant-601-6-v2').explanation).toContain('待机休眠超时唤醒');
     expect(byKey.get('variant-602-1-v2').stem).toContain('基线 DCT 量化');
     expect(byKey.get('variant-602-5-v2').stem).toContain('MPEG 视频编码部分');
-    expect(byKey.get('variant-602-6-v2').explanation).not.toContain('为什么错：A');
+    expect(byKey.get('variant-602-6-v3').explanation).not.toContain('为什么错：A');
   });
 });
 

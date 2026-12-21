@@ -19,7 +19,7 @@ const RELEASE26 = [
   'variant-603-2-v3',
   'variant-604-2-v2', 'variant-604-3-v2', 'variant-604-5-v2',
 ];
-const KEEP2 = ['variant-hotspot-hallucination-2-v2', 'variant-602-6-v2'];
+const KEEP2 = ['variant-hotspot-hallucination-2-v3', 'variant-602-6-v3'];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('复验放行26 内容包', () => {

@@ -725,4 +725,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'approve-release28-review26',
     sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-hotspot-hallucination-1-v2','variant-hotspot-rag-1-v2','variant-hotspot-rag-2-v2','variant-hotspot-rag-3-v2','variant-hotspot-datalake-2-v2','variant-hotspot-datalake-3-v2','variant-hotspot-aiops-1-v2','variant-hotspot-aiops-2-v2','variant-hotspot-aiops-3-v2','variant-501-1-v2','variant-501-2-v2','variant-501-4-v2','variant-505-2-v2','variant-505-6-v2','variant-506-3-v2','variant-506-4-v2','variant-506-5-v2','variant-506-6-v2','variant-601-3-v2','variant-601-6-v2','variant-602-1-v2','variant-602-5-v2','variant-603-2-v3','variant-604-2-v2','variant-604-3-v2','variant-604-5-v2');`,
   },
+  {
+    version: 29,
+    name: 'retire-pending2-old-keys',
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-hotspot-hallucination-2-v2','variant-602-6-v2'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-hotspot-hallucination-2-v2','variant-602-6-v2');`,
+  },
 ];
