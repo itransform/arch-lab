@@ -9,6 +9,7 @@ import {
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard } from './AnswerCard.js';
+import { simAnswerState, simChoiceBadge, simItemDone } from './simAnswerState.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -381,11 +382,15 @@ export function SimulationView({ focus }: { focus: boolean }) {
               <article key={item.id} id={`sim-item-${item.position}`} className="panel quiz-card">
                 <div className="quiz-meta">
                   <span className="badge">第 {item.position} 题 · {item.maxScore} 分</span>
-                  {submitted && item.kind === 'choice' && (
-                    <span className={item.correct ? 'badge' : 'badge warn'}>
-                      {item.correct ? '答对' : `答错，正确答案 ${item.answer?.join('、')}`}
-                    </span>
-                  )}
+                  {(() => {
+                    const badge = simChoiceBadge({
+                      submitted, kind: item.kind, done: simItemDone(a),
+                      correct: item.correct, answer: item.answer,
+                    });
+                    return badge && (
+                      <span className={badge.warn ? 'badge warn' : 'badge'}>{badge.text}</span>
+                    );
+                  })()}
                   {submitted && item.kind !== 'choice' && (
                     <span className="badge">自评得分 {item.score}/{item.maxScore}</span>
                   )}
@@ -450,14 +455,12 @@ export function SimulationView({ focus }: { focus: boolean }) {
           )}
         </div>
         <AnswerCard
-          items={sim.items.map((item) => {
-            const a = answers[item.id];
-            const done = !!a && (a.selected.length > 0 || a.answerText.trim() !== '');
-            if (submitted && item.kind === 'choice') {
-              return { state: item.correct ? 'correct' as const : 'wrong' as const };
-            }
-            return { state: done ? 'answered' as const : 'unanswered' as const };
-          })}
+          items={sim.items.map((item) => ({
+            state: simAnswerState({
+              submitted, kind: item.kind,
+              done: simItemDone(answers[item.id]), correct: item.correct,
+            }),
+          }))}
           current={currentItem}
           onJump={(i) => {
             setCurrentItem(i);

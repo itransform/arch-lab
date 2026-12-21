@@ -706,6 +706,10 @@ function QuizView({
   const [overview, setOverview] = useState<any>(null);
   const [expandedDomain, setExpandedDomain] = useState('');
   useEffect(() => { api.request<any>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null)); }, []);
+  // 判分后重拉 overview，与 PC 同口径（#79 D2）：领域进度/薄弱 TOP5 不停留在进页快照。
+  const refreshOverview = useCallback(() => {
+    void api.request<any>('/api/quiz/overview').then(setOverview).catch(() => {});
+  }, [api]);
   const [count, setCount] = useState(10);
   const [domainSlug, setDomainSlug] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
@@ -847,6 +851,7 @@ function QuizView({
         ...session, submitted: true, index: 0,
         results: Object.fromEntries(res.results.map((r) => [r.questionId, r])),
       });
+      refreshOverview();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) await onUnauthorized();
       else setError('交卷失败，答案已保存在本机；联网后重试交卷，不会重复计数。');
@@ -873,6 +878,7 @@ function QuizView({
         }),
       });
       await persist({ ...withClient, results: { ...withClient.results, [question.id]: res } });
+      refreshOverview();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) await onUnauthorized();
       else setError('提交失败，已停留在当前题；联网后点“重试提交”，不会重复计数。');
