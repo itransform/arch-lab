@@ -23,8 +23,14 @@ describe('内容批次第一批', () => {
         // 批2放行 4 道，505-2/505-6 需修订保持 pending
         expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(4);
         expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(2);
+      } else if (slug === 'kp-501') {
+        // 批4放行 3 道（501-3/501-5/501-6），501-1/501-2/501-4 需修订保持 pending
+        expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(3);
+        expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(3);
       } else {
-        expect(variants.every((q) => q.reviewStatus === 'pending'), slug).toBe(true);
+        // kp-506：批4放行 2 道（506-1/506-2），506-3/506-4/506-5/506-6 需修订保持 pending
+        expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(2);
+        expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(4);
       }
     }
     expect(packs.knowledge.points).toHaveLength(61);

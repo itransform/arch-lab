@@ -6551,7 +6551,7 @@
       "explanation": "平均响应时间=1/(μ-λ)=1/2=0.5秒。1/μ=0.1 只是平均服务时间。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6597,7 +6597,7 @@
       "explanation": "关键路径是最长路径，其长度即最短工期，路径上任务浮动时间为零。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6620,7 +6620,7 @@
       "explanation": "线性目标在凸多边形可行域上的极值在顶点取得，这是单纯形法沿顶点搜索的依据。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7195,7 +7195,7 @@
       "explanation": "ERP 管内部资源集成，CRM 管客户关系，SCM 管供应链协同。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7218,7 +7218,7 @@
       "explanation": "U/C 矩阵以使用（U）与创建（C）关系聚类划分子系统。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7609,7 +7609,7 @@
       "explanation": "考点：ABSD 驱动因素。原理：基于架构的开发从质量属性需求出发，性能、可用性、可修改性等场景决定架构决策，而非先写代码。为什么错：B 代码量是开发结果；C 人员规模影响组织分工，不驱动架构形态；D 工具是实现手段。易混：ABSD 架构先行、质量驱动。记忆点：质量属性驱动架构。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7655,7 +7655,7 @@
       "explanation": "考点：ADD 与战术。原理：属性驱动设计用战术达成质量属性，如心跳检测加冗余达成可用性、缓存达成性能。为什么错：A 文档是设计产物，不是战术目的；B 成本估算、D 排期都属项目管理活动。易混：战术是设计决策，不是管理活动。记忆点：战术为质量属性服务。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7678,7 +7678,7 @@
       "explanation": "考点：ABSD 过程。原理：ABSD 含架构需求、设计、文档化、复审、实现、演化六阶段，围绕架构组织开发。为什么错：A、B、C 都是正式阶段；D 市场推广不属于开发过程。易混：复审与演化常被漏记。记忆点：需求、设计、文档、复审、实现、演化。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-4",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7701,7 +7701,7 @@
       "explanation": "考点：可用性战术。原理：可用性靠故障检测与恢复，心跳监测存活、冗余备份接管，缩短中断时间。为什么错：B 缓存、D 索引是性能战术；C 分层隔离变化服务于可修改性。易混：先分清战术服务的质量属性。记忆点：心跳冗余保可用。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-5",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7724,7 +7724,7 @@
       "explanation": "考点：可修改性战术。原理：信息隐藏把易变细节封在模块内，接口隔离变化，改一处不波及全局。为什么错：A 加带宽、D 压缩服务于性能；C 冗余部署服务于可用性。易混：可修改性的核心是隔离变化。记忆点：隐藏细节、隔离变化。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-6",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7747,7 +7747,7 @@
       "explanation": "考点：DSSA 建立过程。原理：先做领域分析识别同类系统的共性与变化性，再领域设计抽象参考架构，最后领域实现形成构件库。为什么错：A 实现是最后阶段；C 测试不是建立阶段；D 部署属应用工程。易混：分析→设计→实现顺序。记忆点：DSSA 先分析领域。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7816,7 +7816,7 @@
       "explanation": "考点：变化性隔离。原理：DSSA 用参数化、插件、配置等方式把变化点隔离，共性部分保持稳定复用。为什么错：A/B/C 都是正规隔离手段，只有 D 复制粘贴改代码破坏复用与维护，故选 D。易混：变化要隔离不要复制。记忆点：参数插件配置隔离变化。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7862,7 +7862,7 @@
       "explanation": "考点：领域设计产出。原理：领域设计在领域模型基础上抽象出参考架构，规定构件划分与变化点位置。为什么错：B 测试报告属验证；C 用户手册属交付文档；D 报价属商务。易混：设计产架构，实现产构件。记忆点：领域设计出参考架构。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
