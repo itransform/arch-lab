@@ -8,17 +8,21 @@ import { createUser } from '../src/domain/users.js';
 
 /** 内容批次第一批：样板卡扩充、大纲补点、真题解析补写。 */
 describe('内容批次第一批', () => {
-  it('大纲补点 6 点各有精讲卡与至少 6 道变式题（502/504 批1已全部放行）', () => {
+  it('大纲补点 6 点各有精讲卡与至少 6 道变式题（502/503/504 已全部放行，505 放行4/修订2）', () => {
     const packs = loadContentPacks();
     for (const slug of ['kp-501', 'kp-502', 'kp-503', 'kp-504', 'kp-505', 'kp-506']) {
       expect(packs.knowledge.points.some((p) => p.slug === slug), slug).toBe(true);
       expect(packs.knowledge.lessons.some((l) => l.kpSlug === slug), slug).toBe(true);
       const variants = packs.questions.questions.filter((q) => q.kpSlug === slug);
       expect(variants.length, slug).toBeGreaterThanOrEqual(6);
-      if (slug === 'kp-502' || slug === 'kp-504') {
-        // 批1放行完成：502/504 各 6 道全部 approved（首批 5 + 剩余修订 1）
+      if (slug === 'kp-502' || slug === 'kp-504' || slug === 'kp-503') {
+        // 批1/批2放行完成：502/503/504 各 6 道全部 approved
         expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(6);
         expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(0);
+      } else if (slug === 'kp-505') {
+        // 批2放行 4 道，505-2/505-6 需修订保持 pending
+        expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(4);
+        expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(2);
       } else {
         expect(variants.every((q) => q.reviewStatus === 'pending'), slug).toBe(true);
       }
