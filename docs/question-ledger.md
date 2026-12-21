@@ -1,15 +1,15 @@
-# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行同步）
+# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行同步）
 
 ## 基线与计数验算
-- 全库基线(全新库):total 880 = approved 805 + pending 41 + disputed 34(805+41+34=880,验算一致);内容包变式 354 = approved 313 + pending 41。批1共18道、批2候选23道与批3候选2道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key保持pending,旧key不在内容包;批3需修订10道保持pending另行改写换key。升级库另有旧7道行保留历史:v23将其非人工approved/pending转disputed并一律retired=1,故升级库total 887 = approved 805 + pending 41 + disputed 41(805+41+41=887),与全新库口径不同、不得混报。
-- 未归类 28 = approved 16 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 103 条、去重后 91 道(41+28+34-12=91),另已放行 43 道(批1共18+批2共23+批3候选2)单列,跟踪合计仍 134 道(91+43=134)。
-- 批2候选23道与批3候选2道放行只改 reviewStatus(pending->approved);批2需修订7道改写按#86方案实质改题换-v2 key保持pending、旧key retired保留历史;批3需修订10道保持pending。未归类 16 道 approved 保持可练只待分类,隔离 34 保持 disputed(升级库另加旧7道retired行)。
+- 全库基线(全新库):total 880 = approved 818 + pending 28 + disputed 34(818+28+34=880,验算一致);内容包变式 354 = approved 326 + pending 28。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key保持pending,旧key不在内容包;批3需修订10道与批4需修订11道保持pending另行改写换key。升级库另有旧7道行保留历史:v23将其非人工approved/pending转disputed并一律retired=1,故升级库total 887 = approved 818 + pending 28 + disputed 41(818+28+41=887),与全新库口径不同、不得混报。
+- 未归类 28 = approved 16 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 90 条、去重后 78 道(28+28+34-12=78),另已放行 56 道(批1共18+批2共23+批3候选2+批4候选13)单列,跟踪合计仍 134 道(78+56=134)。
+- 批2候选23道、批3候选2道与批4候选13道放行只改 reviewStatus(pending->approved);批2需修订7道改写按#86方案实质改题换-v2 key保持pending、旧key retired保留历史;批3需修订10道与批4需修订11道保持pending。未归类 16 道 approved 保持可练只待分类,隔离 34 保持 disputed(升级库另加旧7道retired行)。
 - 测试证据见本批 PR 正文(本地全量/类型检查/构建与 CI 口径分开标注),台账不复述数字以免过期;新 HEAD 的 CI 以推送后结果为准(见文末未验证项)。
 - 连退两次根因与本版方法:上一版隔离理由只根据本台账截短的 stem 摘录推断,未逐条读完整题包(content/past-exam.json)的 stem/options/answer/explanation/sourceNote,故把题包已有表格误写成缺表、把已记录的判分冲突误写成待复算。本版逐条以 contentKey 回查完整题包,隔离理由按 sourceNote 已记录类别归类,并分清三件事:台账摘录截短(仅本文件展示问题)、题包现有材料(题干/选项/答案/解析/sourceNote 实际有什么)、原卷核实情况(本轮未核官方原卷)。sourceNote 中的审计备注是存疑记录、不是标准答案(个别审计备注本身亦有误,见 past-2025-spring-11),恢复前须核原卷或教材原文。
 - 隔离 34 按 sourceNote 类别验算:12+2+2+14+4=34。其中 #58 缺必要材料 12 道(past-2020-autumn-1、past-2021-autumn-1/6/8/52、past-2022-autumn-2、past-2024-spring-69/70/71/72/74/75);另 2 道题干引用图示缺失(past-2022-autumn-1、past-2025-autumn-6);#57 判分与题面复算冲突 2 道(past-2021-autumn-7/70);审计存疑 14 道;补写解析时发现口径冲突 4 道(past-2024-spring-24/26/38/62)。逐题类别与依据见隔离组各条。
 
-## 待审41(全部 pending,逐题核验分批计划,不批量放行)
-分批顺序:批2需修订7道已改写换-v2 key待Codex复验(kp-505/601/602);批3需修订10道(kp-321/kp-322/kp-323/kp-324 热点专题,候选2道已放行见文末);批4 kp-501/kp-506/kp-603(含 variant-603-2-v2 的 kp-302)/kp-604 共24道。合计 7+10+24=41。每批逐题核题干/选项/答案/解析一致性后交 Codex 审核,审核通过才放行,未核实保持 pending。
+## 待审28(全部 pending,逐题核验分批计划,不批量放行)
+构成:批2需修订7道已改写换-v2 key待Codex复验(kp-505/601/602);批3需修订10道(kp-321/kp-322/kp-323/kp-324 热点专题);批4需修订11道(kp-501/kp-506/kp-603含 variant-603-2-v2 的 kp-302/kp-604)。合计 7+10+11=28。每批逐题核题干/选项/答案/解析一致性后交 Codex 审核,审核通过才放行,未核实保持 pending。
 - variant-hotspot-hallucination-1 kp=kp-321 status=pending stem=某政务问答系统上线后，用户反映它经常编造不存在的法规条文编号并给出貌似合理的条文内容。法规原文已存入可检索的知识库。下列 后续:批3逐题核验,核验重点为「某政务问答系统上线后，用户反映它经常编造不存在的法规条文编号并给出貌似合理的条文」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-hotspot-hallucination-2 kp=kp-321 status=pending stem=某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量。关于该场景的治理设计，下列说法正确的是（）。 后续:批3逐题核验,核验重点为「某医院拟用大模型根据病历自动生成出院摘要初稿，医生担心模型虚构用药剂量」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-hotspot-rag-1 kp=kp-322 status=pending stem=某企业制度问答系统已接入最新版考勤制度，但员工问“出差返程当天如何打卡”时，系统常引用年假、加班等语义相近却不相关的条款 后续:批3逐题核验,核验重点为「某企业制度问答系统已接入最新版考勤制度，但员工问“出差返程当天如何打卡”时，系统」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
@@ -22,14 +22,9 @@
 - variant-hotspot-aiops-3 kp=kp-324 status=pending stem=团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪费。下列护栏设计最合理的是（ ）。 后续:批3逐题核验,核验重点为「团队拟让 AIOps 在预测到流量上涨时自动扩容，但曾因短时抖动误触发造成资源浪」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-501-1 kp=kp-501 status=pending stem=某系统由两个部件串联，部件可靠度均为 0.9，系统可靠度为？ 后续:批4逐题核验,核验重点为「某系统由两个部件串联，部件可靠度均为 0.9，系统可靠度为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-501-2 kp=kp-501 status=pending stem=两部件并联冗余，各自可靠度 0.9，系统可靠度为？ 后续:批4逐题核验,核验重点为「两部件并联冗余，各自可靠度 0.9，系统可靠度为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-501-3 kp=kp-501 status=pending stem=M/M/1 队列到达率 λ=8/秒、服务率 μ=10/秒，平均响应时间为？ 后续:批4逐题核验,核验重点为「M/M/1 队列到达率 λ=8/秒、服务率 μ=10/秒，平均响应时间为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-501-4 kp=kp-501 status=pending stem=排队系统利用率 ρ 接近 1 时，响应时间表现为？ 后续:批4逐题核验,核验重点为「排队系统利用率 ρ 接近 1 时，响应时间表现为」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-501-5 kp=kp-501 status=pending stem=项目网络图中决定最短工期的是？ 后续:批4逐题核验,核验重点为「项目网络图中决定最短工期的是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-501-6 kp=kp-501 status=pending stem=线性规划最优解通常出现在？ 后续:批4逐题核验,核验重点为「线性规划最优解通常出现在」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-505-2-v2 kp=kp-505 status=pending stem=RIP 与 OSPF 的区别是？ 后续:按#86方案改写换key,四项同为协议域完整表述(类型对调/传输误配/度量对调),旧variant-505-2由v23 retired,Codex复验通过才放行
 - variant-505-6-v2 kp=kp-505 status=pending stem=报文长度固定，链路带宽增大、传播距离与介质不变时，下列说法正确的是？ 后续:题干固定报文长度、四项同构双分句、删不可判定吞吐项,旧variant-505-6由v23 retired,Codex复验通过才放行
-- variant-506-1 kp=kp-506 status=pending stem=ERP、CRM、SCM 的管理对象分别是？ 后续:批4逐题核验,核验重点为「ERP、CRM、SCM 的管理对象分别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-506-2 kp=kp-506 status=pending stem=BSP 方法中划分子系统的工具是？ 后续:批4逐题核验,核验重点为「BSP 方法中划分子系统的工具是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-506-3 kp=kp-506 status=pending stem=牛鞭效应的成因是？ 后续:批4逐题核验,核验重点为「牛鞭效应的成因是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-506-4 kp=kp-506 status=pending stem=BPR 与流程优化的区别是？ 后续:批4逐题核验,核验重点为「BPR 与流程优化的区别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-506-5 kp=kp-506 status=pending stem=MRP→MRP II→ERP 的演进体现了？ 后续:批4逐题核验,核验重点为「MRP→MRP II→ERP 的演进体现了」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
@@ -39,18 +34,10 @@
 - variant-602-1-v2 kp=kp-602 status=pending stem=JPEG 基线 DCT 量化压缩属于？ 后续:题干限定基线DCT量化模式,解析点明T.81无损过程反例不推广,旧variant-602-1由v23 retired,Codex复验通过才放行
 - variant-602-5-v2 kp=kp-602 status=pending stem=MPEG 视频编码部分与 H.264 主要用于？ 后续:题干限定MPEG视频编码部分,解析点明MPEG-1 Part 3为音频标准,旧variant-602-5由v23 retired,Codex复验通过才放行
 - variant-602-6-v2 kp=kp-602 status=pending stem=MP3 压缩利用了？ 后续:题干选项不动,仅改解析「为什么错」误列正确项A的措辞,旧variant-602-6由v23 retired,Codex复验通过才放行
-- variant-603-1-v2 kp=kp-603 status=pending stem=ABSD 的核心驱动因素是？ 后续:批4逐题核验,核验重点为「ABSD 的核心驱动因素是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-603-2-v2 kp=kp-302 status=pending stem=ATAM 中权衡点指？ 后续:批4逐题核验,核验重点为「ATAM 中权衡点指」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-603-3-v2 kp=kp-603 status=pending stem=ADD 方法中战术的作用是？ 后续:批4逐题核验,核验重点为「ADD 方法中战术的作用是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-603-4-v2 kp=kp-603 status=pending stem=ABSD 过程不包括？ 后续:批4逐题核验,核验重点为「ABSD 过程不包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-603-5-v2 kp=kp-603 status=pending stem=可用性战术典型包括？ 后续:批4逐题核验,核验重点为「可用性战术典型包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-603-6-v2 kp=kp-603 status=pending stem=可修改性战术典型包括？ 后续:批4逐题核验,核验重点为「可修改性战术典型包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-604-1 kp=kp-604 status=pending stem=DSSA 建立的第一阶段是？ 后续:批4逐题核验,核验重点为「DSSA 建立的第一阶段是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-604-2 kp=kp-604 status=pending stem=领域分析的核心产出是？ 后续:批4逐题核验,核验重点为「领域分析的核心产出是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-604-3 kp=kp-604 status=pending stem=领域工程与应用工程的区别是？ 后续:批4逐题核验,核验重点为「领域工程与应用工程的区别是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-604-4 kp=kp-604 status=pending stem=DSSA 变化性隔离手段不包括？ 后续:批4逐题核验,核验重点为「DSSA 变化性隔离手段不包括」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 - variant-604-5 kp=kp-604 status=pending stem=DSSA 适用于？ 后续:批4逐题核验,核验重点为「DSSA 适用于」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
-- variant-604-6 kp=kp-604 status=pending stem=领域设计阶段产出是？ 后续:批4逐题核验,核验重点为「领域设计阶段产出是」的题干/选项/答案/解析对应与干扰项合理性,Codex审核通过才放行,未通过保持pending
 
 ## 批1首批13道已放行(pending->approved,2026-12-21)
 依据 docs/batch1-review.md 逐题结论与 Codex 定版,内容与 key 未改;升级库由迁移 v20 仅放行非人工编辑且仍 pending 的同 key 记录,人工 rejected/编辑/存疑不覆盖。
@@ -146,9 +133,9 @@
 ## 未验证项
 - 本批新 HEAD 的 CI 以推送后 GitHub Actions 结果为准;真实用户库 v20->v21 升级未验(测试为构造旧库真实迁移路径)。
 - 未核官方原卷:隔离 34 的恢复条件中核原卷/教材、补图补材料、改判分均尚未执行,34 道继续 disputed;审计备注与补写解析均未当作标准答案。未归类 16 道候选方向已按完整题包选项/解析校正(past-2020-autumn-38 改为负载均衡和高可用性),最终考点归属待 Codex 定版。
-- 待审 41 道按上文批次另行逐题交验;批1共18道、批2候选23道与批3候选2道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md),606-1 与 606-6 同卷提示的组卷策略未定版。
+- 待审 28 道按上文批次另行逐题交验;批1共18道、批2候选23道、批3候选2道与批4候选13道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md、docs/batch4-release13.md),606-1 与 606-6 同卷提示的组卷策略未定版。
 
-台账状态：批1共18道、批2候选23道与批3候选2道已放行 approved、待审 41 保持 pending、隔离 34 保持 disputed;本批待 Codex 验收。
+台账状态：批1共18道、批2候选23道、批3候选2道与批4候选13道已放行 approved、待审 28 保持 pending、隔离 34 保持 disputed;本批待 Codex 验收。
 
 ## 批2放行23道(2026-12-21,逐题依据见 docs/batch2-release23.md)
 - variant-503-1-v2 分页与分段的根本区别: pending->approved,依据见 batch2-review.md 逐题结论与 batch2-release23.md
@@ -178,3 +165,18 @@
 ## 批3候选2道放行(2026-12-21,逐题依据见 docs/batch3-release2.md)
 - variant-hotspot-hallucination-3 kp=kp-321 status=approved stem=某代码助手常虚构不存在的第三方库 API，生成的代码看似合理却无法编译。团队已接入官方文档检索。下列措施中，对治理此类幻 依据:遮答推导最有限只能是语气项C,A/B/D均为有效治理手段,最长为错项A无泄答,见 batch3-release2.md
 - variant-hotspot-datalake-1 kp=kp-323 status=approved stem=某零售企业每天产生交易表、App埋点日志、客服录音转写文本与门店图片，未来可能用于报表、质检与模型训练，但用途尚未完全确 依据:用途未定须原始入湖分层加工按需读取B,A丢原始/C塞交易库/D无治理沼泽,正确项仅+2字非实质泄答,见 batch3-release2.md
+
+## 批4候选13道放行(2026-12-21,逐题依据见 docs/batch4-release13.md)
+- variant-501-3 M/M/1响应时间: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-501-5 关键路径: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-501-6 线性规划顶点: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-506-1 ERP/CRM/SCM管理对象: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-506-2 BSP的U/C矩阵: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-603-1-v2 ABSD核心驱动: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-603-3-v2 ADD战术作用: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-603-4-v2 ABSD过程不包括: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-603-5-v2 可用性战术: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-603-6-v2 可修改性战术: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-604-1 DSSA第一阶段: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-604-4 变化性隔离不包括: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md
+- variant-604-6 领域设计产出: pending->approved,依据见 batch4-review.md 附记三逐题结论与 batch4-release13.md

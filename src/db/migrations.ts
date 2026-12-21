@@ -705,4 +705,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'approve-batch3-release2',
     sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-hotspot-hallucination-3','variant-hotspot-datalake-1');`,
   },
+  {
+    version: 25,
+    name: 'approve-batch4-release13',
+    sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-501-3','variant-501-5','variant-501-6','variant-506-1','variant-506-2','variant-603-1-v2','variant-603-3-v2','variant-603-4-v2','variant-603-5-v2','variant-603-6-v2','variant-604-1','variant-604-4','variant-604-6');`,
+  },
 ];
