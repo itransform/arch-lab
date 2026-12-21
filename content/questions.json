@@ -6643,7 +6643,7 @@
       "explanation": "考点：作业调度。原理：短作业优先让运行时间短者先完成，平均等待时间最短；若改为动态到达且短作业持续涌入，长作业可能长期得不到 CPU 而饥饿；本题同时到达场景下只考平均等待最短。为什么错：A 先来先服务可能让短作业等长作业，平均等待不最优；C 时间片轮转重在响应公平；D 高响应比优先兼顾等待时间、正是防饥饿的折中。易混：最短平均等待与防饥饿不可兼得。记忆点：短作业优先快但饿长作业。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6666,7 +6666,7 @@
       "explanation": "考点：死锁必要条件。原理：四条件是互斥、请求与保持、不可剥夺、循环等待，缺一不可。为什么错：A、B、D 都是必要条件；C 可剥夺恰好破坏了“不可剥夺”条件，是解除/预防死锁的手段而非条件本身。易混：把破坏条件的手段误记为条件。记忆点：互斥、保持、不可剥夺、环等。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6689,7 +6689,7 @@
       "explanation": "考点：死锁处理策略。原理：银行家算法在分配前做安全性检查，只进入安全状态，属于死锁避免。为什么错：A 预防是预先破坏四条件之一；B 检测是死锁发生后查环路；C 解除是已死锁后撤销进程或剥夺资源。易混：避免是“分配前算”，预防是“事先禁”。记忆点：银行家先算安全再放贷。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6712,7 +6712,7 @@
       "explanation": "考点：资源分配图。原理：每类资源只有一个实例时，环意味着循环等待成立，必然死锁；多实例时有环只是可能死锁，还要看可用资源能否满足请求。为什么错：A 把多实例情形也说成必然；B、C 否认环与死锁的关联。易混：单实例有环即死锁，多实例有环需检测。记忆点：单实例看环，多实例看可用量。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-4",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6758,7 +6758,7 @@
       "explanation": "考点：时间片轮转。原理：时间片过小，进程频繁切换，上下文保存/恢复的开销占 CPU 比例过大，有效计算减少。为什么错：B 轮转本身保证每个进程都能轮到，不必然饥饿；C 时间片小通常响应更及时，问题在开销不在响应；D 开销增大时吞吐率反而下降。易混：时间片小是响应好、开销大。记忆点：片太小，切换吃掉 CPU。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-502-6",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6919,7 +6919,7 @@
       "explanation": "考点：TCP 流量控制与拥塞控制。原理：流量控制看接收方通告窗口，防止发送太快淹没接收方；拥塞控制看网络状况调整拥塞窗口，防止网络过载。为什么错：A 两者目标不同；B 接收窗口是流量控制的手段；D 按网络负载调速是拥塞控制。易混：一个护接收方，一个护网络。记忆点：流量看对方，拥塞看网络。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6942,7 +6942,7 @@
       "explanation": "考点：UDP 适用场景。原理：实时音视频容忍少量丢包但怕延迟，UDP 无连接、开销小，应用层可自行做丢包处理。为什么错：B、C、D 都要求数据可靠完整交付，适合 TCP 的确认重传机制。易混：容忍丢失换低时延才用 UDP。记忆点：怕延迟用 UDP，怕丢数据用 TCP。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6965,7 +6965,7 @@
       "explanation": "考点：默认端口。原理：HTTPS 默认端口 443，HTTP 默认端口 80。为什么错：A 两者顺序颠倒；C、D 中的 8080 是常见备用 HTTP 端口，不是默认端口。易混：443 对应加密的 HTTPS。记忆点：HTTP 80，HTTPS 443。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6988,7 +6988,7 @@
       "explanation": "考点：DNS 记录类型。原理：CNAME 把一个域名指向另一个域名作为别名。为什么错：A 记录把域名指向 IPv4 地址；B 的 AAAA 指向 IPv6 地址；D 的 MX 指定邮件交换服务器。易混：别名用 CNAME，地址用 A/AAAA。记忆点：CNAME 是域名的别名。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-4",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7011,7 +7011,7 @@
       "explanation": "考点：TCP 发送窗口。原理：实际发送窗口 = min(接收窗口, 拥塞窗口)，同时受接收方能力和网络状况约束。为什么错：A、B 只考虑一侧约束；C 取和会超过任一约束、可能淹没接收方或加剧拥塞。易混：取较小者，不是相加。记忆点：发送窗口听更紧的那个。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-504-5",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8046,7 +8046,7 @@
       "explanation": "考点：TOGAF 四类架构。原理：企业架构分业务、数据、应用、技术四层，从业务目标落到基础设施。为什么错：A/B/C 都是正式类别，只有 D 代码架构不在四类中，故选 D。易混：应用架构不等于代码结构。记忆点：业务数据应用技术四层。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8092,7 +8092,7 @@
       "explanation": "考点：ADM 阶段顺序。原理：初步阶段后先定架构愿景，明确范围、干系人与目标，再展开业务等各层架构。为什么错：A 技术架构在后；C 迁移规划更后；D 实施治理接近末尾。易混：愿景先行再分层。记忆点：ADM 先定愿景。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -8115,7 +8115,7 @@
       "explanation": "考点：技术架构内容。原理：技术架构描述支撑应用运行的基础设施：硬件、网络、中间件、平台软件。为什么错：A 组织流程属业务架构；C 数据模型属数据架构；D 应用功能属应用架构。易混：四层各管一段。记忆点：技术架构管基础设施。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null

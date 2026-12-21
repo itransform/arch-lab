@@ -6,7 +6,8 @@ describe('版本隔离真实DB',()=>{
  it('B01-B18核心',()=>{
   const db=openDatabase(':memory:');seedContent(db);
   const neu=db.prepare(`SELECT * FROM questions WHERE content_key='variant-502-3-v2'`).get() as any;
-  expect(neu.review_status).toBe('pending');expect(JSON.parse(neu.answer_json)).toEqual(['D']);
+  expect(neu.review_status).toBe('approved'); // 批1首批13道已放行
+  expect(JSON.parse(neu.answer_json)).toEqual(['D']);
   db.prepare(`INSERT INTO questions(stem,options_json,answer_json,content_key,review_status,manually_edited) VALUES('old',?,'["B"]','variant-502-3','approved',0)`).run(JSON.stringify(['死锁预防','死锁避免','死锁检测','死锁解除']));
   db.prepare(`INSERT INTO users(username,password_hash) VALUES('u1','x'),('u2','x')`).run();
   const old=db.prepare(`SELECT * FROM questions WHERE content_key='variant-502-3'`).get() as any;
@@ -22,7 +23,7 @@ describe('版本隔离真实DB',()=>{
   expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks`).get() as any).c).toBe(1);
   expect((db.prepare(`SELECT next_review_at FROM review_cards`).get() as any).next_review_at).toContain('2030');
   expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key LIKE 'variant-%-v2' OR content_key LIKE 'variant-%-v3'`).get() as any).c).toBeGreaterThanOrEqual(30);
-  expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND content_key IN ('variant-502-3','variant-502-3-v2')`).get() as any).c).toBe(0);
+  expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND content_key IN ('variant-502-3','variant-502-3-v2')`).get() as any).c).toBe(1); // 仅新版 v2 放行，旧版仍 disputed
   // 状态保留
   for(const st of ['pending','rejected','disputed']){db.prepare(`UPDATE questions SET review_status=? WHERE content_key='variant-502-3'`).run(st);db.prepare(`DELETE FROM schema_migrations WHERE version=17`).run();runMigrations(db);expect((db.prepare(`SELECT review_status FROM questions WHERE content_key='variant-502-3'`).get() as any).review_status).toBe(st);}
   db.prepare(`UPDATE questions SET review_status='approved',manually_edited=1 WHERE content_key='variant-502-3'`).run();db.prepare(`DELETE FROM schema_migrations WHERE version=17`).run();runMigrations(db);

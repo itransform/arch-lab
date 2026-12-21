@@ -8,14 +8,20 @@ import { createUser } from '../src/domain/users.js';
 
 /** 内容批次第一批：样板卡扩充、大纲补点、真题解析补写。 */
 describe('内容批次第一批', () => {
-  it('大纲补点 6 点各有精讲卡与至少 6 道变式题（待审核）', () => {
+  it('大纲补点 6 点各有精讲卡与至少 6 道变式题（502/504 首批已放行部分）', () => {
     const packs = loadContentPacks();
     for (const slug of ['kp-501', 'kp-502', 'kp-503', 'kp-504', 'kp-505', 'kp-506']) {
       expect(packs.knowledge.points.some((p) => p.slug === slug), slug).toBe(true);
       expect(packs.knowledge.lessons.some((l) => l.kpSlug === slug), slug).toBe(true);
       const variants = packs.questions.questions.filter((q) => q.kpSlug === slug);
       expect(variants.length, slug).toBeGreaterThanOrEqual(6);
-      expect(variants.every((q) => q.reviewStatus === 'pending'), slug).toBe(true);
+      if (slug === 'kp-502' || slug === 'kp-504') {
+        // 批1首批放行：502 放行 5 道、504 放行 5 道，各剩 1 道修订题 pending
+        expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(5);
+        expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(1);
+      } else {
+        expect(variants.every((q) => q.reviewStatus === 'pending'), slug).toBe(true);
+      }
     }
     expect(packs.knowledge.points).toHaveLength(61);
     expect(packs.knowledge.domains).toHaveLength(12);
