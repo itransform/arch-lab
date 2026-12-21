@@ -6229,7 +6229,7 @@
       "explanation": "选D。考点是幻觉的分层治理：生成须有可核查的外部依据，硬事实须另行校验。A 错：低温与投票只压采样随机性，模型完全可以稳定地编造同一条不存在的编号，稳定不等于正确；B 错：法规是易变知识，写进参数后修订滞后、来源难溯，编号记混也无从定位；C 错：声明与复核入口只转移责任提示，不减少编造本身，政务答复的可信度不能靠免责获得；D 对：原文接地把合成约束在真实条文上，引用可核查，无依据拒答守边界，编号回查拦截硬事实错误。易混：参数调优、微调记忆、声明提示都作用在生成之外或表达层，只有接地加校验同时管住依据与事实。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-hallucination-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6298,7 +6298,7 @@
       "explanation": "选D。瓶颈已定位在排序：正确条款召回了却没进上下文。A 错在换生成模型用不上未入上下文的证据；B 纯向量扩大召回面、削弱编号精确命中，排序问题原样保留；C 全文读入让噪声淹没关键条款，窗口大不等于证据突出。D 的重排在候选内精排去重、把正确条款送进前列，正对症。记住分工：召回管找得到，重排管排得准。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-rag-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6321,7 +6321,7 @@
       "explanation": "选B。泄露的源头是无权片段被召回并进入上下文，根本修复须把权限控制前置到检索。A 错：片段已进上下文即已越界，提示约束靠模型自律、不可靠，告警也只是事后发现；B 对：按身份与权限标签在检索阶段过滤，无权片段不进候选集与上下文，从源头消除泄露面；C 错：扫描只能拦字面与数字模式，改写后的薪酬信息仍会漏检，属补救而非根本修复；D 错：切分粒度影响语义完整度与噪声，与谁有权看无关，细片段照样能拼出敏感内容。易混：输出侧拦截与提示自律都是生成后或生成中的约束，只有检索侧过滤改变了证据集本身。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-rag-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6344,7 +6344,7 @@
       "explanation": "选C。根源是新旧版本同时可被召回，首要处理是让失效版本退出证据集。A 错：刷缓存加提示声明压不住仍在索引中的旧块，下一次召回照样可能引用旧时限；B 错：退换货政策是易变知识，适合外置更新，微调成本高且参数里的旧知识难以彻底删除；C 对：旧块失效删除加版本与生效日期过滤，在检索层保证只召回当前有效版本；D 错：把版本判断甩给模型不稳定，新旧冲突片段同进上下文反而加剧引用错误。易混：声明以新为准是生成侧约定，版本过滤是检索侧保证，前者不能替代后者。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-rag-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6390,7 +6390,7 @@
       "explanation": "选D。A 扩容加日志只让差异可回溯，三套过滤逻辑不变；B 每日对账靠人工裁定当期数字，口径仍多头维护、下期再分叉；C 工具模板统一管不住公式之外的异常处理。D 把明细处理与指标定义收敛到清洗层与主题层，目录血缘可追来源、质量门禁拦不合格数据，才是定义统一。发现差异、展示统一、定义统一是三件事，本题缺第三件。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-datalake-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6413,7 +6413,7 @@
       "explanation": "选A。表格式的核心是快照隔离：读者看到的是某个完整版本，而非正在写入的文件集合。A 对：元数据快照记录文件集合，提交成功才切换可见版本，半成品对读者不可见，历史快照支持回读与误写回滚；B 错：压实加写锁靠串行化保一致，牺牲并发与扩展，且锁不出多版本回读；C 错：影子表重建是像样的工程方案，但全量成本高、增量并发写难处理，回滚粒度只有整表切换；D 错：批次清单是约定而非事务提交，并发写下可见性靠读者自觉，无快照隔离保证。易混：加锁、重建、清单都能缓解症状，只有快照切换同时给出原子可见与时间旅行。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-datalake-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6436,7 +6436,7 @@
       "explanation": "选C。刷屏的本质是同一根因派生上百条告警，最优先的是收敛关联而非处置单点。A 错：带条件上调阈值能减量，但掩盖症状、可能漏报，也没把派生告警关联成事件；B 错：受控重启再规范也治不了连接池根因，下游重启还可能放大抖动；C 对：按时间窗口与拓扑聚合为一个事件并突出连接池等代表性信号，值班人员先看到根因而非噪声；D 错：限流只压通知数量，不做事件关联，根因信号仍可能被汇总计数淹没。易混：少报、少推、重启都是减量手段，聚合关联才把上百条告警变成一个可处置事件。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-aiops-1",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6459,7 +6459,7 @@
       "explanation": "选A。昼夜周期下固定阈值注定白天误报、夜间漏报。B 把 CPU 降为参考会丢饱和度提前量；C 分时段阈值分段粗糙，节假日与活动流量即失效；D 带上限扩容仍是检测直连处置，误报浪费容量还掩盖根因。A 用历史周期动态基线区分正常高峰与真实异常，再叠加偏离程度、持续时间与业务影响分级，误报漏报一起降。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-aiops-2",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6482,7 +6482,7 @@
       "explanation": "选B。曾因短时抖动误触发，护栏须同时管住动作范围、幅度、触发条件与超限拦截。A 错：只有白名单与上限兜底、无持续条件与冷却，抖动下会反复扩缩，成本与稳定性都受损；B 对：白名单限范围、上限限幅度、持续条件滤抖动、冷却防震荡、验证查效果、超限转审批，是完整的受控自动化；C 错：审计只能事后追溯，超限自动执行时误判影响面没有上限拦截，止损无从谈起；D 错：置信度未经校准时不可靠，高置信免冷却反而放大误触发。易混：兜底上限、事后审计、置信分级各管一段，只有六要素齐备才同时防抖动、防超限、防误判。",
       "provenance": "variant",
       "sourceNote": "自编方向材料·待审核（非真题原文）；版本隔离:替代旧版variant-hotspot-aiops-3",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6505,7 +6505,7 @@
       "explanation": "考点：串联可靠度与独立前提。原理：串联要求两部件同时正常，独立失效时概率可相乘，0.9×0.9=0.81，故选C。为什么错：A是单个部件的可靠度，漏了另一部件也须正常；B是并联冗余的算法 1−0.1×0.1；D是恰有一部件失效的概率 2×0.9×0.1。易混：无独立前提时乘法不成立，共因失效会使结果偏离0.81。记忆点：串联全活、独立才乘。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-501-1（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6528,7 +6528,7 @@
       "explanation": "考点：并联可靠度与独立前提。原理：并联只需至少一个部件正常，独立失效时同时失效概率为0.1×0.1=0.01，可靠度=1−0.01=0.99，故选B。为什么错：A是串联时两部件同时正常的概率；C是单个部件的可靠度，相当于冗余毫无收益的共因情形；D是至少一个失效的概率1−0.81。易混：冗余收益取决于失效相关性，完全共因时并联仍只有0.9。记忆点：并联全死才死、独立才乘失效概率。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-501-2（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -6574,7 +6574,7 @@
       "explanation": "考点：M/M/1 稳态响应时间。原理：平均响应时间=1/(μ−λ)，μ固定而λ→μ⁻时分母趋于0，结果无上界急剧增长，如μ=10时λ为8、9、9.9、9.99对应0.5、1、10、100秒，故选A。为什么错：B把非线性的倒数关系误作线性；C是确定性到达、服务恒定等无随机排队模型的情形，不是M/M/1；D方向相反，λ越接近μ排队等待越长。易混：利用率接近1不必然爆炸，须先限定到达与服务模型。记忆点：M/M/1看分母μ−λ。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-501-4（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7080,7 +7080,7 @@
       "explanation": "考点：RIP 与 OSPF。原理：RIP 是距离向量协议，以跳数为度量（上限 15），与邻居逐跳交换距离向量；OSPF 是链路状态协议，泛洪链路状态信息，各路由器据全网拓扑计算最短路径。为什么错：B 把两者类型对调；C 传输方式错误，RIP 使用 UDP，OSPF 直接封装在 IP 中（协议号 89），不是 TCP/UDP 配对；D 度量对调，RIP 用跳数，OSPF 代价通常与链路带宽相关。易混：距离向量只知邻居的距离，链路状态掌握全网拓扑。记忆点：RIP 数跳数，OSPF 看拓扑。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-505-2；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7172,7 +7172,7 @@
       "explanation": "考点：发送时延与传播时延。原理：发送时延=报文长度/带宽，报文长度固定时带宽增大则发送时延减小；传播时延=传播距离/介质中传播速度，距离与介质不变则传播时延不变。为什么错：A 发送时延并非不变、传播时延也不会减小，两处都反；B 传播时延不随带宽减小；C 发送时延与公式相反，带宽增大不会使发送时延增大。易混：带宽影响把比特推上链路的快慢，不影响比特在介质中跑的速度；实际吞吐还受发送端速率等限制，不能仅由带宽增大推出必然变化。记忆点：发送看带宽，传播看距离。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-505-6；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7241,7 +7241,7 @@
       "explanation": "考点：牛鞭效应的信息成因。原理：各环节依据被逐级扭曲、放大的需求信号订货，越往上游订单波动越大，这正是信息层面的根本机制，故选A。为什么错：B是波动造成的库存与资金后果；C是各环节库存起伏的表现；D是上游产能随订单摆动的结果，三者都不是需求信息失真本身。易混：批量订货、促销与提前期会加剧牛鞭效应，但本题限定信息传递角度，共享真实需求信息可缓解。记忆点：信号失真、波动放大。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-506-3（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7264,7 +7264,7 @@
       "explanation": "考点：BPR 与流程优化的幅度区别。原理：业务流程重组（BPR）对流程作根本性、彻底的再设计，流程优化则在现有流程上渐进改进，故选C。为什么错：A把两者都说成局部调整，抹掉了BPR的根本性；B把两者的幅度对调；D把BPR窄化为换IT系统，且把重构错归给优化，BPR的对象是业务流程而非仅系统。易混：判断看变革幅度与对象，不看是否用了新技术。记忆点：BPR推倒重设、优化小步改进。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-506-4（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7287,7 +7287,7 @@
       "explanation": "考点：MRP 到 ERP 的集成范围演进。原理：MRP管物料需求，MRP II扩展到制造资源，ERP再扩展为企业资源全面集成，范围逐步扩大，故选B。为什么错：A把演进方向说反；C把演进窄化为只加财务模块，漏了制造、供应链等资源的集成；D与集成方向相反，各系统孤立正是ERP要消除的状态。易混：三代区别在集成范围，不在模块数量的简单堆加。记忆点：物料→制造资源→企业资源。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-506-5（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7310,7 +7310,7 @@
       "explanation": "考点：CSF 的规划导向。原理：关键成功因素法先识别决定组织成功的少数关键因素，再让信息系统优先支撑这些因素，故选D。为什么错：A是数据导向的规划思路，先建库再定应用；B是技术导向，先选平台会让业务需求迁就技术；C把系统范围交给外包厂商，规划主体与依据都错位。易混：CSF的出发点是组织成功的关键因素，不是数据、技术或实施方式。记忆点：先抓关键因素、再定系统。",
       "provenance": "variant",
       "sourceNote": "自编变式题（内容批次第一批大纲补点，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-506-6（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7379,7 +7379,7 @@
       "explanation": "考点：优先级反转。原理：低任务持锁时中任务抢占它、高任务等锁被间接阻塞；优先级继承让持锁者临时继承等待者的优先级，天花板协议把持锁者临时抬到预定上限，释放锁后恢复，只在持锁期间改变有效优先级。为什么错：A 违反题干「不永久改变基础优先级」，且与具体持锁关系无关地长期扭曲调度；B 单核持锁区禁止抢占确实能阻断中任务插入、并非毫无作用，但违反题干「保留抢占」，也不是所考查的互斥锁协议，还会扩大持锁阻塞、损害实时性；D 只改时间片长度，不改变持锁与等待关系，中任务仍可反复抢占持锁者，高任务阻塞无界。易混：反转是高任务被中任务间接拖住，继承只在持锁期临时生效。记忆点：临时继承解反转。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-601-3；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7448,7 +7448,7 @@
       "explanation": "考点：看门狗定时器。原理：看门狗是独立定时器，程序正常运行时周期喂狗清零；跑飞或死锁后长期未喂狗，计数超时即触发复位使系统自恢复。为什么错：A 保存现场靠掉电检测、后备供电与软件保存，超时复位本身不保证保存数据；B 切换备用电源是电源监控与切换电路的职责；D 部分看门狗支持待机休眠超时唤醒、反复进入待机可周期唤醒，但本题明示正常运行非休眠、超时动作配置为复位，进入休眠等待唤醒不是本题的触发条件。易混：看门狗防死机不防断电，唤醒与复位是不同超时配置。记忆点：不喂狗就超时复位。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-601-6；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7471,7 +7471,7 @@
       "explanation": "考点：JPEG 基线压缩。原理：常见 JPEG 基线模式对静止图像做 DCT 变换并量化，丢弃人眼不敏感的高频信息，解压不能完全还原原图，属有损压缩；本题限定基线 DCT 量化模式，ITU-T T.81 还定义了无损等其他编码过程，不能把结论推广为所有 JPEG 过程都进行有损量化。为什么错：A 无损压缩可完全还原，与基线量化丢弃信息不符；B 熵编码只是压缩流程中的一步，不是整体性质；C 字典编码如 LZ，不是 JPEG 基线路线。易混：JPEG 基线静图有损，PNG 无损。记忆点：基线量化换压缩比。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-1；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7563,7 +7563,7 @@
       "explanation": "考点：视频编码标准。原理：本题限定 MPEG 的视频编码部分与 H.264，二者利用帧间预测去除视频的时间冗余，主要用于视频数据压缩；MPEG 并非专为视频，MPEG-1 Part 3 是音频编码标准（MP3 即出自该部分），故不能把 MPEG 全系列概括为视频压缩。为什么错：A 静止图像压缩是 JPEG 的领域；C 音频无损压缩如 FLAC，且本题已限定视频编码部分；D 文本用通用压缩，不靠帧间预测。易混：静图 JPEG、视频 H.264、音频 MP3，MPEG 含音频部分。记忆点：动图找视频编码。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-602-5；按#86 verified方案改写，待Codex复验",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7632,7 +7632,7 @@
       "explanation": "考点：ATAM 权衡点。原理：敏感点是使一个或多个质量属性明显变化的架构参数或决策；当多个质量属性均对同一参数敏感时，该敏感点即为权衡点，如加密强度同时牵动安全性与性能，故选D。为什么错：A是效用树的场景节点，用于组织和排序质量属性场景；B是风险主题，是复审中归纳的风险集合；C只涉及一个属性，未形成属性间的取舍。易混：权衡点本身也是敏感点，二者不是互斥分类。记忆点：一参多属性敏感即权衡。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-603-2；版本隔离:替代旧版variant-603-2-v2（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7770,7 +7770,7 @@
       "explanation": "考点：DSSA 领域分析产出。原理：领域分析抽象出领域模型，标明系统族的共性与变化性，为后续参考架构提供依据，故选A。为什么错：B的参考架构是领域设计阶段的产出；C的构件库与工具是领域实现阶段的产出；D是应用工程面向单个产品的产出，不属于领域分析。易混：分析产模型、设计产架构、实现产构件，阶段不可错位。记忆点：共性变化性在分析阶段定。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-604-2（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7793,7 +7793,7 @@
       "explanation": "考点：领域工程与应用工程的分工。原理：领域工程面向系统族生产可复用资产，应用工程面向单个产品用这些资产组装系统，分离使复用规模化，故选C。为什么错：A把两者的对象对调；B把部署运维与需求设计错安到两者头上，不是二者的划分依据；D把分工窄化为代码与文档之分，两者都涉及设计与实现活动。易混：一个造资产、一个用资产。记忆点：领域产资产、应用组系统。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-604-3（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null
@@ -7839,7 +7839,7 @@
       "explanation": "考点：DSSA 的适用场景。原理：建立特定领域软件体系结构成本较高，只在同类系统反复开发、资产长期复用时才划算，故选D。为什么错：A是一次性交付，没有系统族复用可摊薄建架构的成本；B是中间件选型集成，不涉及领域资产生产；C是单系统维护修补，用不上领域工程的整套投入。易混：DSSA为系统族而生，不为单个系统而生。记忆点：同类多系统、长期复用才用DSSA。",
       "provenance": "variant",
       "sourceNote": "自编变式题（大纲补点第二批，AI 辅助撰写，待审核）；版本隔离:替代旧版variant-604-5（批4修订11改写，待审核）",
-      "reviewStatus": "pending",
+      "reviewStatus": "approved",
       "examYear": null,
       "examSession": null,
       "imageRef": null

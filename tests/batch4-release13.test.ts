@@ -13,7 +13,7 @@ const RELEASE13 = [
   'variant-603-1-v2', 'variant-603-3-v2', 'variant-603-4-v2', 'variant-603-5-v2', 'variant-603-6-v2',
   'variant-604-1', 'variant-604-4', 'variant-604-6',
 ];
-// 需修订11道已改写换 key（v27，见 docs/batch4-revision11.md），仍 pending 不可提交
+// 需修订11道已改写换 key（v27，见 docs/batch4-revision11.md），复验后全部 approved（#94 定版）
 const REVISE11 = [
   'variant-501-1-v2', 'variant-501-2-v2', 'variant-501-4-v2', 'variant-603-2-v3',
   'variant-506-3-v2', 'variant-506-4-v2', 'variant-506-5-v2', 'variant-506-6-v2',
@@ -22,14 +22,14 @@ const REVISE11 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批4候选13道放行 内容包', () => {
-  it('354 不变、approved 326/pending 28、13 approved、需修订11道改写后保持 pending', () => {
+  it('354 不变、approved 352/pending 2、13 approved、需修订11道复验全部 approved', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(326);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(28);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(2);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE13) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
-    for (const key of REVISE11) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
+    for (const key of REVISE11) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     // 答案分布 A3/B7/C1/D2（批次级偏差登记，不机械调序）
     const dist = RELEASE13.map((k) => byKey.get(k).answer[0]).sort().join('');
     expect(dist).toBe('AAABBBBBBBCDD');
@@ -45,7 +45,7 @@ describe('批4候选13道放行 内容包', () => {
 });
 
 describe('批4候选13道放行 v25迁移与真实入口', () => {
-  it('全新库：13 道 approved 进考点组卷可提交，计数 818/28，重复 seed 幂等', () => {
+  it('全新库：13 道 approved 进考点组卷可提交，计数 844/2，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -57,10 +57,10 @@ describe('批4候选13道放行 v25迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(818);
+    ).toBe(844);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(28);
+    ).toBe(2);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
     for (const slug of ['kp-501', 'kp-506', 'kp-603', 'kp-604']) {
@@ -73,9 +73,9 @@ describe('批4候选13道放行 v25迁移与真实入口', () => {
     for (const key of RELEASE13) {
       expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
-    // 需修订 11 道不可提交（pending 入口拦截）
+    // 修订 11 道复验后全部 approved 可提交
     for (const key of REVISE11) {
-      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).toBeNull();
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
   });
 

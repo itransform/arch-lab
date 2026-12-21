@@ -22,14 +22,15 @@ const REVISE7 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批2候选23道放行 内容包', () => {
-  it('354 不变、approved 326/pending 28、23 approved、修订7道-v2保持 pending', () => {
+  it('354 不变、approved 352/pending 2、23 approved、修订7道-v2复验放行6+602-6-v2保持 pending', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(326);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(28);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(2);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE23) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
-    for (const key of REVISE7) expect(byKey.get(key)?.reviewStatus, key).toBe('pending');
+    for (const key of REVISE7.slice(0, 6)) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
+    expect(byKey.get('variant-602-6-v2')?.reviewStatus).toBe('pending');
     // 答案分布 A3/B12/C2/D6（批次级偏差登记，不机械调序）
     const dist = RELEASE23.map((k) => byKey.get(k).answer[0]).sort().join('');
     expect(dist).toBe('AAABBBBBBBBBBBBCCDDDDDD');
@@ -45,7 +46,7 @@ describe('批2候选23道放行 内容包', () => {
 });
 
 describe('批2候选23道放行 v22迁移与真实入口', () => {
-  it('全新库：23 道 approved 进考点组卷可提交，计数 818/28，重复 seed 幂等', () => {
+  it('全新库：23 道 approved 进考点组卷可提交，计数 844/2，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -57,10 +58,10 @@ describe('批2候选23道放行 v22迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(818);
+    ).toBe(844);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(28);
+    ).toBe(2);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
     for (const slug of ['kp-503', 'kp-505', 'kp-601', 'kp-602', 'kp-605']) {
@@ -73,10 +74,11 @@ describe('批2候选23道放行 v22迁移与真实入口', () => {
     for (const key of RELEASE23) {
       expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
-    // 需修订 7 道不可提交（pending 入口拦截）
-    for (const key of REVISE7) {
-      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).toBeNull();
+    // 修订 7 道复验后 6 道 approved 可提交，602-6-v2 保持 pending 不可提交（#94 定版）
+    for (const key of REVISE7.slice(0, 6)) {
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
+    expect(answerQuestion(db, 1, { questionId: idOf('variant-602-6-v2'), selected: ['A'] })).toBeNull();
   });
 
   it('普通/智能/顺序/随机/模考组卷可抽到 23 道（隔离其余 approved）', () => {
