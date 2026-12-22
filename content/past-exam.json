@@ -669,7 +669,7 @@
     },
     {
       "contentKey": "past-2020-autumn-31",
-      "kpSlug": null,
+      "kpSlug": "kp-412",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件设计包括四个既独立又相互联系的活动：（ ）、软件结构设计、人机界面设计和过程设计。",
@@ -692,7 +692,7 @@
     },
     {
       "contentKey": "past-2020-autumn-32",
-      "kpSlug": null,
+      "kpSlug": "kp-412",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件设计包括四个既独立又相互联系的活动：数据设计、软件结构设计、人机界面设计和（ ）。",
@@ -784,7 +784,7 @@
     },
     {
       "contentKey": "past-2020-autumn-36",
-      "kpSlug": null,
+      "kpSlug": "kp-607",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "中间件的基本功能包括：为客户端和服务器之间提供（ ）。",
@@ -807,7 +807,7 @@
     },
     {
       "contentKey": "past-2020-autumn-37",
-      "kpSlug": null,
+      "kpSlug": "kp-607",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "中间件的基本功能包括：提供（ ）保证交易的一致性。",
@@ -830,7 +830,7 @@
     },
     {
       "contentKey": "past-2020-autumn-38",
-      "kpSlug": null,
+      "kpSlug": "kp-607",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "中间件的基本功能包括：提供应用的（ ）。",
@@ -1658,7 +1658,7 @@
     },
     {
       "contentKey": "past-2020-autumn-74",
-      "kpSlug": null,
+      "kpSlug": "kp-507",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "To complete systems design, the analyst may involve a number of system designers and（ ）.",
@@ -1681,7 +1681,7 @@
     },
     {
       "contentKey": "past-2020-autumn-75",
-      "kpSlug": null,
+      "kpSlug": "kp-507",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "The key inputs to systems design are the facts, recommendations, and opinions that are solicited from various sources and the approved（ ）from the decision analysis phase.",
@@ -2371,7 +2371,7 @@
     },
     {
       "contentKey": "past-2021-autumn-31",
-      "kpSlug": null,
+      "kpSlug": "kp-413",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "软件设计过程中，可以用耦合和内聚两个定性标准来衡量模块的独立程度。耦合衡量不同模块彼此间互相依赖的紧密程度，应采用以下设计原则（）。",
@@ -2394,7 +2394,7 @@
     },
     {
       "contentKey": "past-2021-autumn-32",
-      "kpSlug": null,
+      "kpSlug": "kp-413",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "内聚衡量一个模块内部各个元素彼此结合的紧密程度，以下属于高内聚的是（）。",
@@ -10789,7 +10789,7 @@
     },
     {
       "contentKey": "past-2025-spring-5",
-      "kpSlug": null,
+      "kpSlug": "kp-413",
       "subject": "comprehensive",
       "qtype": "single",
       "stem": "下列选项中,内聚类型排序从高到低的是 ()",

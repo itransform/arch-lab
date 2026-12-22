@@ -1,9 +1,9 @@
-# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行+批3需修订10道改写换key+批4需修订11道改写换key+映射一期1道归kp-301+复验放行26道+保持2道修订换-v3 key+剩余2道放行同步）
+# 题库跟踪台账（PR #73 二次修正版为底，2026-12-21 批1放行18道+批2放行23道+批2需修订7道改写换key+批3候选2道放行+批4候选13道放行+批3需修订10道改写换key+批4需修订11道改写换key+映射一期1道归kp-301+复验放行26道+保持2道修订换-v3 key+剩余2道放行+映射二期P1四细目10道归类同步）
 
 ## 基线与计数验算
 - 全库基线(全新库):total 880 = approved 846 + pending 0 + disputed 34(846+0+34=880,验算一致);内容包变式 354 = approved 354 + pending 0。批1共18道、批2候选23道、批3候选2道与批4候选13道由 pending 转 approved(见下节);批2需修订7道按#86 verified方案改写换-v2 key、批3需修订10道改写换-v2 key、批4需修订11道改写换key,旧key均不在内容包;28道修订题经复验(#94 Codex verified定版)放行26道approved、保持2道按#79安排修订换-v3 key(variant-hotspot-hallucination-2-v3、variant-602-6-v3,依据docs/pending2-revision.md),经#98 Codex verified后单提放行PR、迁移v30仅放行未人工编辑且未停用的pending。升级库另有旧7+旧10+旧11+旧2道行保留历史:v23/v26/v27/v29将其非人工approved/pending转disputed并一律retired=1,故累计升级库total 910 = approved 846 + pending 0 + disputed 64(846+0+64=910;构造口径仅插旧2行时882=846+0+36),与全新库口径不同、不得混报。
-- 未归类 27 = approved 15 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 61 条、去重后 49 道(0+27+34-12=49),另已放行 84 道(批1共18+批2共23+批3候选2+批4候选13+复验放行26+剩余2道放行)与映射一期已归类 1 道(past-2021-autumn-71 归 kp-301)单列,跟踪合计仍 134 道(49+84+1=134)。
-- 批2候选23道、批3候选2道、批4候选13道与复验放行26道只改 reviewStatus(pending->approved,复验放行迁移v28带人工保护守卫);批2需修订7道改写按#86方案实质改题换-v2 key、批3需修订10道改写换key、批4需修订11道改写换key,旧key retired保留历史;保持pending的2道已改题换-v3 key,经#98复验后由迁移v30放行(仅未人工编辑、未停用、当前pending)。未归类 15 道 approved 保持可练只待分类(另 15 道缺细目保留清单不强挂、待二期定版),past-2021-autumn-71 按 #79 评论 7907811663 定版方向归 kp-301(仅 kpSlug 变更,状态不变,seed 同步不新增迁移),隔离 34 保持 disputed(升级库另加旧7+旧10+旧11+旧2道retired行)。
+- 未归类 17 = approved 5 + disputed 12;其中 12 道 disputed 与隔离组 34 中同 ID 条目重合(见未归类组逐条标注),故待审/未归类/隔离三组条目合计 51 条、去重后 39 道(0+17+34-12=39),另已放行 84 道(批1共18+批2共23+批3候选2+批4候选13+复验放行26+剩余2道放行)、映射一期已归类 1 道(past-2021-autumn-71 归 kp-301)与映射二期 P1 已归类 10 道单列,跟踪合计仍 134 道(39+84+1+10=134)。考点/精讲 61->65(新建 kp-412/607/507/413 四细目各 1 篇精讲,frequencyLabel/examFrequency 为占位、非考频统计,diagramRef 待补图)。
+- 批2候选23道、批3候选2道、批4候选13道与复验放行26道只改 reviewStatus(pending->approved,复验放行迁移v28带人工保护守卫);批2需修订7道改写按#86方案实质改题换-v2 key、批3需修订10道改写换key、批4需修订11道改写换key,旧key retired保留历史;保持pending的2道已改题换-v3 key,经#98复验后由迁移v30放行(仅未人工编辑、未停用、当前pending)。映射二期 P1 按 Codex 定版新建 kp-412/607/507/413 四细目+4 篇精讲,10 道 approved 仅 kpSlug null->新 slug(状态不变,seed 同步不新增迁移,manually_edited=1 行不覆盖),未归类 approved 15->5;余 5 道(past-2021-autumn-75、past-2024-autumn-58、past-2025-autumn-65、past-2025-spring-39、past-2025-spring-68)另验不挂、保持可练只待分类;past-2024-autumn-36 迁入 kp-413 建议未定版,本批不动、仍挂 kp-106。past-2021-autumn-71 按 #79 评论 7907811663 定版方向归 kp-301(仅 kpSlug 变更,状态不变,seed 同步不新增迁移),隔离 34 保持 disputed(升级库另加旧7+旧10+旧11+旧2道retired行)。
 - 测试证据见本批 PR 正文(本地全量/类型检查/构建与 CI 口径分开标注),台账不复述数字以免过期;新 HEAD 的 CI 以推送后结果为准(见文末未验证项)。
 - 连退两次根因与本版方法:上一版隔离理由只根据本台账截短的 stem 摘录推断,未逐条读完整题包(content/past-exam.json)的 stem/options/answer/explanation/sourceNote,故把题包已有表格误写成缺表、把已记录的判分冲突误写成待复算。本版逐条以 contentKey 回查完整题包,隔离理由按 sourceNote 已记录类别归类,并分清三件事:台账摘录截短(仅本文件展示问题)、题包现有材料(题干/选项/答案/解析/sourceNote 实际有什么)、原卷核实情况(本轮未核官方原卷)。sourceNote 中的审计备注是存疑记录、不是标准答案(个别审计备注本身亦有误,见 past-2025-spring-11),恢复前须核原卷或教材原文。
 - 隔离 34 按 sourceNote 类别验算:12+2+2+14+4=34。其中 #58 缺必要材料 12 道(past-2020-autumn-1、past-2021-autumn-1/6/8/52、past-2022-autumn-2、past-2024-spring-69/70/71/72/74/75);另 2 道题干引用图示缺失(past-2022-autumn-1、past-2025-autumn-6);#57 判分与题面复算冲突 2 道(past-2021-autumn-7/70);审计存疑 14 道;补写解析时发现口径冲突 4 道(past-2024-spring-24/26/38/62)。逐题类别与依据见隔离组各条。
@@ -41,19 +41,24 @@
 依据 #79 评论 7907811663(Codex 定版方向:2021秋71 按 C/S 归 kp-301 可用,另 15 题先保留缺细目清单,不强挂、不立即扩建 9 项);仅改 content/past-exam.json 该题 kpSlug null->kp-301,题干/选项/答案/解析/sourceNote 与审核状态不变,不新增迁移(seed 按 content_key upsert 同步 kp_id,manually_edited=1 行不覆盖)。
 - past-2021-autumn-71 kp=kp-301 status=approved stem=（英语阅读理解）The prevailing distributed computing model of the cu 说明:按 C/S(客户机/服务器)分布式计算模型归 kp-301,移出未归类组;kp-301 真题 approved 145->146,未归类 28->27(approved 16->15)
 
-## 未归类27(15 approved 只待分类 + 12 disputed 与隔离组重合)
-- past-2020-autumn-31 kp=无 status=approved stem=软件设计包括四个既独立又相互联系的活动：（ ）、软件结构设计、人机界面设计和过程设计。 说明:候选方向:软件工程/软件设计四活动之数据设计(四活动连题第1空,空缺为数据设计);待归类原因:现有考点中无"软件设计活动"对应细目,须由Codex定归入软件设计类考点或新建细目;已approved可练,只待分类,不改审核状态
-- past-2020-autumn-32 kp=无 status=approved stem=软件设计包括四个既独立又相互联系的活动：数据设计、软件结构设计、人机界面设计和（ ）。 说明:候选方向:软件工程/软件设计四活动之过程设计(与-31同组连题第2空);待归类原因:同-31,须与-31整组归同一方向,避免连题拆到不同考点;已approved可练,只待分类
-- past-2020-autumn-36 kp=无 status=approved stem=中间件的基本功能包括：为客户端和服务器之间提供（ ）。 说明:候选方向:中间件基本功能之客户端与服务器间连接/通信(中间件三连题第1空);待归类原因:现有考点无中间件细目,须定归入分布式/系统集成类或新建中间件细目;已approved可练,只待分类
-- past-2020-autumn-37 kp=无 status=approved stem=中间件的基本功能包括：提供（ ）保证交易的一致性。 说明:候选方向:中间件基本功能之事务处理/交易一致性保证(三连题第2空);待归类原因:须与-36/-38整组归同一中间件方向;已approved可练,只待分类
-- past-2020-autumn-38 kp=无 status=approved stem=中间件的基本功能包括：提供应用的（ ）。 说明:候选方向:中间件基本功能之应用的负载均衡和高可用性(题包完整选项 D「负载均衡和高可用性」、解析同此口径,三连题第3空;不保留上一版「应用开发支持」候选,其与库内答案 D 及解析均不符);待归类原因:同-36,整组归中间件方向、细目待Codex定;已approved可练,只待分类,不改审核状态
-- past-2020-autumn-74 kp=无 status=approved stem=To complete systems design, the analyst may involve a number 说明:候选方向:英语阅读理解/系统设计中分析员的参与方式(英文短文连题);待归类原因:英语题无对应考点细目,须定是否单设英语阅读类或归系统分析设计;已approved可练,只待分类
-- past-2020-autumn-75 kp=无 status=approved stem=The key inputs to systems design are the facts, recommendati 说明:候选方向:英语阅读理解/系统设计的关键输入(与-74同篇短文);待归类原因:同-74,同篇连题整组归类;已approved可练,只待分类
+
+## 映射二期P1已归类10(2026-12-22,Codex 定版新建四细目)
+依据 Codex 定版:新建 kp-412 软件设计活动、kp-607 中间件、kp-507 系统分析与设计、kp-413 模块独立性·耦合与内聚,各配 1 篇精讲(逐卡绑定下题原理);仅改 content/past-exam.json 10 题 kpSlug null->新 slug,题干/选项/答案/解析/sourceNote 与审核状态不变,不新增迁移(seed 建点/建精讲并按 content_key upsert 同步 kp_id,manually_edited=1 行不覆盖,记忆卡 kp 跟随、掌握度重算)。frequencyLabel/examFrequency 为占位、非考频统计;diagramRef=null 登记待补图。余 5 道 approved 未归类另验不挂;past-2024-autumn-36 迁入建议未定版不动(仍 kp-106)。
+- past-2020-autumn-31 kp=kp-412 status=approved stem=软件设计包括四个既独立又相互联系的活动：（ ）、软件结构设计、人机界面设计和过程设计。 说明:四活动连题第1空数据设计,与-32整组归软件设计活动;移出未归类组
+- past-2020-autumn-32 kp=kp-412 status=approved stem=软件设计包括四个既独立又相互联系的活动：数据设计、软件结构设计、人机界面设计和（ ）。 说明:四活动连题第2空过程设计,非开发过程模型,与-31整组同归;移出未归类组
+- past-2020-autumn-36 kp=kp-607 status=approved stem=中间件的基本功能包括：为客户端和服务器之间提供（ ）。 说明:中间件功能三连第1空连接和通信,整组归中间件本体;移出未归类组
+- past-2020-autumn-37 kp=kp-607 status=approved stem=中间件的基本功能包括：提供（ ）保证交易的一致性。 说明:三连第2空交易管理机制保一致性,非 Saga/TCC 方案;移出未归类组
+- past-2020-autumn-38 kp=kp-607 status=approved stem=中间件的基本功能包括：提供应用的（ ）。 说明:三连第3空负载均衡和高可用性,按中间件功能本体不拆挂 kp-316;移出未归类组
+- past-2020-autumn-74 kp=kp-507 status=approved stem=To complete systems design, the analyst may involve a number 说明:系统设计参与者 system users,与-75同篇整组按内容归系统分析与设计;移出未归类组
+- past-2020-autumn-75 kp=kp-507 status=approved stem=The key inputs to systems design are the facts, recommendati 说明:系统设计关键输入 approved system proposal,非设计产出 system architecture;移出未归类组
+- past-2021-autumn-31 kp=kp-413 status=approved stem=软件设计过程中，可以用耦合和内聚两个定性标准来衡量模块的独立程度。耦合衡量不同模块彼此间互相依赖的紧密程度，应采用以下设 说明:耦合分级与低耦合原则(数据耦合尽量用、内容耦合完全不用);移出未归类组
+- past-2021-autumn-32 kp=kp-413 status=approved stem=内聚衡量一个模块内部各个元素彼此结合的紧密程度，以下属于高内聚的是（）。 说明:高内聚类型,功能内聚最高,与-31同组;移出未归类组
+- past-2025-spring-5 kp=kp-413 status=approved stem=下列选项中,内聚类型排序从高到低的是 () 说明:内聚排序功能>顺序>通信>过程>时间>逻辑>偶然,与2021秋31/32同口径;移出未归类组
+
+## 未归类17(5 approved 只待分类 + 12 disputed 与隔离组重合)
 - past-2021-autumn-6 kp=无 status=disputed stem=针对第5题中的冲突，解决方法是（）。 说明:与隔离组重合:同 ID 条目见隔离组「past-2021-autumn-6」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2021-autumn-7 kp=无 status=disputed stem=设有关系R与关系S如下图所示，R与S进行自然连接运算后的属性列数和元组个数分别为（）。  关系R: | A  | B   说明:与隔离组重合:同 ID 条目见隔离组「past-2021-autumn-7」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2021-autumn-8 kp=无 status=disputed stem=（承接第7题）关系代数表达式π1,4(σ2=5(R×S))与（）等价。 说明:与隔离组重合:同 ID 条目见隔离组「past-2021-autumn-8」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
-- past-2021-autumn-31 kp=无 status=approved stem=软件设计过程中，可以用耦合和内聚两个定性标准来衡量模块的独立程度。耦合衡量不同模块彼此间互相依赖的紧密程度，应采用以下设 说明:候选方向:软件设计/模块独立性之耦合(低耦合设计原则);待归类原因:现有考点无耦合内聚细目,须定归入软件设计类考点;已approved可练,只待分类
-- past-2021-autumn-32 kp=无 status=approved stem=内聚衡量一个模块内部各个元素彼此结合的紧密程度，以下属于高内聚的是（）。 说明:候选方向:软件设计/模块独立性之高内聚类型(与-31同组,本题问内聚);待归类原因:须与-31同归耦合内聚方向;已approved可练,只待分类
 - past-2021-autumn-69 kp=无 status=disputed stem=非负变量x和y，在x≤4，y≤3和x+2y≤8的约束条件下，目标函数2x+3y的最大值为（）。 说明:与隔离组重合:同 ID 条目见隔离组「past-2021-autumn-69」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2021-autumn-75 kp=无 status=approved stem=A(n) (75) hosts Internet or intranet web sites, it communica 说明:候选方向:英语词汇填空/Web服务器主机(hosts Internet or intranet web sites);待归类原因:英语填空无对应考点细目;已approved可练,只待分类
 - past-2022-autumn-43 kp=无 status=disputed stem=在对遗留系统进行评估时，对于技术含量较高、业务价值较低且仅能完成某个部门的业务管理的遗留系统，一般采用的遗留系统演化策略 说明:与隔离组重合:同 ID 条目见隔离组「past-2022-autumn-43」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
@@ -65,7 +70,6 @@
 - past-2024-spring-71 kp=无 status=disputed stem=（71）处应填入（  ）。 说明:与隔离组重合:同 ID 条目见隔离组「past-2024-spring-71」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2025-autumn-6 kp=无 status=disputed stem=对于遗留系统的评价框架如下图所示，那么处于"高水平、低价值"区的遗留系统适合于采用的演化策略为（）。 说明:与隔离组重合:同 ID 条目见隔离组「past-2025-autumn-6」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2025-autumn-65 kp=无 status=approved stem=下列关于用户界面设计的叙述中，错误的是（）。 说明:候选方向:人机界面/用户界面设计原则;待归类原因:界面设计无对应考点细目(与2020年-31人机界面设计同主题,可一并定方向);已approved可练,只待分类
-- past-2025-spring-5 kp=无 status=approved stem=下列选项中,内聚类型排序从高到低的是 () 说明:候选方向:软件设计/内聚类型由高到低排序;待归类原因:与2021年-31/-32耦合内聚同方向,整组定归类;已approved可练,只待分类
 - past-2025-spring-11 kp=无 status=disputed stem=现有三个不等式约束,分别是 (1) x-1>=0 (2) x-y<=0 (3) x+y-4>=0,在同时满足这三个不等式 说明:与隔离组重合:同 ID 条目见隔离组「past-2025-spring-11」,隔离原因与恢复条件以隔离组该条为准;本条仅登记其同时未归类,恢复并归类前保持 disputed,不单独放行
 - past-2025-spring-39 kp=无 status=approved stem=在面向对象开发中,() 是指一个对象在将另一个对象的能力与特点进行完全的继承之后,又继承了其他对象所包含的相应内容,结果 说明:候选方向:面向对象/包含继承(题包完整题干与选项 A「包含继承」、解析按继承内容四分类同此口径);待归类原因:面向对象继承细目归属待Codex定;已approved可练,只待分类,不改审核状态
 - past-2025-spring-68 kp=无 status=approved stem=在机器学习领域中,将本身没有类别的样本聚集成不同的组,并且对每个这样的组进行描述的过程是 () 说明:候选方向:机器学习/聚类(无类别样本分组并描述);待归类原因:机器学习主题无对应考点细目,须定归入数据/AI类或新建细目;已approved可练,只待分类
@@ -109,10 +113,10 @@
 
 ## 未验证项
 - 本批新 HEAD 的 CI 以推送后 GitHub Actions 结果为准;真实用户库升级未验(映射一期以构造旧库 seed 同步验证:全新/升级/人工保护,见 PR 正文),人工编辑过的 past-2021-autumn-71 实际分布未实证。
-- 未核官方原卷:隔离 34 的恢复条件中核原卷/教材、补图补材料、改判分均尚未执行,34 道继续 disputed;审计备注与补写解析均未当作标准答案。未归类 15 道 approved 候选方向已按完整题包选项/解析校正(past-2020-autumn-38 改为负载均衡和高可用性),为缺细目清单,最终考点归属/是否新建细目待 Codex 二期定版,不强挂;past-2021-autumn-71 已按 #79 评论 7907811663 归 kp-301。
+- 未核官方原卷:隔离 34 的恢复条件中核原卷/教材、补图补材料、改判分均尚未执行,34 道继续 disputed;审计备注与补写解析均未当作标准答案。映射二期 P1 10 道已按 Codex 定版归 kp-412/607/507/413(见上节),未归类 approved 余 5 道另验不挂;past-2024-autumn-36 迁入 kp-413 未定版、仍挂 kp-106;四新细目 frequency 为占位非考频、精讲 diagramRef 待补图,真实用户库升级与人工编辑过的 10 道实际分布未实证(构造旧库验证见 PR 正文)。
 - 原保持 pending 的 2 道已修订换-v3 key(hallucination-2-v3 逐例约束、602-6-v3 等长选项)经#98复验、v30放行;批1共18道、批2候选23道、批3候选2道、批4候选13道、复验26道与剩余2道已放行(逐题依据见 docs/batch2-release23.md、docs/batch3-release2.md、docs/batch4-release13.md、docs/release28-review.md),606-1 与 606-6 同卷提示的组卷策略未定版。
 
-台账状态：批1共18道、批2候选23道、批3候选2道、批4候选13道、复验26道与剩余2道已放行 approved、待审 0、隔离 34 保持 disputed、未归类 27(approved 15+disputed 12)、映射一期 past-2021-autumn-71 已归 kp-301;本批待 Codex 验收。
+台账状态：批1共18道、批2候选23道、批3候选2道、批4候选13道、复验26道与剩余2道已放行 approved、待审 0、隔离 34 保持 disputed、未归类 17(approved 5+disputed 12)、映射一期 past-2021-autumn-71 已归 kp-301、映射二期 P1 10 道已归 kp-412/607/507/413(考点/精讲 65);本批待独立测试与 Codex 验收。
 
 ## 批2放行23道(2026-12-21,逐题依据见 docs/batch2-release23.md)
 - variant-503-1-v2 分页与分段的根本区别: pending->approved,依据见 batch2-review.md 逐题结论与 batch2-release23.md
