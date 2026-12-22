@@ -469,4 +469,40 @@ describe('模考计时快照', () => {
     expect((await call('POST',`/api/simulations/${simulation.id}/submit`,{},cookie)).status).toBe(200);
     db.close();
   });
+  it('HTTP 交卷拒绝畸形 JSON，保留草稿与进行中状态；真正空 body 手动交卷仍兼容', async () => {
+    const config: AppConfig = {mode:'local',host:'127.0.0.1',port:8080,dbPath:':memory:',cookieSecure:false};
+    const db = openDatabase(':memory:');
+    const app = createApp({db,config});
+    const call = (method:string,path:string,body?:string,cookie?:string) => app.request(path,{
+      method,headers:{'content-type':'application/json',...(cookie?{cookie}:{})},body,
+    });
+    const bootstrap = await call('POST','/api/auth/bootstrap',JSON.stringify({username:'submit-json',password:'password-1'}));
+    const cookie = (bootstrap.headers.get('set-cookie')??'').match(/archlab_session=[^;]+/)![0];
+    const started = await call('POST','/api/simulations',JSON.stringify({subject:'comprehensive',durationMinutes:240}),cookie);
+    expect(started.status).toBe(201);
+    const {simulation} = await started.json() as {simulation:{id:number;items:{id:number}[]}};
+    const itemId = simulation.items[0].id;
+    const saved = await call('PUT',`/api/simulations/${simulation.id}/answers`,JSON.stringify({answers:[{itemId,selected:['A']}]}),cookie);
+    expect(saved.status).toBe(200);
+    const before = db.prepare('SELECT status, score, submitted_at FROM simulations WHERE id = ?').get(simulation.id);
+    const draftBefore = db.prepare('SELECT * FROM simulation_items WHERE simulation_id = ? ORDER BY id').all(simulation.id);
+    const attemptsBefore = (db.prepare('SELECT COUNT(*) n FROM attempts').get() as {n:number}).n;
+    for (const raw of ['{not json','{"auto":true,"answers":[',' ','null','[]']) {
+      const rejected = await call('POST',`/api/simulations/${simulation.id}/submit`,raw,cookie);
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toEqual({error:'invalid_input'});
+      expect(db.prepare('SELECT status, score, submitted_at FROM simulations WHERE id = ?').get(simulation.id)).toEqual(before);
+      expect(db.prepare('SELECT * FROM simulation_items WHERE simulation_id = ? ORDER BY id').all(simulation.id)).toEqual(draftBefore);
+      expect((db.prepare('SELECT COUNT(*) n FROM attempts').get() as {n:number}).n).toBe(attemptsBefore);
+    }
+    expect((await call('POST',`/api/simulations/${simulation.id}/submit`,JSON.stringify({auto:true}),cookie)).status).toBe(409);
+    const manual = await call('POST',`/api/simulations/${simulation.id}/submit`,undefined,cookie);
+    expect(manual.status).toBe(200);
+    const result = await manual.json() as {simulation:{status:string;items:{id:number;selected:string[]}[]}};
+    expect(result.simulation.status).toBe('submitted');
+    expect(result.simulation.items.find(i=>i.id===itemId)?.selected).toEqual(['A']);
+    expect((db.prepare('SELECT COUNT(*) n FROM attempts').get() as {n:number}).n).toBe(attemptsBefore+1);
+    db.close();
+  });
+
 });

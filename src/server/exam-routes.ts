@@ -126,8 +126,17 @@ export function registerExamRoutes(
   });
 
   app.post('/api/simulations/:id/submit', requireUser, async (c) => {
+    // 仅真正空请求兼容旧客户端的手动交卷；截断/畸形 JSON 必须拒绝，
+    // 不能丢失 auto 与 answers 后隐式按手动交卷落账。
+    let input: unknown;
+    try {
+      const raw = await c.req.text();
+      input = raw === '' ? {} : JSON.parse(raw);
+    } catch {
+      return c.json({ error: 'invalid_input' }, 400);
+    }
     const parsed = z.object({ answers: answersSchema.optional(), auto: z.boolean().optional() })
-      .safeParse(await c.req.json().catch(() => ({})));
+      .safeParse(input);
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
     const result = submitSimulation(
       db, c.get('user').id, Number(c.req.param('id')), parsed.data.answers ?? [], parsed.data.auto ?? false,
