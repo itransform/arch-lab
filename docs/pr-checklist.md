@@ -69,9 +69,12 @@ node scripts/migration-check.mjs --base-ref origin/main --head-ref HEAD \
 fail-closed：离线预检 `--changed-files` 必填且非空，漏传即失败、不按
 低风险放行；`migration-check` 的 `--owner/--task/--main-sha` 必填，
 预检带迁移检查时三者同样必填且 `--migration-base/--migration-head`
-成对，缺一即失败、不误报通过。迁移条目只接受规范写法
-`{version:<正整数>,name:'<名>',sql:\`<SQL>\`}`，`version:0/-1`、
-`version : 99`、`"version":99` 等非规范/不可见写法一律拒绝。
+成对，缺一即失败、不误报通过。迁移文件只接受结构白名单形态
+（Migration interface + `MIGRATIONS` 数组、条目为规范写法
+`{version:<正整数>,name:'<名>',sql:\`<SQL>\`}`），`version:0/-1`、
+`version : 99`、`"version":99`、三简写 `{version,name,sql}`、展开
+`{...extra}`、变量条目、`MIGRATIONS.push`/下标赋值等非规范/不可见
+形态一律拒绝。
 
 ## 2. 正文与证据要求
 

@@ -364,6 +364,64 @@ describe('#126 阻塞1 迁移解析 fail-closed（不可见 version 写法）', 
     expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
   });
 
+  // 测试二剩余阻塞：三键均不带冒号的不可见形态曾绕过广义键计数放行，
+  // 结构白名单须逐项拒绝（条目在数组内、数组外变异、额外声明三类）。
+  const invisibleForms: Array<[string, (text: string) => string]> = [
+    ['三简写 {version,name,sql}', (t) => appendEntry(t, '  { version, name, sql },')],
+    ['展开 {...extra}', (t) => appendEntry(t, '  { ...extra },')],
+    ['变量条目 extra', (t) => appendEntry(t, '  extra,')],
+    ['MIGRATIONS.push 三简写', (t) => `${t}MIGRATIONS.push({ version, name, sql });\n`],
+    ['MIGRATIONS[0] 三简写改已发布', (t) => `${t}MIGRATIONS[0] = { version, name, sql };\n`],
+    ['MIGRATIONS.push 规范条目未登记', (t) =>
+      `${t}MIGRATIONS.push({ version: 99, name: 'x', sql: \`SELECT 99;\` });\n`],
+    ['MIGRATIONS[0] 规范条目改已发布 SQL', (t) =>
+      `${t}MIGRATIONS[0] = { version: 1, name: 'migration-1', sql: \`DROP TABLE t1;\` };\n`],
+    ['额外声明 + 三简写（运行时真生成 v99）', (t) =>
+      `const version = 99, name = 'x', sql = \`SELECT 99;\`;\n${appendEntry(t, '  { version, name, sql },')}`],
+    ['别名变异 const M = MIGRATIONS 后 push', (t) =>
+      `${t}const M = MIGRATIONS;\nM.push({ version, name, sql });\n`],
+    ['sql 模板插值', (t) =>
+      appendEntry(t, "  { version: 33, name: 'interp', sql: `SELECT ${1};` },")],
+  ];
+  for (const [label, mutate] of invisibleForms) {
+    it(`${label} 被拒绝，不漏计放行`, () => {
+      const result = checkMigrations({
+        baseText: base32(),
+        headText: mutate(base32()),
+        registry: emptyRegistry, owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+    });
+  }
+
+  it('interface 声明、注释与类型标注的规范清单不误伤', () => {
+    const text = [
+      'export interface Migration {',
+      '  version: number;',
+      '  name: string;',
+      '  sql: string;',
+      '}',
+      "// 注释里提到 MIGRATIONS.push({version,name,sql}) 不算变异",
+      'export const MIGRATIONS: Migration[] = [',
+      '  {',
+      '    version: 1,',
+      "    name: 'a',",
+      '    // name 与 sql 间的说明注释',
+      '    sql: `SELECT 1;`,',
+      '  },',
+      "  { version: 2, name: 'b', sql: `SELECT 2;` },",
+      '];',
+      '',
+    ].join('\n');
+    expect(parseMigrations(text, '本分支').failures).toEqual([]);
+    const result = checkMigrations({
+      baseText: text, headText: text, registry: emptyRegistry,
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result).toMatchObject({ ok: true, newVersions: [] });
+  });
+
   it('空迁移清单拒绝，不按 v0 非迁移变更放行', () => {
     const result = checkMigrations({
       baseText: '', headText: '', registry: emptyRegistry,

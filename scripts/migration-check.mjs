@@ -12,13 +12,59 @@
 // {version:<正整数>,name:'<名>',sql:`<SQL>`}。version:0/-1（v≤0）、
 // version : 99（冒号前空格）、"version":99（引号键）等不可见/非规范
 // version 写法一律拒绝，不静默漏计放行；name/sql 键的非规范写法同理。
+// 结构白名单（测试二剩余阻塞）：掩码全部规范条目后，文件剩余文本只许
+// Migration interface 声明与 `export const MIGRATIONS ... = [ ... ];`
+// 脚手架（数组内只许逗号/空白/注释）；三简写 {version,name,sql}、展开
+// {...extra}、变量条目 extra、MIGRATIONS.push(...)、MIGRATIONS[0]={...}
+// 改已发布、别名/额外声明等一切非规范形态一律拒绝，不靠键计数猜测。
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const ENTRY_RE =
-  /version:\s*(\d+)\s*,\s*name:\s*'([^']*)'\s*,\s*(?:\/\/[^\n]*\n\s*)*sql:\s*`([\s\S]*?)`/g;
+// 规范条目（完整对象字面量）：键序固定 version→name→sql，冒号紧贴键名，
+// name 单引号、sql 模板字面量；token 间只许空白与注释（真实清单 v31–v33
+// 在 name 与 sql 间有行注释）。任一偏离（简写、展开、引号键、空格冒号、
+// 多余字段、字段换序、sql 插值）都不匹配，落入下方结构白名单拒绝。
+const GAP = String.raw`(?:\s|\/\/[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)*`;
+const ENTRY_RE = new RegExp(
+  String.raw`\{${GAP}version:${GAP}(\d+)${GAP},${GAP}name:${GAP}'([^']*)'${GAP},${GAP}sql:${GAP}\`([^\`]*)\`${GAP},?${GAP}\}`,
+  'g',
+);
+
+// 掩码规范条目后剩余文本的唯一合法形态：可选 Migration interface 声明 +
+// MIGRATIONS 数组声明，数组内只剩逗号/空白（注释已掩码），其后只许
+// 可选 `as const` 与分号。push/下标赋值/别名/额外声明/变量条目等任何
+// 其它代码都使整文件不匹配，fail closed 交人工核对。
+const SCAFFOLD_RE = new RegExp(
+  String.raw`^\s*(?:export\s+interface\s+Migration\s*\{\s*version\s*:\s*number\s*;\s*name\s*:\s*string\s*;\s*sql\s*:\s*string\s*;?\s*\}\s*)?export\s+const\s+MIGRATIONS\s*(?::\s*(?:readonly\s+)?(?:Migration\[\]|Array<Migration>)\s*)?=\s*\[[\s,]*\]\s*(?:as\s+const\s*)?;?\s*$`,
+);
+
+// 掩码注释（保留长度与换行）：左到右单遍扫描，注释内引号不触发字符串
+// 判定；规范条目已先行掩码，故剩余文本出现引号/反引号即非脚手架字符串，
+// 由调用方拒绝（防字符串内藏注释标记掩盖真实代码的绕过）。
+function maskComments(text) {
+  const chars = [...text];
+  let hasString = false;
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '/' && chars[i + 1] === '/') {
+      while (i < chars.length && chars[i] !== '\n') chars[i++] = ' ';
+      i--;
+    } else if (chars[i] === '/' && chars[i + 1] === '*') {
+      chars[i] = chars[i + 1] = ' ';
+      i += 2;
+      while (i < chars.length && !(chars[i] === '*' && chars[i + 1] === '/')) {
+        if (chars[i] !== '\n') chars[i] = ' ';
+        i++;
+      }
+      if (i < chars.length) chars[i] = chars[i + 1] = ' ';
+      i++;
+    } else if (chars[i] === "'" || chars[i] === '"' || chars[i] === '`') {
+      hasString = true;
+    }
+  }
+  return { masked: chars.join(''), hasString };
+}
 
 // 广义「version 键带数字值」计数：规范键、引号键（"version"/'version'/
 // `version`）、计算键（['version']）、冒号前后空格或块注释、正负号数字
@@ -42,12 +88,14 @@ const DECLARED_SQL_RE = new RegExp(
 
 const SHA_RE = /^[0-9a-f]{40}$/;
 
-// 解析 migrations.ts 的迁移清单。规范条目数与广义 version/name/sql 键
-// 出现次数任一不一致、清单为空、或出现 v≤0 时 fail closed（格式超出
-// 本脚本认知时不静默放行，交主控人工核对）。
+// 解析 migrations.ts 的迁移清单。结构白名单不符（非规范条目/变异代码）、
+// 规范条目数与广义 version/name/sql 键出现次数任一不一致、清单为空、
+// 或出现 v≤0 时 fail closed（格式超出本脚本认知时不静默放行，交主控
+// 人工核对）。
 export function parseMigrations(text, label) {
   const source = String(text ?? '');
-  const entries = [...source.matchAll(ENTRY_RE)].map((m) => ({
+  const matches = [...source.matchAll(ENTRY_RE)];
+  const entries = matches.map((m) => ({
     version: Number(m[1]),
     name: m[2],
     sql: m[3].trim(),
@@ -56,8 +104,21 @@ export function parseMigrations(text, label) {
   const declaredName = [...source.matchAll(DECLARED_NAME_RE)].length;
   const declaredSql = [...source.matchAll(DECLARED_SQL_RE)].length;
   const failures = [];
+  // 结构白名单：掩码规范条目（sql 含 ${ 插值的条目不掩码、必被拒绝，
+  // 运行时拼出的 SQL 不是静态已发布文本）与注释后，剩余文本须恰为
+  // interface + MIGRATIONS 数组脚手架，且不得残留任何字符串字面量。
+  const residue = [...source];
+  for (const m of matches) {
+    if (m[3].includes('${')) continue;
+    for (let i = m.index; i < m.index + m[0].length; i++) {
+      if (residue[i] !== '\n') residue[i] = ' ';
+    }
+  }
+  const { masked, hasString } = maskComments(residue.join(''));
+  const scaffoldOk = !hasString && SCAFFOLD_RE.test(masked);
   if (
     entries.length === 0 ||
+    !scaffoldOk ||
     entries.length !== declaredVersion ||
     entries.length !== declaredName ||
     entries.length !== declaredSql
@@ -65,7 +126,7 @@ export function parseMigrations(text, label) {
     failures.push({
       code: 'migration-parse',
       responsible: '主控',
-      message: `${label} 迁移清单解析 ${entries.length} 条，广义键计数 version=${declaredVersion}/name=${declaredName}/sql=${declaredSql}，存在本脚本不认识的写法或清单为空；期望每条为 {version:<正整数>,name:'<名>',sql:\`<SQL>\`}（拒绝 version:0/-1、version : 99、"version":99 等非规范写法），人工核对后再交验，不静默放行`,
+      message: `${label} 迁移清单解析 ${entries.length} 条，广义键计数 version=${declaredVersion}/name=${declaredName}/sql=${declaredSql}，结构白名单${scaffoldOk ? '通过' : '不通过'}，存在本脚本不认识的写法或清单为空；期望文件只含 Migration interface 与 MIGRATIONS 数组、每条为 {version:<正整数>,name:'<名>',sql:\`<SQL>\`}（拒绝 version:0/-1、version : 99、"version":99、三简写 {version,name,sql}、展开 {...extra}、变量条目、MIGRATIONS.push/下标赋值等非规范形态），人工核对后再交验，不静默放行`,
     });
   }
   for (const e of entries) {
