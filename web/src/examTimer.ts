@@ -6,7 +6,7 @@
  *
  * 口径：剩余时间只由「开考时间戳 + 时长」推导，不靠本地递减计数，
  * 因此刷新页面、切后台再回来都不会漂移；超时判定同理。
- * 时长配置存 localStorage（本机偏好，最小侵入，不动服务端判分/防刷分）。
+ * 时长配置是本机偏好；开考后的可信时长取服务端快照，旧卷不猜测。
  */
 
 export type ExamSubject = 'comprehensive' | 'case' | 'essay';
@@ -29,6 +29,11 @@ export function sanitizeDurationMinutes(input: unknown, fallback: number): numbe
   const n = typeof input === 'string' ? Number(input) : (input as number);
   if (!Number.isFinite(n) || n <= 0) return fallback;
   return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, Math.round(n)));
+}
+
+/** 只接受服务端持久化的合法时长，不能用本机配置补旧卷。 */
+export function persistedDurationMinutes(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_MINUTES && value <= MAX_MINUTES ? value : null;
 }
 
 /** 合并 localStorage 里存的时长配置（可能缺项/损坏）与默认值。 */

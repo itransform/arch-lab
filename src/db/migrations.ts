@@ -735,4 +735,11 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'approve-pending2-v3',
     sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-hotspot-hallucination-2-v3','variant-602-6-v3');`,
   },
+  {
+    version: 31,
+    name: 'simulation-duration-snapshot',
+    // 旧卷原始时长不可确认，保留 NULL，不以当前配置或默认值回填。
+    sql: `ALTER TABLE simulations ADD COLUMN duration_minutes INTEGER
+      CHECK (duration_minutes IS NULL OR (duration_minutes BETWEEN 1 AND 600 AND typeof(duration_minutes) = 'integer'));`,
+  },
 ];
