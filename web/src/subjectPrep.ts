@@ -57,6 +57,8 @@ export interface EssayRecommendationInput {
   topic: string;
   status: string;
   bodyCount: number;
+  outlineCount?: number;
+  updatedAt?: string;
 }
 
 export type EssayRecommendation =
@@ -74,12 +76,19 @@ export function recommendEssays(
 ): EssayRecommendation[] {
   const drafts = essays
     .filter((e) => e.status !== 'finished')
-    .sort((a, b) => b.bodyCount - a.bodyCount || a.id - b.id)
+    // #112：继续入口取最近更新的未完成稿件；无 updatedAt 的旧调用方
+    // 沿用正文多优先，避免推荐口径无声漂移。
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+      || b.bodyCount - a.bodyCount || a.id - b.id)
     .map<EssayRecommendation>((e) => ({
       kind: 'essay',
       essayId: e.id,
       label: `继续草稿：${e.title || e.topic || '未命名论文'}`,
-      note: e.bodyCount > 0 ? `正文 ${e.bodyCount} 字 · 草稿` : '草稿 · 正文未写',
+      note: [
+        e.outlineCount ? `提纲 ${e.outlineCount} 字` : '',
+        e.bodyCount > 0 ? `正文 ${e.bodyCount} 字` : '正文未写',
+        '草稿',
+      ].filter(Boolean).join(' · '),
     }));
   const writtenTopics = new Set(essays.map((e) => e.topic).filter(Boolean));
   const topicItems = [...topics]
@@ -123,6 +132,7 @@ export interface EssayFormSnapshot {
   id: number | null;
   title: string;
   topic: string;
+  outline?: string;
   abstract: string;
   body: string;
   projectCardId: string;
@@ -137,8 +147,146 @@ export function hasUnsavedEssayDraft(
     form.id !== baseline.id ||
     form.title !== baseline.title ||
     form.topic !== baseline.topic ||
+    (form.outline ?? '') !== (baseline.outline ?? '') ||
     form.abstract !== baseline.abstract ||
     form.body !== baseline.body ||
     form.projectCardId !== baseline.projectCardId
   );
 }
+
+// ---------------------------------------------------------------- #112 入口与短练习
+
+/** 案例方向筛选值：kpName 为空归「未标注方向」，不编造方向。 */
+export const CASE_DIRECTION_UNLABELED = '未标注方向';
+export type CasePracticeStatus = 'all' | 'new' | 'practiced';
+
+export function caseDirections(
+  cases: readonly Pick<CaseRecommendationInput, 'kpName'>[],
+): string[] {
+  return [...new Set(cases.map((c) => c.kpName?.trim() || CASE_DIRECTION_UNLABELED))];
+}
+
+export function filterCases<T extends CaseRecommendationInput>(
+  cases: readonly T[],
+  direction: string,
+  status: CasePracticeStatus,
+): T[] {
+  return cases.filter((c) => {
+    const dir = c.kpName?.trim() || CASE_DIRECTION_UNLABELED;
+    if (direction !== 'all' && dir !== direction) return false;
+    if (status === 'new' && c.myDrills !== 0) return false;
+    if (status === 'practiced' && c.myDrills === 0) return false;
+    return true;
+  });
+}
+
+export type EssayTopicStatus = 'all' | 'unwritten' | 'written';
+
+export function filterEssayTopics(
+  topics: readonly string[],
+  writtenTopics: ReadonlySet<string>,
+  keyword: string,
+  status: EssayTopicStatus,
+): string[] {
+  const kw = keyword.trim();
+  return topics.filter((t) => {
+    if (kw && !t.includes(kw)) return false;
+    if (status === 'unwritten' && writtenTopics.has(t)) return false;
+    if (status === 'written' && !writtenTopics.has(t)) return false;
+    return true;
+  });
+}
+
+/** 随机抽主题：多主题时避开当前主题；仅 1 个时允许重复（调用方明示）。 */
+export function pickEssayTopic(
+  topics: readonly string[],
+  current: string,
+  random: () => number = Math.random,
+): string | null {
+  if (topics.length === 0) return null;
+  const pool = topics.length > 1 ? topics.filter((t) => t !== current) : [...topics];
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)));
+  return pool[idx];
+}
+
+/** 案例本机草稿（纯前端 localStorage，键含 userId 隔离账号）。 */
+export interface CaseLocalDraft {
+  v: 1;
+  caseId: number;
+  title: string;
+  answers: string[];
+  stage: 'answering' | 'review';
+  drillId: number | null;
+  reference: string[] | null;
+  selfScore: string;
+  tags: string[];
+  updatedAt: number;
+}
+
+export function caseDraftKey(userId: number, caseId: number): string {
+  return `archlab-case-draft:${userId}:${caseId}`;
+}
+
+export function caseDraftPrefix(userId: number): string {
+  return `archlab-case-draft:${userId}:`;
+}
+
+/** 解析本机草稿：结构不符一律视为无草稿，不把脏数据当作答恢复。 */
+export function parseCaseDraft(raw: string | null): CaseLocalDraft | null {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as Partial<CaseLocalDraft>;
+    if (d.v !== 1 || typeof d.caseId !== 'number' || !Array.isArray(d.answers)
+      || !d.answers.every((a) => typeof a === 'string')
+      || (d.stage !== 'answering' && d.stage !== 'review')
+      || typeof d.updatedAt !== 'number') return null;
+    const reference = Array.isArray(d.reference)
+      && d.reference.every((r) => typeof r === 'string') ? d.reference : null;
+    return {
+      v: 1,
+      caseId: d.caseId,
+      title: typeof d.title === 'string' ? d.title : '',
+      answers: d.answers,
+      // 对照阶段必须有 drillId 与参考要点，否则降回作答阶段，不假装已提交。
+      stage: d.stage === 'review' && typeof d.drillId === 'number' && reference
+        ? 'review' : 'answering',
+      drillId: typeof d.drillId === 'number' ? d.drillId : null,
+      reference,
+      selfScore: typeof d.selfScore === 'string' ? d.selfScore : '',
+      tags: Array.isArray(d.tags) ? d.tags.filter((t) => typeof t === 'string') : [],
+      updatedAt: d.updatedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function latestCaseDraft(drafts: readonly CaseLocalDraft[]): CaseLocalDraft | null {
+  return drafts.length
+    ? [...drafts].sort((a, b) => b.updatedAt - a.updatedAt || b.caseId - a.caseId)[0]
+    : null;
+}
+
+/** 页首入口主按钮状态：加载中/失败/真空禁用，失败与真空文案不混淆。 */
+export type SubjectEntryState = 'loading' | 'error' | 'empty' | 'ready';
+export function subjectEntryState(input: {
+  loaded: boolean;
+  loadError: boolean;
+  hasTarget: boolean;
+}): SubjectEntryState {
+  if (!input.loaded) return 'loading';
+  if (input.loadError) return 'error';
+  return input.hasTarget ? 'ready' : 'empty';
+}
+
+/** 案例入口请求：打开某案例，或定位题库列表。 */
+export interface CaseEntryRequest {
+  caseId?: number;
+  showList?: boolean;
+}
+
+/** 论文入口请求：推荐目标、开始短提纲、定位主题选择。 */
+export type EssayEntryRequest =
+  | EssayRecommendation
+  | { kind: 'outline-start' }
+  | { kind: 'topic-select' };

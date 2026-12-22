@@ -18,8 +18,10 @@ import {
   type SubmitIdentity,
 } from './todayPlan.js';
 import {
-  caseRecordLabel, recommendCases, recommendEssays,
-  type CaseRecommendationInput, type EssayRecommendation,
+  caseDraftKey, caseDraftPrefix, caseRecordLabel, latestCaseDraft, parseCaseDraft,
+  recommendCases, recommendEssays, subjectEntryState,
+  type CaseEntryRequest, type CaseLocalDraft, type CaseRecommendationInput,
+  type EssayEntryRequest, type EssayRecommendation,
 } from './subjectPrep.js';
 
 type ThemePref = 'light' | 'dark' | 'system';
@@ -1968,13 +1970,18 @@ const SUBJECT_META = {
 } as const;
 
 interface SubjectCase extends CaseRecommendationInput { questions: unknown[] }
-interface SubjectEssay { id: number; title: string; topic: string; status: string; wordCheck: { bodyCount: number } }
+interface SubjectEssay {
+  id: number; title: string; topic: string; outline?: string; status: string;
+  updatedAt?: string; wordCheck: { bodyCount: number };
+}
 
-function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
+function SubjectPrep({ subject, go, userId, onOpenCase, onShowCaseList, onOpenEssay }: {
   subject: keyof typeof SUBJECT_META;
   go: (v: View, kp?: string, modePreset?: string) => void;
+  userId?: number;
   onOpenCase?: (caseId: number) => void;
-  onOpenEssay?: (target: EssayRecommendation) => void;
+  onShowCaseList?: () => void;
+  onOpenEssay?: (request: EssayEntryRequest) => void;
 }) {
   const meta = SUBJECT_META[subject];
   const [dash, setDash] = useState<Dashboard | null>(null);
@@ -1982,6 +1989,10 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
   // 案例/论文推荐只用本科目真实数据；null=加载中，[]=明确空态（#107）。
   const [subjectCases, setSubjectCases] = useState<SubjectCase[] | null>(null);
   const [essayRecs, setEssayRecs] = useState<EssayRecommendation[] | null>(null);
+  const [essayTopics, setEssayTopics] = useState<string[] | null>(null);
+  const [subjectEssays, setSubjectEssays] = useState<SubjectEssay[] | null>(null);
+  const [caseDraft, setCaseDraft] = useState<CaseLocalDraft | null>(null);
+  const [entryMsg, setEntryMsg] = useState('');
   const [recLoadError, setRecLoadError] = useState(false);
   useEffect(() => {
     // 科目切换/卸载后晚响应不写回，避免上一科目推荐串到当前科目。
@@ -2003,12 +2014,23 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
           api<{ essays: SubjectEssay[] }>('/api/essays'),
         ]).then(([metaRes, essayRes]) => {
           if (stale()) return;
+          setEssayTopics(metaRes.topics);
+          setSubjectEssays(essayRes.essays);
           setEssayRecs(recommendEssays(
             metaRes.topics,
-            essayRes.essays.map((e) => ({ ...e, bodyCount: e.wordCheck.bodyCount })),
+            essayRes.essays.map((e) => ({
+              ...e,
+              bodyCount: e.wordCheck.bodyCount,
+              outlineCount: [...(e.outline ?? '').replace(/\s+/g, '')].length,
+            })),
           ));
           setRecLoadError(false);
-        }).catch(() => { if (!stale()) { setEssayRecs([]); setRecLoadError(true); } });
+        }).catch(() => {
+          if (!stale()) {
+            setEssayRecs([]); setEssayTopics([]); setSubjectEssays([]);
+            setRecLoadError(true);
+          }
+        });
       }
     };
     loadRecs();
@@ -2019,6 +2041,29 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
       window.removeEventListener('archlab:subject-recs-refresh', loadRecs);
     };
   }, [subject]);
+  useEffect(() => {
+    if (subject !== 'case' || !userId) { setCaseDraft(null); return; }
+    const read = () => {
+      const drafts: CaseLocalDraft[] = [];
+      try {
+        const prefix = caseDraftPrefix(userId);
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (!key?.startsWith(prefix)) continue;
+          const draft = parseCaseDraft(localStorage.getItem(key));
+          if (draft) drafts.push(draft);
+        }
+      } catch { /* 存储不可用按无草稿 */ }
+      setCaseDraft(latestCaseDraft(drafts));
+    };
+    read();
+    window.addEventListener('archlab:case-draft-refresh', read);
+    window.addEventListener('archlab:subject-recs-refresh', read);
+    return () => {
+      window.removeEventListener('archlab:case-draft-refresh', read);
+      window.removeEventListener('archlab:subject-recs-refresh', read);
+    };
+  }, [subject, userId]);
   const pred = dash?.prediction.subjects.find((s) => s.subject === meta.predKey);
   const highWeak = points
     .filter((p) => p.frequencyTier === 'high' || p.frequencyTier === 'hotspot')
@@ -2028,11 +2073,109 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
   for (const p of points) domainFreq.set(p.domainName, (domainFreq.get(p.domainName) ?? 0) + (p.examFrequency || 0));
   const topDomains = [...domainFreq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   const maxFreq = Math.max(1, ...topDomains.map(([, v]) => v));
+  const caseRec = subjectCases ? recommendCases(subjectCases, 1)[0] : undefined;
+  const caseDraftStale = Boolean(caseDraft && subjectCases
+    && !subjectCases.some((c) => c.id === caseDraft.caseId));
+  const caseEntry = subjectEntryState({
+    loaded: subjectCases !== null, loadError: recLoadError,
+    hasTarget: Boolean(caseDraft || caseRec),
+  });
+  const essayDraft = subjectEssays
+    ? [...subjectEssays].filter((e) => e.status !== 'finished')
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || b.id - a.id)[0]
+    : undefined;
+  const essayEntry = subjectEntryState({
+    loaded: essayRecs !== null, loadError: recLoadError,
+    hasTarget: Boolean(essayDraft || (essayTopics && essayTopics.length > 0)),
+  });
+  const goSimulation = () => {
+    window.location.hash = `#/exam?subject=${subject}`;
+  };
+  const clearStaleCaseDraft = () => {
+    if (!userId || !caseDraft) return;
+    try { localStorage.removeItem(caseDraftKey(userId, caseDraft.caseId)); } catch { /* 忽略 */ }
+    setCaseDraft(null);
+    setEntryMsg('已清除下架案例的本机草稿。');
+    window.dispatchEvent(new Event('archlab:case-draft-refresh'));
+  };
   return (
     <section>
       <div className="panel">
         <h2>{meta.title}</h2>
         <p className="muted">真实水平、考频洞察、分档行动、防遗忘四区；样本不足不编造分数。</p>
+        {subject === 'case' && (
+          <div className="subject-entry">
+            <div className="toolbar subject-entry-actions">
+              <button
+                disabled={caseEntry !== 'ready'}
+                onClick={() => {
+                  if (caseDraftStale) {
+                    setEntryMsg('草稿对应案例已下架，未打开；可清除草稿后开始推荐案例。');
+                    return;
+                  }
+                  if (caseDraft) onOpenCase?.(caseDraft.caseId);
+                  else if (caseRec) onOpenCase?.(caseRec.id);
+                }}
+              >
+                {caseEntry === 'loading' ? '加载中…'
+                  : caseEntry === 'error' ? '案例加载失败'
+                    : caseDraft ? '继续上次草稿' : '开始专项练习'}
+              </button>
+              <button className="ghost" disabled={caseEntry === 'loading'}
+                onClick={() => onShowCaseList?.()}>
+                案例题库选择
+              </button>
+              <button className="ghost" onClick={goSimulation}>整科模拟（案例）</button>
+              {caseDraftStale && (
+                <button className="ghost small" onClick={clearStaleCaseDraft}>清除草稿</button>
+              )}
+            </div>
+            <p className="muted subject-entry-note">
+              {caseEntry === 'loading' && '案例加载中…'}
+              {caseEntry === 'error' && '案例加载失败，未能确认是否有可练案例（不是暂无案例），请在下方重新加载；整科模拟仍可进入。'}
+              {caseEntry === 'empty' && '暂无可练的已审核案例，不会跳转到综合选择题冒充案例训练；案例审核通过后会出现在这里。'}
+              {caseEntry === 'ready' && caseDraft && !caseDraftStale && (
+                `继续：${caseDraft.title || '上次案例'} · 本机草稿保存于 ${new Date(caseDraft.updatedAt).toLocaleString('zh-CN')} · 点击恢复作答`
+              )}
+              {caseEntry === 'ready' && caseDraftStale && '本机草稿对应案例已下架，点击继续不会打开，可清除草稿。'}
+              {caseEntry === 'ready' && !caseDraft && caseRec && (
+                `推荐：${caseRec.title} · ${caseRec.myDrills === 0 ? '未练' : `已练 ${caseRec.myDrills} 次`} · 点击直接打开材料作答`
+              )}
+            </p>
+            {entryMsg && <p className="hint">{entryMsg}</p>}
+          </div>
+        )}
+        {subject === 'essay' && (
+          <div className="subject-entry">
+            <div className="toolbar subject-entry-actions">
+              <button
+                disabled={essayEntry !== 'ready'}
+                onClick={() => {
+                  if (essayDraft) onOpenEssay?.({ kind: 'essay', essayId: essayDraft.id, label: '', note: '' });
+                  else onOpenEssay?.({ kind: 'outline-start' });
+                }}
+              >
+                {essayEntry === 'loading' ? '加载中…'
+                  : essayEntry === 'error' ? '论文加载失败'
+                    : essayDraft ? '继续上次草稿' : '开始短提纲练习'}
+              </button>
+              <button className="ghost" disabled={essayEntry === 'loading' || essayEntry === 'empty'}
+                onClick={() => onOpenEssay?.({ kind: 'topic-select' })}>
+                主题选择
+              </button>
+              <button className="ghost" onClick={goSimulation}>整科模拟（论文）</button>
+            </div>
+            <p className="muted subject-entry-note">
+              {essayEntry === 'loading' && '论文主题加载中…'}
+              {essayEntry === 'error' && '论文主题/稿件加载失败，未能确认是否已有稿件（不是暂无稿件），请在下方重新加载；整科模拟仍可进入。'}
+              {essayEntry === 'empty' && '暂无论文主题，不会跳转到综合选择题冒充论文训练；下方仍可直接建稿写整篇。'}
+              {essayEntry === 'ready' && essayDraft && (
+                `继续：${essayDraft.title || essayDraft.topic || '未命名论文'} · 提纲 ${[...(essayDraft.outline ?? '').replace(/\s+/g, '')].length} 字 · 正文 ${essayDraft.wordCheck.bodyCount} 字`
+              )}
+              {essayEntry === 'ready' && !essayDraft && '抽一个主题，10 分钟列提纲，再继续整篇写作。'}
+            </p>
+          </div>
+        )}
       </div>
       <div className="subject-zones">
         <article className="panel subject-zone">
@@ -2140,7 +2283,7 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
           <div className="toolbar">
             <button className="ghost small" onClick={() => go('wrongreview')}>到期复习（全站记忆卡）</button>
             <button className="ghost small" onClick={() => go('quiz', undefined, 'variant')}>综合知识变式复测（选择题）</button>
-            <button className="ghost small" onClick={() => go('simulation')}>整科模拟</button>
+            <button className="ghost small" onClick={goSimulation}>整科模拟</button>
           </div>
         </article>
       </div>
@@ -2246,8 +2389,8 @@ export default function App() {
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
   const [quizPlanBudget, setQuizPlanBudget] = useState<PlanBudget | null>(() => parsePlanBudget(hashQuery().get('plan')));
   // #107：三科备考推荐定位到同页案例/论文区，hash 保持本科目，不跳综合刷题。
-  const [caseOpenRequest, setCaseOpenRequest] = useState<{ caseId: number; nonce: number } | null>(null);
-  const [essayOpenRequest, setEssayOpenRequest] = useState<{ target: EssayRecommendation; nonce: number } | null>(null);
+  const [caseOpenRequest, setCaseOpenRequest] = useState<(CaseEntryRequest & { nonce: number }) | null>(null);
+  const [essayOpenRequest, setEssayOpenRequest] = useState<(EssayEntryRequest & { nonce: number }) | null>(null);
   const openNonce = useRef(0);
   const logout = async () => {
     setCaseOpenRequest(null);
@@ -2507,16 +2650,17 @@ export default function App() {
       )}
       {view === 'casesubject' && (
         <section>
-          <SubjectPrep subject="case" go={go}
-            onOpenCase={(caseId) => setCaseOpenRequest({ caseId, nonce: ++openNonce.current })} />
-          <CaseView focus={focus} openRequest={caseOpenRequest}
+          <SubjectPrep subject="case" go={go} userId={user.id}
+            onOpenCase={(caseId) => setCaseOpenRequest({ caseId, nonce: ++openNonce.current })}
+            onShowCaseList={() => setCaseOpenRequest({ showList: true, nonce: ++openNonce.current })} />
+          <CaseView focus={focus} userId={user.id} openRequest={caseOpenRequest}
             onConsumeOpenRequest={consumeCaseOpenRequest} />
         </section>
       )}
       {view === 'essaysubject' && (
         <section>
-          <SubjectPrep subject="essay" go={go}
-            onOpenEssay={(target) => setEssayOpenRequest({ target, nonce: ++openNonce.current })} />
+          <SubjectPrep subject="essay" go={go} userId={user.id}
+            onOpenEssay={(request) => setEssayOpenRequest({ ...request, nonce: ++openNonce.current })} />
           <div className="panel">
             <div className="toolbar">
               <button className="ghost" onClick={() => go('knowledge')}>热点提纲（精讲）</button>

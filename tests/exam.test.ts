@@ -422,7 +422,7 @@ describe('模考计时快照', () => {
     db.close();
   });
 
-  it('真实 v30 迁移到 v32 保留已答草稿与旧卷，重复升级幂等', () => {
+  it('真实 v30 迁移到 v33 保留已答草稿与旧卷，重复升级幂等', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
     db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
@@ -435,7 +435,7 @@ describe('模考计时快照', () => {
     const user = createUser(db, {username:'legacy-timer',password:'password-1',role:'admin'});
     const simId = Number(db.prepare("INSERT INTO simulations(user_id,subject,title,question_count,max_score) VALUES (?,'essay','旧卷',1,75)").run(user.id).lastInsertRowid);
     db.prepare("INSERT INTO simulation_items(simulation_id,position,kind,prompt_snapshot,answer_text,self_score,max_score) VALUES (?,1,'essay','旧题','旧草稿',50,75)").run(simId);
-    expect(runMigrations(db)).toEqual([31, 32]);
+    expect(runMigrations(db)).toEqual([31, 32, 33]); // v32 #114停出、v33 #112兼容字段
     expect(runMigrations(db)).toEqual([]);
     const old = getSimulation(db,user.id,simId)!;
     expect(old.durationMinutes).toBeNull();

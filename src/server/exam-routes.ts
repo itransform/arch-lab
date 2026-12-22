@@ -22,6 +22,7 @@ import {
   listPapers,
   listProjectCards,
   listSimulations,
+  selfReviewCaseDrill,
   paperDetail,
   saveSimulationAnswers,
   startSimulation,
@@ -62,6 +63,7 @@ const projectCardSchema = z.object({
 const essaySchema = z.object({
   title: z.string().trim().min(1).max(200),
   topic: z.string().max(200).optional(),
+  outline: z.string().max(8000).optional(),
   abstract: z.string().max(5000).optional(),
   body: z.string().max(30000).optional(),
   projectCardId: z.number().int().positive().nullable().optional(),
@@ -153,8 +155,10 @@ export function registerExamRoutes(
   app.post('/api/cases/:id/drills', requireUser, async (c) => {
     const schema = z.object({
       answers: z.array(z.string().max(8000)).max(10),
-      selfScore: z.number().min(0).max(25),
-      errorTags: z.array(z.string().max(20)).max(8),
+      // #112 两阶段：不带 selfScore 先提交作答看参考要点，之后 PATCH 自评；
+      // 旧客户端带分一次提交行为不变。
+      selfScore: z.number().min(0).max(25).optional(),
+      errorTags: z.array(z.string().max(20)).max(8).optional(),
       note: z.string().max(1000).optional(),
     });
     const parsed = schema.safeParse(await c.req.json().catch(() => null));
@@ -165,6 +169,20 @@ export function registerExamRoutes(
     });
     if (!('ok' in result)) return fail(c, result);
     return c.json(result, 201);
+  });
+
+  app.patch('/api/cases/drills/:id/self-review', requireUser, async (c) => {
+    const schema = z.object({
+      selfScore: z.number().min(0).max(25),
+      errorTags: z.array(z.string().max(20)).max(8).optional(),
+    });
+    const parsed = schema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+    const result = selfReviewCaseDrill(
+      db, c.get('user').id, Number(c.req.param('id')), parsed.data,
+    );
+    if (!('ok' in result)) return fail(c, result);
+    return c.json(result);
   });
 
   app.get('/api/cases/summary', requireUser, (c) =>

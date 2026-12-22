@@ -295,7 +295,7 @@ function profile(db: Db, userId: number) {
   const caseRate = db
     .prepare(
       `SELECT COALESCE(SUM(self_score), 0) AS score, COALESCE(SUM(max_score), 0) AS max_score,
-              COUNT(*) AS n FROM case_drills WHERE user_id = ?`,
+              COUNT(*) AS n FROM case_drills WHERE user_id = ? AND self_reviewed = 1`,
     )
     .get(userId) as { score: number; max_score: number; n: number };
   const essayReviews = db
