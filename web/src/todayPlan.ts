@@ -382,3 +382,80 @@ export function shortfallNote(requested: number, actual: number): string {
   if (actual === 0) return `计划约 ${requested} 题，但当前题池暂无可练题目，未伪造题目。`;
   return `计划约 ${requested} 题，题池实际只组到 ${actual} 题（差 ${requested - actual} 题），按实际题量完成即可。`;
 }
+
+// ---------- 判分/交卷提交锁与晚回执身份（#121 第二轮 P1） ----------
+
+/** 一次判分/交卷请求发起时捕获的组身份：账号 + 组 clientId + 计划 id + 题组 id 序。 */
+export interface SubmitIdentity {
+  username: string;
+  clientId: string;
+  planId: string | null;
+  questionIds: number[];
+}
+
+export function sameSubmitIdentity(a: SubmitIdentity, b: SubmitIdentity): boolean {
+  return a.username === b.username
+    && a.clientId !== '' && a.clientId === b.clientId
+    && a.planId === b.planId
+    && a.questionIds.length === b.questionIds.length
+    && a.questionIds.every((id, i) => id === b.questionIds[i]);
+}
+
+/**
+ * 晚回执落点：仍是同一组才写当前界面/槽；已离开、已换组或身份对不上时
+ * 只写捕获时那一槽（captured-only），绝不把 A 局结果写进 B 局。
+ */
+export function submitReceiptTarget(
+  captured: SubmitIdentity,
+  current: SubmitIdentity | null,
+): 'current' | 'captured-only' {
+  return current && sameSubmitIdentity(captured, current) ? 'current' : 'captured-only';
+}
+
+/** 逐题判分幂等键：同组同题确定性生成，连点/失败重试只落账一次（服务端幂等）。 */
+export function answerClientId(groupClientId: string, questionId: number): string {
+  return `${groupClientId}:answer:${questionId}`;
+}
+
+/**
+ * 判分/交卷提交锁：同一账号同时只允许一个提交在途。
+ * tryBegin 同步拦截连点（不等 React 重渲染）；在途期间换组/切模式入口
+ * 以 busy 为互斥条件。按账号共享实例时跨导航离开/返回仍互斥，
+ * 订阅者可在锁释放后回读捕获槽刷新界面。
+ */
+export class SubmitGate {
+  private seq = 0;
+  private active: { seq: number; identity: SubmitIdentity } | null = null;
+  private listeners = new Set<() => void>();
+
+  tryBegin(identity: SubmitIdentity): number | null {
+    if (this.active) return null;
+    this.seq += 1;
+    this.active = { seq: this.seq, identity };
+    this.notify();
+    return this.seq;
+  }
+
+  finish(seq: number): void {
+    if (this.active?.seq !== seq) return;
+    this.active = null;
+    this.notify();
+  }
+
+  get busy(): boolean {
+    return this.active !== null;
+  }
+
+  get identity(): SubmitIdentity | null {
+    return this.active?.identity ?? null;
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  }
+
+  private notify(): void {
+    for (const fn of [...this.listeners]) fn();
+  }
+}

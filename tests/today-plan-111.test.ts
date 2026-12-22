@@ -269,3 +269,86 @@ describe('#121 残留1-3（带问题通过后小修）', () => {
     expect(home).toContain('elapsedMinutes(existingToday.startedAt, nowTick)');
   });
 });
+
+import {
+  answerClientId, sameSubmitIdentity, SubmitGate, submitReceiptTarget, type SubmitIdentity,
+} from '../web/src/todayPlan.js';
+import { answerQuestion, submitQuizBatch } from '../src/domain/learning.js';
+
+describe('#121 第二轮 P1 判分/交卷提交锁与晚回执', () => {
+  const a: SubmitIdentity = { username: 'u1', clientId: 'batch-a', planId: 'plan-a', questionIds: [1, 2, 3] };
+  const b: SubmitIdentity = { username: 'u1', clientId: 'batch-b', planId: 'plan-b', questionIds: [4, 5, 6] };
+  it('提交锁同步拦截连点，错误 seq 不能释放，释放后可再提交且订阅者收到通知', () => {
+    const gate = new SubmitGate();
+    let notices = 0;
+    const off = gate.subscribe(() => { notices += 1; });
+    const seq = gate.tryBegin(a);
+    expect(seq).not.toBeNull();
+    expect(gate.busy).toBe(true);
+    expect(gate.identity).toEqual(a);
+    // 连点逐题/交卷、或在途时再发起另一提交：一律拒绝，不重复落账
+    expect(gate.tryBegin(a)).toBeNull();
+    expect(gate.tryBegin(b)).toBeNull();
+    gate.finish(seq! + 99);
+    expect(gate.busy).toBe(true);
+    gate.finish(seq!);
+    expect(gate.busy).toBe(false);
+    expect(gate.tryBegin(b)).not.toBeNull();
+    expect(notices).toBe(3);
+    off();
+  });
+  it('晚回执身份：同组写当前，换组/换计划/换账号/已离开只写捕获槽', () => {
+    expect(sameSubmitIdentity(a, { ...a, questionIds: [1, 2, 3] })).toBe(true);
+    expect(submitReceiptTarget(a, { ...a })).toBe('current');
+    expect(submitReceiptTarget(a, b)).toBe('captured-only');
+    expect(submitReceiptTarget(a, { ...a, planId: null })).toBe('captured-only');
+    expect(submitReceiptTarget(a, { ...a, username: 'u2' })).toBe('captured-only');
+    expect(submitReceiptTarget(a, { ...a, questionIds: [1, 2] })).toBe('captured-only');
+    expect(submitReceiptTarget(a, { ...a, questionIds: [3, 2, 1] })).toBe('captured-only');
+    expect(submitReceiptTarget(a, null)).toBe('captured-only');
+    expect(submitReceiptTarget(a, { ...a, clientId: '' })).toBe('captured-only');
+  });
+  it('逐题幂等键同组同题确定性，异题/异组不同', () => {
+    expect(answerClientId('batch-a', 7)).toBe(answerClientId('batch-a', 7));
+    expect(answerClientId('batch-a', 7)).not.toBe(answerClientId('batch-a', 8));
+    expect(answerClientId('batch-a', 7)).not.toBe(answerClientId('batch-b', 7));
+  });
+  it('服务端真实落账：同幂等键逐题重提与整卷重提均只落账一次', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    const user = createUser(db, { username: 'submit121', password: 'password-1', role: 'member' });
+    const qs = quizSession(db, user.id, { mode: 'smart', count: 5, source: 'all' });
+    expect(qs.length).toBe(5);
+    const attempts = () => (db.prepare('SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?')
+      .get(user.id) as { n: number }).n;
+    const key = answerClientId('batch-a-121', qs[0].id);
+    const r1 = answerQuestion(db, user.id, { questionId: qs[0].id, selected: ['A'], clientId: key });
+    const r2 = answerQuestion(db, user.id, { questionId: qs[0].id, selected: ['A'], clientId: key });
+    expect(r1).not.toBeNull();
+    expect(r2?.correct).toBe(r1?.correct);
+    expect(attempts()).toBe(1);
+    const batchInput = {
+      clientId: 'batch-b-121',
+      answers: qs.map((q) => ({ questionId: q.id, selected: ['A'] })),
+    };
+    const b1 = submitQuizBatch(db, user.id, batchInput);
+    const afterBatch = attempts();
+    const b2 = submitQuizBatch(db, user.id, batchInput);
+    expect(b2).toEqual(b1);
+    expect(attempts()).toBe(afterBatch);
+  });
+  it('页面接线：提交锁互斥换组/切模式、捕获身份、幂等键、失败可重试', () => {
+    const app = readFileSync('web/src/App.tsx', 'utf8');
+    expect(app).toContain('submitGateFor(username).busy');
+    expect(app).toContain('gate.tryBegin(captured.identity)');
+    expect(app).toContain('clientId: answerClientId(captured.identity.clientId, questionId)');
+    expect(app).toContain('submitReceiptTarget(captured.identity');
+    expect(app).toContain('writeCapturedReceipt');
+    expect(app).toContain('disabled={loadBusy || submitBusy}');
+    expect(app).toContain('判分/交卷进行中，暂不能换组');
+    expect(app).toContain('判分失败');
+    expect(app).toContain('不会重复计数');
+    // 旧路径不得回归：逐题判分不再无幂等键直发，交卷不再读当前 questions/answers 组包
+    expect(app).not.toContain('answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] }))');
+  });
+});

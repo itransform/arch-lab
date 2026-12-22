@@ -11,10 +11,11 @@ import { Select } from './Select.js';
 import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 import {
   canRecordPlanEvidence, decideEntry, dueDoneCount, dueStepNote, elapsedMinutes, initialStepStates, localDay,
-  parsePlanBudget, planForBudget, quizProgress, RequestGate, shortfallNote,
-  shouldNavigateToPracticeAfterLoad, shouldReplaceDraft,
+  answerClientId, parsePlanBudget, planForBudget, quizProgress, RequestGate, shortfallNote,
+  shouldNavigateToPracticeAfterLoad, shouldReplaceDraft, SubmitGate, submitReceiptTarget,
   summarizePlan, transitionStep,
   type EntryAction, type PlanBudget, type PlanStepKey, type StepEvent, type StepStates, type StepStatus,
+  type SubmitIdentity,
 } from './todayPlan.js';
 import {
   caseRecordLabel, recommendCases, recommendEssays,
@@ -255,6 +256,13 @@ function gateFor(username: string): RequestGate {
   if (!g) { g = new RequestGate(); loadGates.set(username, g); }
   return g;
 }
+/** 判分/交卷提交锁按账号共享：跨导航离开/返回仍与换组/切模式互斥（#121 第二轮 P1）。 */
+const submitGates = new Map<string, SubmitGate>();
+function submitGateFor(username: string): SubmitGate {
+  let g = submitGates.get(username);
+  if (!g) { g = new SubmitGate(); submitGates.set(username, g); }
+  return g;
+}
 const STEP_LABEL: Record<StepStatus, string> = {
   'not-started': '○ 未开始', 'in-progress': '◐ 进行中', done: '✓ 已完成',
   skipped: '— 已跳过', empty: '∅ 空态',
@@ -294,6 +302,29 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     requestedBudget: PlanBudget | null;
   } | null>(null);
   const [loadBusy, setLoadBusy] = useState(false);
+  const [submitBusy, setSubmitBusy] = useState(() => submitGateFor(username).busy);
+  useEffect(() => submitGateFor(username).subscribe(() => {
+    const gate = submitGateFor(username);
+    setSubmitBusy(gate.busy);
+    if (gate.busy || !mountedRef.current) return;
+    // 跳出再回来期间晚回执已只写捕获槽：锁释放后回读同身份槽刷新判分/交卷结果，
+    // 身份对不上（已是另一组）绝不串写当前界面。
+    const slots = readSlots(username);
+    const stored = planBudgetRef.current !== null ? slots.plan : slots.free;
+    if (!stored || stored.clientId !== batchClientId.current) return;
+    const storedIds = stored.questions.map((q) => q.id);
+    const currentIds = questionsRef.current.map((q) => q.id);
+    if (storedIds.length !== currentIds.length || storedIds.some((id, i) => id !== currentIds[i])) return;
+    if (JSON.stringify(stored.practiceResults) !== JSON.stringify(practiceResultsRef.current)) {
+      setPracticeResults(stored.practiceResults); practiceResultsRef.current = stored.practiceResults;
+      const cur = stored.practiceResults[currentIds[indexRef.current]];
+      if (cur) setResult(cur);
+    }
+    if (stored.batch && JSON.stringify(stored.batch) !== JSON.stringify(batchRef.current)) {
+      setBatch(stored.batch); batchRef.current = stored.batch;
+      setScore({ right: stored.batch.correctCount, done: stored.batch.total });
+    }
+  }), [username]);
   // 组卷慢响应守卫：跨导航离开/切账号会卸载本页，成功后只持久化不写 hash 拽回。
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -428,6 +459,100 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     return p;
   }, [transitionPlanStep]);
 
+  // ---- 判分/交卷晚回执（#121 第二轮 P1）：捕获组身份+槽快照，只写捕获槽 ----
+  interface CapturedSubmit {
+    identity: SubmitIdentity;
+    slot: SlotRecord;
+  }
+  const captureSubmit = useCallback((): CapturedSubmit => {
+    if (!batchClientId.current) {
+      batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    const rec = planBudgetRef.current !== null ? planRecordRef.current : null;
+    const slot: SlotRecord = {
+      kind: batchRef.current ? 'result' : 'draft',
+      day: rec ? rec.day : today,
+      planId: rec ? rec.id : null,
+      planBudget: rec ? rec.budget : null,
+      questions: questionsRef.current,
+      answers: answersRef.current,
+      practiceResults: practiceResultsRef.current,
+      practiceSelected: practiceSelectedRef.current,
+      index: indexRef.current,
+      clientId: batchClientId.current,
+      mode: modeRef.current,
+      quizMode: quizModeRef.current,
+      sourceFilter, domainSlug, kpSlug: initialKp,
+      batch: batchRef.current,
+    };
+    // 提交前先持久化 clientId：响应丢失后重试/刷新仍用同一幂等键，不重复落账。
+    if (slot.questions.length > 0) {
+      localStorage.setItem(rec ? planSlotKeyOf(username) : freeSlotKeyOf(username), JSON.stringify(slot));
+      if (!rec) localStorage.removeItem(`${freeSlotKeyOf(username)}:result`);
+    }
+    return {
+      identity: {
+        username, clientId: slot.clientId, planId: slot.planId,
+        questionIds: slot.questions.map((q) => q.id),
+      },
+      slot,
+    };
+  }, [username, today, sourceFilter, domainSlug, initialKp]);
+  const currentSubmitIdentity = useCallback((): SubmitIdentity => ({
+    username,
+    clientId: batchClientId.current,
+    planId: planBudgetRef.current !== null ? (planRecordRef.current?.id ?? null) : null,
+    questionIds: questionsRef.current.map((q) => q.id),
+  }), [username]);
+  /**
+   * 晚回执只写捕获槽：已存槽仍是捕获组才合并回执；已存槽已换成另一组
+   * （跨标签页等）则不覆盖新组，服务端落账保留、本地不串写。
+   * 计划步按捕获 planId 落账到已存计划记录，不改当前计划/日期。
+   */
+  const writeCapturedReceipt = useCallback((
+    captured: CapturedSubmit,
+    over: Partial<SlotRecord>,
+    quiz: { answers: Record<number, string[]>; gradedIds: number[]; submitted: boolean },
+  ) => {
+    const slots = readSlots(username);
+    const stored = captured.identity.planId ? slots.plan : slots.free;
+    const storedMatches = !!stored
+      && stored.clientId === captured.identity.clientId
+      && stored.planId === captured.identity.planId
+      && stored.questions.length === captured.identity.questionIds.length
+      && stored.questions.every((q, i) => q.id === captured.identity.questionIds[i]);
+    if (!stored || storedMatches) {
+      const base = storedMatches ? stored! : captured.slot;
+      const next: SlotRecord = {
+        ...base, ...over,
+        kind: (over.batch ?? base.batch) ? 'result' : 'draft',
+        clientId: captured.identity.clientId,
+        planId: captured.identity.planId,
+        questions: base.questions,
+      };
+      localStorage.setItem(
+        captured.identity.planId ? planSlotKeyOf(username) : freeSlotKeyOf(username),
+        JSON.stringify(next));
+      if (!captured.identity.planId) localStorage.removeItem(`${freeSlotKeyOf(username)}:result`);
+    }
+    if (captured.identity.planId) {
+      const rec = readPlanRecord(username);
+      if (rec && rec.id === captured.identity.planId) {
+        const p = quizProgress(captured.identity.questionIds, quiz.answers, quiz.gradedIds, quiz.submitted);
+        const steps = transitionStep(rec.steps, 'quiz', {
+          type: 'quiz-progress', graded: p.graded, answered: p.answered, total: p.total, submitted: quiz.submitted,
+        });
+        if (steps !== rec.steps) {
+          localStorage.setItem(planStateKeyOf(username), JSON.stringify({ ...rec, steps }));
+          if (planRecordRef.current?.id === rec.id) {
+            planRecordRef.current = { ...rec, steps };
+            setPlanRecordState(planRecordRef.current);
+          }
+        }
+      }
+    }
+  }, [username]);
+
   interface LoadOpts {
     identity?: { kind: 'plan'; budget: PlanBudget } | { kind: 'free' };
     confirmed?: boolean;
@@ -439,6 +564,10 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     modeOverride?: string, domainOverride?: string, kpOverride?: string,
     countOverride?: number, opts: LoadOpts = {},
   ): Promise<boolean> => {
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能换组或新开一局；等回执落账后再操作，当前进度不会丢。');
+      return false;
+    }
     const identity = opts.identity
       ?? (planBudgetRef.current ? { kind: 'plan' as const, budget: planBudgetRef.current } : { kind: 'free' as const });
     const gate = gateFor(username);
@@ -560,6 +689,10 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     modeOverride?: string, domainOverride?: string, kpOverride?: string, opts: LoadOpts = {},
   ): Promise<boolean> => {
     if (loadBusy) return false;
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能换组；等回执落账后再换组，当前进度不会丢。');
+      return false;
+    }
     if (!opts.confirmed && unfinished()) {
       const ok = await confirm({
         title: '换一组？',
@@ -573,10 +706,14 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
       ? planRecordRef.current : opts.preservePlan;
     return load(modeOverride, domainOverride, kpOverride, undefined,
       { ...opts, confirmed: true, preservePlan: preserve });
-  }, [load, loadBusy, unfinished, confirm]);
+  }, [load, loadBusy, unfinished, confirm, username]);
 
   const switchQuizMode = async (m: 'exam' | 'practice') => {
     if (m === quizMode || loadBusy) return;
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能切模式；等回执落账后再操作，当前进度不会丢。');
+      return;
+    }
     if (planBudget) {
       // 计划内模式不改自主偏好、不清进度：未答前可切换本局模式，已有进度则固定。
       const p = quizProgress(questions.map((q) => q.id), answers,
@@ -692,6 +829,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
   }, []);
 
   const continuePlanFromPrompt = () => {
+    if (submitGateFor(username).busy) { setError('判分/交卷进行中，等回执落账后再继续。'); return; }
     if (!prompt?.plan) return;
     const rec = prompt.plan;
     window.location.hash = `#/practice?mode=smart&plan=${rec.budget}`;
@@ -704,6 +842,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     }
   };
   const continueFreeFromPrompt = () => {
+    if (submitGateFor(username).busy) { setError('判分/交卷进行中，等回执落账后再继续。'); return; }
     if (!prompt?.freeSlot) return;
     window.location.hash = '#/practice?mode=smart';
     applySlot(prompt.freeSlot, null);
@@ -721,26 +860,56 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
   const question = questions[index];
   const submit = useCallback(async () => {
     if (!question || selected.length === 0 || result) return;
-    const res = await api<AnswerResult>('/api/quiz/answer', {
-      method: 'POST',
-      body: JSON.stringify({
-        questionId: question.id, selected,
-        durationMs: Date.now() - startedAt.current,
-        source: modeRef.current === 'variant' || modeRef.current === 'kp' ? 'variant' : 'practice',
-      }),
-    });
-    setResult(res);
-    const nextResults = { ...practiceResultsRef.current, [question.id]: res };
-    setPracticeResults(nextResults); practiceResultsRef.current = nextResults;
-    const p = syncQuizStep(questionsRef.current, answersRef.current,
-      Object.keys(nextResults).map(Number), false);
-    setScore({
-      right: Object.values(nextResults).filter((r) => r.correct).length,
-      done: p.graded,
-    });
-    persistSlot({ practiceResults: nextResults });
-    refreshOverview();
-  }, [question, selected, result, refreshOverview, syncQuizStep, persistSlot]);
+    if (practiceResultsRef.current[question.id]) return; // 本组已判分不重复提交
+    const captured = captureSubmit();
+    const gate = submitGateFor(username);
+    const seq = gate.tryBegin(captured.identity);
+    if (seq === null) return; // 连点/已有提交在途：同步拦截，不重复落账
+    const questionId = question.id;
+    const chosen = [...selected];
+    try {
+      const res = await api<AnswerResult>('/api/quiz/answer', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId, selected: chosen,
+          durationMs: Date.now() - startedAt.current,
+          source: captured.slot.mode === 'variant' || captured.slot.mode === 'kp' ? 'variant' : 'practice',
+          // 同组同题确定性幂等键：连点/响应丢失重试服务端只落账一次。
+          clientId: answerClientId(captured.identity.clientId, questionId),
+        }),
+      });
+      const target = submitReceiptTarget(captured.identity,
+        mountedRef.current ? currentSubmitIdentity() : null);
+      if (target === 'current') {
+        setResult(res);
+        const nextResults = { ...practiceResultsRef.current, [questionId]: res };
+        setPracticeResults(nextResults); practiceResultsRef.current = nextResults;
+        const p = syncQuizStep(questionsRef.current, answersRef.current,
+          Object.keys(nextResults).map(Number), false);
+        setScore({
+          right: Object.values(nextResults).filter((r) => r.correct).length,
+          done: p.graded,
+        });
+        persistSlot({ practiceResults: nextResults });
+      } else {
+        // 已离开/身份已变：回执只写捕获槽与捕获计划步，不覆盖当前组。
+        const nextResults = { ...captured.slot.practiceResults, [questionId]: res };
+        writeCapturedReceipt(captured, { practiceResults: nextResults }, {
+          answers: captured.slot.answers,
+          gradedIds: Object.keys(nextResults).map(Number), submitted: false,
+        });
+      }
+      refreshOverview();
+    } catch (err) {
+      if (mountedRef.current
+        && submitReceiptTarget(captured.identity, currentSubmitIdentity()) === 'current') {
+        setError(`判分失败：${err instanceof Error ? err.message : '网络异常'}。已选答案保留，可点「提交答案」重试，不会重复计数。`);
+      }
+    } finally {
+      gate.finish(seq);
+    }
+  }, [question, selected, result, username, captureSubmit, currentSubmitIdentity,
+    writeCapturedReceipt, refreshOverview, syncQuizStep, persistSlot]);
 
   const next = useCallback(() => {
     const unfinishedIdx = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
@@ -795,7 +964,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
         }
         return;
       }
-      if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
+      if (!result && !submitGateFor(username).busy && (letters.includes(key) || /^[1-6]$/.test(key))) {
         const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
         if (letters.indexOf(letter) < question.options.length) {
           setSelected([letter]);
@@ -819,7 +988,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     Object.keys(practiceResults).map(Number), !!batch);
   const answeredCount = progress.answered;
   const chooseExam = (letter: string) => {
-    if (!question || batch) return;
+    if (!question || batch || submitGateFor(username).busy) return;
     const nextAnswers = { ...answers, [question.id]: [letter] };
     setAnswers(nextAnswers); answersRef.current = nextAnswers; setSelected([letter]);
     const nextIndex = Math.min(index + 1, questions.length - 1);
@@ -828,22 +997,45 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); indexRef.current = index + 1; setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
   const submitBatch = async () => {
-    const unanswered = questions.length - answeredCount;
-    if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答（第 ${questions.map((q, i) => ((answers[q.id]?.length ?? 0) > 0 ? null : i + 1)).filter(Boolean).join('、')} 题）。交卷后不可修改，未答题目不计分，将揭示全部解析。${planBudget ? '计划刷题步未答全不计完成，可跳过本步或换组重做。' : ''}`, confirmLabel: '交卷' }))) return;
-    if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    if (batchRef.current) return; // 已交卷不重复提交
+    const captured = captureSubmit();
+    const gate = submitGateFor(username);
+    const seq = gate.tryBegin(captured.identity);
+    if (seq === null) return; // 连点交卷/已有判分在途：同步拦截
     try {
+      const capturedQuestions = captured.slot.questions;
+      const capturedAnswers = captured.slot.answers;
+      const unanswered = capturedQuestions.length
+        - capturedQuestions.filter((q) => (capturedAnswers[q.id]?.length ?? 0) > 0).length;
+      if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答（第 ${capturedQuestions.map((q, i) => ((capturedAnswers[q.id]?.length ?? 0) > 0 ? null : i + 1)).filter(Boolean).join('、')} 题）。交卷后不可修改，未答题目不计分，将揭示全部解析。${captured.identity.planId ? '计划刷题步未答全不计完成，可跳过本步或换组重做。' : ''}`, confirmLabel: '交卷' }))) return;
       const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
         '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
-          clientId: batchClientId.current,
-          answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
+          clientId: captured.identity.clientId,
+          answers: capturedQuestions.map((q) => ({ questionId: q.id, selected: capturedAnswers[q.id] ?? [] })),
         }) });
-      setBatch(res); batchRef.current = res;
-      setScore({ right: res.correctCount, done: res.total }); setError('');
+      const target = submitReceiptTarget(captured.identity,
+        mountedRef.current ? currentSubmitIdentity() : null);
+      if (target === 'current') {
+        setBatch(res); batchRef.current = res;
+        setScore({ right: res.correctCount, done: res.total }); setError('');
+        syncQuizStep(capturedQuestions, capturedAnswers,
+          Object.keys(practiceResultsRef.current).map(Number), true);
+        persistSlot({ batch: res, answers: capturedAnswers });
+      } else {
+        // 已离开/身份已变：批次结果只写捕获槽与捕获计划步，不串进当前组。
+        writeCapturedReceipt(captured, { batch: res, answers: capturedAnswers }, {
+          answers: capturedAnswers,
+          gradedIds: Object.keys(captured.slot.practiceResults).map(Number), submitted: true,
+        });
+      }
       refreshOverview();
-      syncQuizStep(questions, answers, Object.keys(practiceResults).map(Number), true);
-      persistSlot({ batch: res });
     } catch (err) {
-      setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
+      if (mountedRef.current
+        && submitReceiptTarget(captured.identity, currentSubmitIdentity()) === 'current') {
+        setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「交卷」重试不会重复计数。`);
+      }
+    } finally {
+      gate.finish(seq);
     }
   };
   const toggleBookmark = async () => {
@@ -923,25 +1115,25 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
           {error && <p className="error">{error}</p>}
           <div className="toolbar">
             {prompt.plan && (
-              <button disabled={loadBusy} onClick={continuePlanFromPrompt}>
+              <button disabled={loadBusy || submitBusy} onClick={continuePlanFromPrompt}>
                 继续{prompt.plan.day === today ? '今日' : '旧'}计划（{prompt.plan.budget} 分钟）
               </button>
             )}
             {prompt.freeSlot && (
-              <button disabled={loadBusy} onClick={continueFreeFromPrompt}>继续自主旧局（{promptFreeProgress.total} 题）</button>
+              <button disabled={loadBusy || submitBusy} onClick={continueFreeFromPrompt}>继续自主旧局（{promptFreeProgress.total} 题）</button>
             )}
             {prompt.requestedBudget && (
-              <button className="ghost" disabled={loadBusy} onClick={startPlanFromPrompt}>
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startPlanFromPrompt}>
                 {loadBusy ? '组卷中…' : `新开 ${prompt.requestedBudget} 分钟计划（约 ${planForBudget(prompt.requestedBudget).count} 题）`}
               </button>
             )}
             {!prompt.requestedBudget && (
-              <button className="ghost" disabled={loadBusy} onClick={startFreeFromPrompt}>
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startFreeFromPrompt}>
                 {loadBusy ? '组卷中…' : '新开自主刷题（计划保留）'}
               </button>
             )}
             {prompt.action === 'prompt-old-free' && prompt.requestedBudget && (
-              <button className="ghost" disabled={loadBusy} onClick={startFreeFromPrompt}>新开自主刷题</button>
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startFreeFromPrompt}>新开自主刷题</button>
             )}
           </div>
         </div>
@@ -1014,12 +1206,12 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
               onChange={(v) => { setQuizCount(v); localStorage.setItem('archlab-session-count', v); }}
               options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
           )}
-          <button className="ghost" disabled={loadBusy} onClick={() => void requestLoad()}>
-            {loadBusy ? '组卷中…' : plan ? `按计划重新组卷（约 ${plan.count} 题）` : '换一组'}
+          <button className="ghost" disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>
+            {submitBusy ? '判分/交卷中…' : loadBusy ? '组卷中…' : plan ? `按计划重新组卷（约 ${plan.count} 题）` : '换一组'}
           </button>
           <div className="segmented" role="group" aria-label="刷题模式">
-            <button className={quizMode === 'exam' ? 'active' : ''} disabled={loadBusy} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
-            <button className={quizMode === 'practice' ? 'active' : ''} disabled={loadBusy} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
+            <button className={quizMode === 'exam' ? 'active' : ''} disabled={loadBusy || submitBusy} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
+            <button className={quizMode === 'practice' ? 'active' : ''} disabled={loadBusy || submitBusy} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
           </div>
           <span className="muted">
             {quizMode === 'exam'
@@ -1039,12 +1231,12 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
             ['wrong', '错题攻坚', '最近答错的题'],
             ['random', '随机刷题', '已审核题随机'],
           ] as [string, string, string][]).map(([m, label, desc]) => (
-            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'} disabled={loadBusy}
+            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'} disabled={loadBusy || submitBusy}
               onClick={() => void requestLoad(m)}>
               <strong>{label}</strong><span className="muted">{desc}</span>
             </button>
           ))}
-          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} disabled={loadBusy}
+          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} disabled={loadBusy || submitBusy}
             onClick={() => void requestLoad('bookmark')}>
             <strong>我的收藏</strong><span className="muted">收藏的题集中刷</span>
           </button>
@@ -1055,7 +1247,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
         <div className="panel">
           <h2>本轮完成</h2>
           <p>共 {questions.length} 题，已判分 {progress.graded} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。{plan ? '计划刷题步已保留完成记录。' : ''}</p>
-          <button disabled={loadBusy} onClick={() => void requestLoad()}>再来一组</button>
+          <button disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>再来一组</button>
         </div>
       )}
       {!question && questions.length === 0 && !error && !prompt && (
@@ -1081,7 +1273,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
                 </button>
                 {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
-                  <button key={pt.slug} className="domain-row kp-row" disabled={!!plan || loadBusy}
+                  <button key={pt.slug} className="domain-row kp-row" disabled={!!plan || loadBusy || submitBusy}
                     onClick={() => void requestLoad('kp', undefined, pt.slug)}>
                     <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
                     <span className="muted">{pt.done}/{pt.total} · 掌握度 {Math.round(pt.mastery * 100)}%</span>
@@ -1126,7 +1318,8 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                 ? isAnswer ? 'option correct' : isSelected ? 'option wrong' : 'option'
                 : isSelected ? 'option selected' : 'option';
               return (
-                <button key={letter} className={cls} disabled={quizMode === 'exam' ? !!batch : !!result} onClick={() => {
+                <button key={letter} className={cls} disabled={submitBusy || (quizMode === 'exam' ? !!batch : !!result)} onClick={() => {
+                  if (submitBusy) return;
                   if (quizMode === 'exam') chooseExam(letter);
                   else {
                     setSelected([letter]);
@@ -1157,7 +1350,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                 <button className="ghost" disabled={index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
                 <button className="ghost" disabled={index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>{aiBusy ? '思考中…' : 'AI 解析'}</button>
-                <button disabled={loadBusy} onClick={() => void requestLoad()}>再来一组</button>
+                <button disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>再来一组</button>
                 {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
                   <button className="ghost" onClick={() => jumpTo(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
                 )}
@@ -1168,7 +1361,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
               {aiText && <div>{aiMock && <span className="badge warn">演示数据 · 未接入模型（Mock）</span>}<pre className="ai-text">{aiText}</pre></div>}
             </div>
           ) : !result ? (
-            <button onClick={() => void submit()} disabled={selected.length === 0}>提交答案（Enter）</button>
+            <button onClick={() => void submit()} disabled={selected.length === 0 || submitBusy}>{submitBusy ? '判分中…' : '提交答案（Enter）'}</button>
           ) : (
             <div className={result.correct ? 'result ok' : 'result bad'}>
               <p>
@@ -1202,9 +1395,9 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
           <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
             <strong>复习优先级</strong>
             <p className="muted">
-              <button className="link-button" disabled={!!plan || loadBusy} onClick={() => void requestLoad('smart')}>到期记忆卡 {overview.reviewPriority.dueCards}（智能推荐回炉）</button>
+              <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('smart')}>到期记忆卡 {overview.reviewPriority.dueCards}（智能推荐回炉）</button>
               {' · '}
-              <button className="link-button" disabled={!!plan || loadBusy} onClick={() => void requestLoad('wrong')}>待攻坚错题 {overview.reviewPriority.wrongQuestions}</button>
+              <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('wrong')}>待攻坚错题 {overview.reviewPriority.wrongQuestions}</button>
               {plan && '（计划内固定组卷，专项走自主刷题）'}
             </p>
             <strong>薄弱考点 TOP5</strong>
@@ -1214,7 +1407,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                 <ul className="tasks">
                   {overview.weakTop5.map((w) => (
                     <li key={w.slug}>
-                      <button className="link-button" disabled={!!plan || loadBusy} onClick={() => void requestLoad('kp', undefined, w.slug)}>
+                      <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('kp', undefined, w.slug)}>
                         {w.name} · 掌握度 {Math.round(w.mastery * 100)}%{w.attempts !== undefined ? ` · 样本 ${w.attempts} 次` : ''}
                       </button>
                     </li>
@@ -1226,7 +1419,8 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
         <AnswerCard items={cardItems} current={index} onJump={jumpTo}
           extra={batch ? <p className="muted"><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total}</p> : undefined}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
-          submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+          submitDisabled={submitBusy}
+          submitLabel={submitBusy ? '交卷中…' : `交卷（已答 ${answeredCount}/${questions.length}）`} />
         </div>
         </div>
       )}
