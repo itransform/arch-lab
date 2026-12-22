@@ -1,13 +1,30 @@
 name: harness
-on: [pull_request]
+
+# 正文编辑（edited）必须重跑：先推送、后改正文回填 HEAD，靠 edited 转绿，不推空提交。
+# ready_for_review 触发正式严格检查；converted_to_draft 回到只警告模式。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 24}
-      - name: 自查表字段门禁
+        with:
+          node-version: 24
+      # 正文/head/draft 经 env 传入，禁止拼进 shell 命令（防正文注入）。
+      - name: harness-check
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: node scripts/harness-check.mjs "$PR_BODY"
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: node scripts/harness-check.mjs
