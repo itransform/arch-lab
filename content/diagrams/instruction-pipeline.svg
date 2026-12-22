@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
 <rect width="800" height="450" fill="#f6f3ec"/>
 <text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">指令流水线</text>
-<text x="40" y="82" font-size="15" fill="#5b6b63">周期取最长段 · 首条走全程</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">两模型并列：同步时钟（每段一周期）· 理想非锁步段延迟（Σti）</text>
 <text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
 <rect x="45" y="150" width="130" height="76" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
 <text x="110.0" y="184.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">取指</text>
@@ -27,8 +27,9 @@
 <rect x="645" y="150" width="130" height="76" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
 <text x="710.0" y="184.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">写回</text>
 <text x="710.0" y="208.0" font-size="13" text-anchor="middle" fill="#5b6b63">1ns</text>
-<text x="45" y="290" font-size="14" fill="#b7791f" font-weight="600">周期 = 最长段 4ns（标黄）</text>
-<rect x="45" y="320" width="710" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
-<text x="400.0" y="344.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">执行时间 = 首条各段之和 + (n−1) × 周期</text>
-<text x="400.0" y="368.0" font-size="13" text-anchor="middle" fill="#5b6b63">例：12 + 99×4 = 408ns</text>
+<text x="45" y="290" font-size="14" fill="#b7791f" font-weight="600">T = 最长段 4ns（标黄）；下例 n=100 条</text>
+<rect x="45" y="318" width="710" height="92" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
+<text x="400.0" y="344.0" font-size="17" font-weight="600" text-anchor="middle" fill="#17352c">同步模型：(k+n−1)×T，例 (5+99)×4=416ns</text>
+<text x="400.0" y="370.0" font-size="17" font-weight="600" text-anchor="middle" fill="#17352c">理想非锁步段延迟：Σti=12ns，启动间隔4ns→12+99×4=408ns</text>
+<text x="400.0" y="394.0" font-size="12.5" text-anchor="middle" fill="#5b6b63">段延迟模型前提：无争用且可实现固定启动间隔 T；非所有非同步管线通用</text>
 </svg>

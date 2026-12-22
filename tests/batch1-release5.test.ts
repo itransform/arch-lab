@@ -14,11 +14,11 @@ const RELEASE5 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('批1剩余5道放行 内容包', () => {
-  it('354 不变、approved 349/pending 5（#114停出批）、5 道 approved 且正确项非唯一最长', () => {
+  it('354 不变、approved 346/pending 8（#114停出批）、5 道 approved 且正确项非唯一最长', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(349);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(5);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE5) {
       const q = byKey.get(key);
@@ -36,7 +36,7 @@ describe('批1剩余5道放行 内容包', () => {
 });
 
 describe('批1剩余5道放行 v21迁移与真实入口', () => {
-  it('全新库：5 道 approved 进考点组卷可提交，计数 841/5，重复 seed 幂等', () => {
+  it('全新库：5 道 approved 进考点组卷可提交，计数 838/8，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -48,10 +48,10 @@ describe('批1剩余5道放行 v21迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(841);
+    ).toBe(838);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
-    ).toBe(5);
+    ).toBe(8);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
     const kpCases: [string, string[]][] = [

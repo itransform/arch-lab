@@ -760,4 +760,13 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
       ALTER TABLE case_drills ADD COLUMN self_reviewed INTEGER NOT NULL DEFAULT 1
         CHECK (self_reviewed IN (0, 1));`,
   },
+  {
+    version: 34,
+    name: 'retire-issue114-next-batch-old-keys',
+    // #114 下一批停出：205-4 缺查询判别条件、207-6 无条件保证、101-3 未限定流水线模型。
+    // 非人工编辑的 approved/pending 转 disputed（与原有 34 道真题争议分开计数）；
+    // retired 一律停用以退出全部出题/提交入口，历史作答/收藏/记忆卡保留不改判。
+    // 新 key 三道由内容包以 pending 入库，不在本迁移放行。
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-205-4','variant-207-6','variant-101-3'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-205-4','variant-207-6','variant-101-3');`,
+  },
 ];
