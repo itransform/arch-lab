@@ -8,125 +8,243 @@
 // 不连接数据库；非迁移 PR（迁移清单与 main 一致）无须登记，但 CLI 的
 // --owner/--task/--main-sha 仍为必填，缺失或非法即失败、不误报通过。
 //
-// fail-closed 口径（测试二阻塞修复）：迁移条目只接受规范写法
-// {version:<正整数>,name:'<名>',sql:`<SQL>`}。version:0/-1（v≤0）、
-// version : 99（冒号前空格）、"version":99（引号键）等不可见/非规范
-// version 写法一律拒绝，不静默漏计放行；name/sql 键的非规范写法同理。
-// 结构白名单（测试二剩余阻塞）：掩码全部规范条目后，文件剩余文本只许
-// Migration interface 声明与 `export const MIGRATIONS ... = [ ... ];`
-// 脚手架（数组内只许逗号/空白/注释）；三简写 {version,name,sql}、展开
-// {...extra}、变量条目 extra、MIGRATIONS.push(...)、MIGRATIONS[0]={...}
-// 改已发布、别名/额外声明等一切非规范形态一律拒绝，不靠键计数猜测。
+// fail-closed 口径（测试二三轮阻塞、连退根因修复）：迁移文件用项目已有
+// TypeScript 编译器 AST 严格白名单解析，不再用正则匹配+掩码（正则先于
+// 注释掩码匹配会把注释内条目计数，行注释掩码只认 \n 会漏 CR/U+2028/
+// U+2029 终止后的真实变异代码，排序后判连续会放行真实顺序篡改）。
+// 文件只许可选 Migration interface + 唯一 `export const MIGRATIONS`
+// 数组声明；条目只许普通对象字面量三个固定字段
+// {version:<正整数>,name:'<名>',sql:`<SQL>`}（键序固定、冒号紧贴键名、
+// name 单引号、sql 无插值模板）；语法诊断非空、注释内含条目样文本
+// （version:<数字>）、getter/简写/展开/变量条目、push/下标/属性赋值等
+// 变异与一切额外声明一律拒绝。真实元素顺序须严格 [1,2,...]，运行时
+// 按数组顺序执行，不先排序再判连续。typescript 为既有 devDependency，
+// 未安装依赖时脚本直接失败退出，不静默放行。
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-
-// 规范条目（完整对象字面量）：键序固定 version→name→sql，冒号紧贴键名，
-// name 单引号、sql 模板字面量；token 间只许空白与注释（真实清单 v31–v33
-// 在 name 与 sql 间有行注释）。任一偏离（简写、展开、引号键、空格冒号、
-// 多余字段、字段换序、sql 插值）都不匹配，落入下方结构白名单拒绝。
-const GAP = String.raw`(?:\s|\/\/[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)*`;
-const ENTRY_RE = new RegExp(
-  String.raw`\{${GAP}version:${GAP}(\d+)${GAP},${GAP}name:${GAP}'([^']*)'${GAP},${GAP}sql:${GAP}\`([^\`]*)\`${GAP},?${GAP}\}`,
-  'g',
-);
-
-// 掩码规范条目后剩余文本的唯一合法形态：可选 Migration interface 声明 +
-// MIGRATIONS 数组声明，数组内只剩逗号/空白（注释已掩码），其后只许
-// 可选 `as const` 与分号。push/下标赋值/别名/额外声明/变量条目等任何
-// 其它代码都使整文件不匹配，fail closed 交人工核对。
-const SCAFFOLD_RE = new RegExp(
-  String.raw`^\s*(?:export\s+interface\s+Migration\s*\{\s*version\s*:\s*number\s*;\s*name\s*:\s*string\s*;\s*sql\s*:\s*string\s*;?\s*\}\s*)?export\s+const\s+MIGRATIONS\s*(?::\s*(?:readonly\s+)?(?:Migration\[\]|Array<Migration>)\s*)?=\s*\[[\s,]*\]\s*(?:as\s+const\s*)?;?\s*$`,
-);
-
-// 掩码注释（保留长度与换行）：左到右单遍扫描，注释内引号不触发字符串
-// 判定；规范条目已先行掩码，故剩余文本出现引号/反引号即非脚手架字符串，
-// 由调用方拒绝（防字符串内藏注释标记掩盖真实代码的绕过）。
-function maskComments(text) {
-  const chars = [...text];
-  let hasString = false;
-  for (let i = 0; i < chars.length; i++) {
-    if (chars[i] === '/' && chars[i + 1] === '/') {
-      while (i < chars.length && chars[i] !== '\n') chars[i++] = ' ';
-      i--;
-    } else if (chars[i] === '/' && chars[i + 1] === '*') {
-      chars[i] = chars[i + 1] = ' ';
-      i += 2;
-      while (i < chars.length && !(chars[i] === '*' && chars[i + 1] === '/')) {
-        if (chars[i] !== '\n') chars[i] = ' ';
-        i++;
-      }
-      if (i < chars.length) chars[i] = chars[i + 1] = ' ';
-      i++;
-    } else if (chars[i] === "'" || chars[i] === '"' || chars[i] === '`') {
-      hasString = true;
-    }
-  }
-  return { masked: chars.join(''), hasString };
-}
-
-// 广义「version 键带数字值」计数：规范键、引号键（"version"/'version'/
-// `version`）、计算键（['version']）、冒号前后空格或块注释、正负号数字
-// 都计入。接口声明 version: number 值非数字，不计入。与规范条目数不一致
-// 即存在本脚本不认识（不可见）的写法，fail closed。
-const KEY_GAP = String.raw`(?:\s|\/\*[\s\S]*?\*\/)*`;
-const DECLARED_VERSION_RE = new RegExp(
-  String.raw`(?:\[\s*["'\`]version["'\`]\s*\]|["'\`]version["'\`]|\bversion\b)${KEY_GAP}:${KEY_GAP}[+-]?\d`,
-  'g',
-);
-// name/sql 键广义计数：条目即使把 version 写成简写/计算键等不可见形态，
-// 其 name/sql 仍会被计到，与规范条目数不一致即拒绝。
-const DECLARED_NAME_RE = new RegExp(
-  String.raw`(?:\[\s*["'\`]name["'\`]\s*\]|["'\`]name["'\`]|\bname\b)${KEY_GAP}:${KEY_GAP}["'\`]`,
-  'g',
-);
-const DECLARED_SQL_RE = new RegExp(
-  String.raw`(?:\[\s*["'\`]sql["'\`]\s*\]|["'\`]sql["'\`]|\bsql\b)${KEY_GAP}:${KEY_GAP}["'\`]`,
-  'g',
-);
+import ts from 'typescript';
 
 const SHA_RE = /^[0-9a-f]{40}$/;
+const ENTRY_FIELDS = ['version', 'name', 'sql'];
 
-// 解析 migrations.ts 的迁移清单。结构白名单不符（非规范条目/变异代码）、
-// 规范条目数与广义 version/name/sql 键出现次数任一不一致、清单为空、
-// 或出现 v≤0 时 fail closed（格式超出本脚本认知时不静默放行，交主控
-// 人工核对）。
-export function parseMigrations(text, label) {
-  const source = String(text ?? '');
-  const matches = [...source.matchAll(ENTRY_RE)];
-  const entries = matches.map((m) => ({
-    version: Number(m[1]),
-    name: m[2],
-    sql: m[3].trim(),
-  }));
-  const declaredVersion = [...source.matchAll(DECLARED_VERSION_RE)].length;
-  const declaredName = [...source.matchAll(DECLARED_NAME_RE)].length;
-  const declaredSql = [...source.matchAll(DECLARED_SQL_RE)].length;
-  const failures = [];
-  // 结构白名单：掩码规范条目（sql 含 ${ 插值的条目不掩码、必被拒绝，
-  // 运行时拼出的 SQL 不是静态已发布文本）与注释后，剩余文本须恰为
-  // interface + MIGRATIONS 数组脚手架，且不得残留任何字符串字面量。
-  const residue = [...source];
-  for (const m of matches) {
-    if (m[3].includes('${')) continue;
-    for (let i = m.index; i < m.index + m[0].length; i++) {
-      if (residue[i] !== '\n') residue[i] = ' ';
+function isExportOnly(node) {
+  const modifiers = node.modifiers ?? [];
+  return modifiers.length === 1 && modifiers[0].kind === ts.SyntaxKind.ExportKeyword;
+}
+
+function isExactIdentifier(node, text) {
+  // getText 逐字比对：转义标识符（如 versio\u006e）不算规范写法。
+  return ts.isIdentifier(node) && node.getText() === text;
+}
+
+function isMigrationTypeRef(node) {
+  return (
+    ts.isTypeReferenceNode(node) &&
+    isExactIdentifier(node.typeName, 'Migration') &&
+    !node.typeArguments?.length
+  );
+}
+
+// 类型标注只许 Migration[] / readonly Migration[] / Array<Migration> /
+// ReadonlyArray<Migration>（与旧结构白名单口径一致，不扩大）。
+function isAllowedTypeAnnotation(node) {
+  if (!node) return true;
+  if (ts.isArrayTypeNode(node)) return isMigrationTypeRef(node.elementType);
+  if (
+    ts.isTypeOperatorNode(node) &&
+    node.operator === ts.SyntaxKind.ReadonlyKeyword &&
+    ts.isArrayTypeNode(node.type)
+  ) {
+    return isMigrationTypeRef(node.type.elementType);
+  }
+  return (
+    ts.isTypeReferenceNode(node) &&
+    (isExactIdentifier(node.typeName, 'Array') ||
+      isExactIdentifier(node.typeName, 'ReadonlyArray')) &&
+    node.typeArguments?.length === 1 &&
+    isMigrationTypeRef(node.typeArguments[0])
+  );
+}
+
+function validateInterface(node, problems) {
+  const expected = [
+    ['version', ts.SyntaxKind.NumberKeyword],
+    ['name', ts.SyntaxKind.StringKeyword],
+    ['sql', ts.SyntaxKind.StringKeyword],
+  ];
+  const ok =
+    isExportOnly(node) &&
+    isExactIdentifier(node.name, 'Migration') &&
+    !node.typeParameters?.length &&
+    !node.heritageClauses?.length &&
+    node.members.length === expected.length &&
+    node.members.every((member, i) => {
+      const [field, typeKind] = expected[i];
+      return (
+        ts.isPropertySignature(member) &&
+        isExactIdentifier(member.name, field) &&
+        !member.modifiers?.length &&
+        !member.questionToken &&
+        !member.initializer &&
+        member.type?.kind === typeKind
+      );
+    });
+  if (!ok) {
+    problems.push(
+      'Migration interface 不是规范形态（只许 export interface Migration { version: number; name: string; sql: string }）',
+    );
+  }
+}
+
+// 注释内条目样文本（version:<数字>）一律拒绝：注释掉的已发布/新迁移
+// 不得计数，也不得以「已登记但被注释」假绿。用 TS 词法扫描取真实注释
+// token，SQL 模板与字符串内的注释标记不是 JS 注释、不误伤；行注释的
+// CR/U+2028/U+2029 终止由词法器按语言规则处理，不靠正则猜测。
+function hasCommentedEntry(source) {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    source,
+  );
+  let token = scanner.scan();
+  while (token !== ts.SyntaxKind.EndOfFileToken) {
+    if (
+      (token === ts.SyntaxKind.SingleLineCommentTrivia ||
+        token === ts.SyntaxKind.MultiLineCommentTrivia) &&
+      /\bversion\s*:\s*[+-]?\d/.test(scanner.getTokenText())
+    ) {
+      return true;
+    }
+    token = scanner.scan();
+  }
+  return false;
+}
+
+function parseEntry(element, source, problems) {
+  if (!ts.isObjectLiteralExpression(element) || element.properties.length !== 3) {
+    problems.push('数组元素不是三字段普通对象字面量（简写/展开/变量/getter 等非规范条目）');
+    return null;
+  }
+  const values = {};
+  for (let i = 0; i < ENTRY_FIELDS.length; i++) {
+    const field = ENTRY_FIELDS[i];
+    const prop = element.properties[i];
+    if (
+      !ts.isPropertyAssignment(prop) ||
+      !isExactIdentifier(prop.name, field) ||
+      source[prop.name.end] !== ':'
+    ) {
+      problems.push(
+        `条目第 ${i + 1} 字段不是规范 ${field}: 写法（键序固定、冒号紧贴键名，拒绝引号键/空格冒号/getter/简写）`,
+      );
+      return null;
+    }
+    const init = prop.initializer;
+    if (field === 'version') {
+      // getText 为原文：NumericLiteral.text 是规范化值，0x1/1.0/1_0
+      // 都会变成十进制文本，必须按原文拒绝非规范写法。
+      if (!ts.isNumericLiteral(init) || !/^(0|[1-9]\d*)$/.test(init.getText())) {
+        problems.push('version 不是规范十进制整数（拒绝 -1/+99/小数/十六进制/分隔符）');
+        return null;
+      }
+      values.version = Number(init.getText());
+    } else if (field === 'name') {
+      if (!ts.isStringLiteral(init) || source[init.getStart()] !== "'") {
+        problems.push("name 不是单引号字符串字面量");
+        return null;
+      }
+      values.name = init.text;
+    } else {
+      if (!ts.isNoSubstitutionTemplateLiteral(init)) {
+        problems.push('sql 不是无插值模板字面量（拒绝 ${} 插值/拼接/变量）');
+        return null;
+      }
+      values.sql = init.text.trim();
     }
   }
-  const { masked, hasString } = maskComments(residue.join(''));
-  const scaffoldOk = !hasString && SCAFFOLD_RE.test(masked);
-  if (
-    entries.length === 0 ||
-    !scaffoldOk ||
-    entries.length !== declaredVersion ||
-    entries.length !== declaredName ||
-    entries.length !== declaredSql
-  ) {
+  return values;
+}
+
+// 解析 migrations.ts 的迁移清单（AST 严格白名单）。任一偏离（语法错误
+// 如相邻条目缺逗号、注释内条目、非规范条目、变异/额外声明、清单为空）
+// fail closed；v≤0 单独报 migration-version-invalid。
+export function parseMigrations(text, label) {
+  const source = String(text ?? '');
+  const problems = [];
+  const entries = [];
+  const sourceFile = ts.createSourceFile(
+    'migrations.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  if (sourceFile.parseDiagnostics.length) {
+    const first = sourceFile.parseDiagnostics[0];
+    problems.push(
+      `语法诊断 ${sourceFile.parseDiagnostics.length} 项（首项：${ts.flattenDiagnosticMessageText(first.messageText, ' ')}）`,
+    );
+  }
+  if (hasCommentedEntry(source)) {
+    problems.push('注释内含 version:<数字> 条目样文本（注释掉的迁移不计数、不得假绿，删除或改写注释）');
+  }
+
+  const statements = sourceFile.statements;
+  let arrayLiteral = null;
+  const shapeOk =
+    (statements.length === 1 && ts.isVariableStatement(statements[0])) ||
+    (statements.length === 2 &&
+      ts.isInterfaceDeclaration(statements[0]) &&
+      ts.isVariableStatement(statements[1]));
+  if (!shapeOk) {
+    problems.push(
+      '文件顶层不是「可选 Migration interface + 唯一 export const MIGRATIONS 数组」（push/下标/属性赋值、别名、额外声明/导入/导出一律拒绝）',
+    );
+  } else {
+    if (statements.length === 2) validateInterface(statements[0], problems);
+    const statement = statements[statements.length - 1];
+    const declarations = statement.declarationList.declarations;
+    const declaration = declarations.length === 1 ? declarations[0] : null;
+    if (
+      !isExportOnly(statement) ||
+      statement.declarationList.flags !== ts.NodeFlags.Const ||
+      !declaration ||
+      !isExactIdentifier(declaration.name, 'MIGRATIONS') ||
+      !isAllowedTypeAnnotation(declaration.type) ||
+      !declaration.initializer
+    ) {
+      problems.push('MIGRATIONS 不是规范 export const 声明（唯一声明、类型标注只许 Migration 数组形态）');
+    } else if (ts.isArrayLiteralExpression(declaration.initializer)) {
+      arrayLiteral = declaration.initializer;
+    } else if (
+      ts.isAsExpression(declaration.initializer) &&
+      ts.isArrayLiteralExpression(declaration.initializer.expression) &&
+      ts.isTypeReferenceNode(declaration.initializer.type) &&
+      isExactIdentifier(declaration.initializer.type.typeName, 'const')
+    ) {
+      arrayLiteral = declaration.initializer.expression;
+    } else {
+      problems.push('MIGRATIONS 初值不是数组字面量（只许 [...] 或 [...] as const）');
+    }
+  }
+
+  if (arrayLiteral) {
+    for (const element of arrayLiteral.elements) {
+      const entry = parseEntry(element, source, problems);
+      if (entry) entries.push(entry);
+    }
+  }
+  if (entries.length === 0) problems.push('迁移清单为空');
+
+  const failures = [];
+  if (problems.length) {
     failures.push({
       code: 'migration-parse',
       responsible: '主控',
-      message: `${label} 迁移清单解析 ${entries.length} 条，广义键计数 version=${declaredVersion}/name=${declaredName}/sql=${declaredSql}，结构白名单${scaffoldOk ? '通过' : '不通过'}，存在本脚本不认识的写法或清单为空；期望文件只含 Migration interface 与 MIGRATIONS 数组、每条为 {version:<正整数>,name:'<名>',sql:\`<SQL>\`}（拒绝 version:0/-1、version : 99、"version":99、三简写 {version,name,sql}、展开 {...extra}、变量条目、MIGRATIONS.push/下标赋值等非规范形态），人工核对后再交验，不静默放行`,
+      message: `${label} 迁移清单 AST 白名单解析不通过：${[...new Set(problems)].join('；')}。期望文件只含 Migration interface 与 MIGRATIONS 数组、每条为 {version:<正整数>,name:'<名>',sql:\`<SQL>\`} 且真实顺序 [1,2,...]（拒绝 version:0/-1、version : 99、"version":99、三简写 {version,name,sql}、展开 {...extra}、变量条目、getter、注释内条目、缺逗号、MIGRATIONS.push/下标/属性赋值等非规范形态），人工核对后再交验，不静默放行`,
     });
   }
   for (const e of entries) {
@@ -199,6 +317,18 @@ export function checkMigrations({ baseText, headText, registry, owner, task, mai
       fail('migration-version-gap', '迁移 owner',
         `本分支迁移版本缺 v${i + 1}（现有最大 v${headMax}，版本须自 1 连续）；先并入最新 main 补齐缺号，或把新迁移改到 v${baseMax + 1} 并重新登记，停止交验`);
       break;
+    }
+  }
+
+  // 真实顺序：运行时按数组顺序执行而非按 version 排序，版本集合连续
+  // 但元素顺序不是 [1,2,...]（如 v2 在 v1 前）一律拒绝，不先 sort
+  // 再判连续。缺号/重复已由上方两项报告，此处只报纯顺序篡改。
+  for (const [label, entries] of [['最新 main', base.entries], ['本分支', head.entries]]) {
+    const sorted = entries.map((e) => e.version).sort((a, b) => a - b);
+    const contiguous = sorted.every((v, i) => v === i + 1);
+    if (contiguous && entries.some((e, i) => e.version !== i + 1)) {
+      fail('migration-version-order', '迁移 owner',
+        `${label} 迁移真实顺序为 [${entries.map((e) => e.version).join(',')}]，不是 [1,2,...] 严格递增；运行时按数组顺序执行，已发布顺序不得改动、新号只许尾部追加，恢复顺序后重新交验，停止交验`);
     }
   }
 

@@ -69,12 +69,16 @@ node scripts/migration-check.mjs --base-ref origin/main --head-ref HEAD \
 fail-closed：离线预检 `--changed-files` 必填且非空，漏传即失败、不按
 低风险放行；`migration-check` 的 `--owner/--task/--main-sha` 必填，
 预检带迁移检查时三者同样必填且 `--migration-base/--migration-head`
-成对，缺一即失败、不误报通过。迁移文件只接受结构白名单形态
-（Migration interface + `MIGRATIONS` 数组、条目为规范写法
-`{version:<正整数>,name:'<名>',sql:\`<SQL>\`}`），`version:0/-1`、
-`version : 99`、`"version":99`、三简写 `{version,name,sql}`、展开
-`{...extra}`、变量条目、`MIGRATIONS.push`/下标赋值等非规范/不可见
-形态一律拒绝。
+成对，缺一即失败、不误报通过。迁移文件用既有 `typescript`
+devDependency 的 AST 严格白名单解析（须先装依赖，未装直接失败不放行），
+只接受 Migration interface + 唯一 `MIGRATIONS` 数组、条目为规范写法
+`{version:<正整数>,name:'<名>',sql:\`<SQL>\`}` 且真实顺序严格
+`[1,2,...]`（新号只许尾部追加）；`version:0/-1`、`version : 99`、
+`"version":99`、三简写 `{version,name,sql}`、展开 `{...extra}`、
+变量条目、getter、注释内条目（注释不得含 `version:<数字>` 条目样
+文本）、相邻条目缺逗号、`MIGRATIONS.push`/下标/属性赋值及一切额外
+声明等非规范/不可见形态一律拒绝，行注释以 CR/U+2028/U+2029 终止后
+的真实代码不藏进注释。
 
 ## 2. 正文与证据要求
 

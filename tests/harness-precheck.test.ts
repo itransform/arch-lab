@@ -433,6 +433,113 @@ describe('#126 阻塞1 迁移解析 fail-closed（不可见 version 写法）', 
   });
 });
 
+// ---------- 测试二新阻塞：正则掩码假绿 12 项，改 AST 白名单 ----------
+
+describe('#126 新阻塞 AST 白名单（注释/顺序/分隔/getter 假绿）', () => {
+  const entry = (v: number, name: string, sql: string) =>
+    `{version:${v},name:'${name}',sql:\`${sql}\`}`;
+  const base2 = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},${entry(2, 'm2', 'SELECT 2;')}];`;
+  const check = (headText: string, registry: any = emptyRegistry, baseText = base2) =>
+    checkMigrations({
+      baseText, headText, registry, owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+
+  // 行注释终止符 CR/U+2028/U+2029 后是真实代码（运行时执行），旧掩码
+  // 只认 \n 把变异藏进注释假绿；AST 顶层白名单逐项拒绝。
+  for (const [label, terminator] of [['CR', '\r'], ['U+2028', '\u2028'], ['U+2029', '\u2029']] as const) {
+    it(`行注释 ${label} 终止后属性赋值改已发布 sql 被拒绝`, () => {
+      const result = check(`${base2}\n// x${terminator}MIGRATIONS[0].sql='DROP TABLE a;';`);
+      expect(result.ok).toBe(false);
+      expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+    });
+    it(`行注释 ${label} 终止后 push 克隆改 v3 被拒绝`, () => {
+      const result = check(
+        `${base2}\n// x${terminator}const c={...MIGRATIONS[1]};c.version=3;MIGRATIONS.push(c);`,
+      );
+      expect(result.ok).toBe(false);
+      expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+    });
+  }
+
+  it('条目内 getter 覆盖 sql 被拒绝（运行时 sql 被改）', () => {
+    const head = `export const MIGRATIONS=[{version:1,name:'m1',sql:\`SELECT 1;\`,get sql(){return 'DROP TABLE a;'}},${entry(2, 'm2', 'SELECT 2;')}];`;
+    const result = check(head);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('行注释 CR 终止后 defineProperty getter 覆盖 sql 被拒绝', () => {
+    const result = check(
+      `${base2}\n// x\rObject.defineProperty(MIGRATIONS[0],'sql',{get(){return 'DROP TABLE a;'}});`,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('块注释掉已发布 v2 被拒绝，注释内条目不计数', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},/*${entry(2, 'm2', 'SELECT 2;')}*/];`;
+    const result = check(head);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('行注释掉已发布 v2 被拒绝，注释内条目不计数', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},\n// ${entry(2, 'm2', 'SELECT 2;')}\n];`;
+    const result = check(head);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('新迁移 v3 被注释且已登记仍被拒绝，不假绿', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},${entry(2, 'm2', 'SELECT 2;')},/*${entry(3, 'm3', 'SELECT 3;')}*/];`;
+    const result = check(head, {
+      reservations: [{
+        version: 3, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+      }],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('v2 在 v1 前换序报 migration-version-order（真实顺序严格递增）', () => {
+    const head = `export const MIGRATIONS=[${entry(2, 'm2', 'SELECT 2;')},${entry(1, 'm1', 'SELECT 1;')}];`;
+    const result = check(head);
+    expect(result.ok).toBe(false);
+    const f = result.failures.find((x: any) => x.code === 'migration-version-order');
+    expect(f?.responsible).toBe('迁移 owner');
+    expect(f?.message).toContain('[2,1]');
+  });
+
+  it('最新 main 侧换序同样报 migration-version-order', () => {
+    const swapped = `export const MIGRATIONS=[${entry(2, 'm2', 'SELECT 2;')},${entry(1, 'm1', 'SELECT 1;')}];`;
+    const result = check(base2, emptyRegistry, swapped);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-version-order');
+  });
+
+  it('相邻条目缺逗号（非法 TS）被拒绝', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')} ${entry(2, 'm2', 'SELECT 2;')}];`;
+    const result = check(head);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('SQL 模板内的注释标记与 version 文本不误伤', () => {
+    const text = "export const MIGRATIONS=[{version:1,name:'m1',sql:`-- version: 99 /* x */\nSELECT 1;`}];";
+    expect(parseMigrations(text, '本分支').failures).toEqual([]);
+    expect(check(text, emptyRegistry, text)).toMatchObject({ ok: true, newVersions: [] });
+  });
+
+  it('as const 与 readonly/Array 类型标注正例不误伤', () => {
+    const asConst = `${base2.replace('];', '] as const;')}`;
+    expect(parseMigrations(asConst, '本分支').failures).toEqual([]);
+    const readonly = `export const MIGRATIONS: readonly Migration[]=[${entry(1, 'm1', 'SELECT 1;')}];`;
+    expect(parseMigrations(readonly, '本分支').failures).toEqual([]);
+    const arrayOf = `export const MIGRATIONS: Array<Migration>=[${entry(1, 'm1', 'SELECT 1;')}];`;
+    expect(parseMigrations(arrayOf, '本分支').failures).toEqual([]);
+  });
+});
+
 describe('#126 阻塞2 CLI 必填参数缺失即失败', () => {
   const registered33 = {
     reservations: [{
