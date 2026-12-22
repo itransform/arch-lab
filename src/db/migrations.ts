@@ -742,4 +742,13 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     sql: `ALTER TABLE simulations ADD COLUMN duration_minutes INTEGER
       CHECK (duration_minutes IS NULL OR (duration_minutes BETWEEN 1 AND 600 AND typeof(duration_minutes) = 'integer'));`,
   },
+  {
+    version: 32,
+    name: 'retire-issue114-stopout5-old-keys',
+    // #114 停出批：304-1 泄题、306-1/310-1 多解、307-1 绝对保证、205-2 缺判别条件。
+    // 非人工编辑的 approved/pending 转 disputed（与原有 34 道真题争议分开计数）；
+    // retired 一律停用以退出全部出题/提交入口，历史作答/收藏/记忆卡保留不改判。
+    // 新 key（-v2 五道）由内容包以 pending 入库，不在本迁移放行。
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-304-1','variant-306-1','variant-310-1','variant-307-1','variant-205-2'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-304-1','variant-306-1','variant-310-1','variant-307-1','variant-205-2');`,
+  },
 ];
