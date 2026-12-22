@@ -27,8 +27,41 @@
   4. 资格隔离：非系统架构设计师跳过、资格缺失待确认，单列计数；
      同号异题、同 key 不同答案、选项换序一律冲突只预览，
      不按题号、相似度或答案字母自动回填，不覆盖已有题及解析。
+     资格原文只是材料自述、来源未核实：新增项一律明示「资格来源
+     未核实，待审核确认，不视为已完整」，只进 pending 待审。
   5. 默认预览新增/重复/冲突/残缺；重复导入新增为 0；单事务
      失败回滚；待审不参与组卷和预测；不做自动发布。
+  6. 案例适配现有规范：子问存 `{prompt, reference, points}`，
+     与案例列表/模拟/自评同构。`prompt` 取 stem/prompt，
+     `reference` 取 reference/analysis/explanation（或 answer
+     整段文字），`points` 只接受真实数值或「10分」式分值。
+     缺材料、缺参考要点、缺/非法分值、子问含选项结构，
+     整组 `incomplete` 只预览，不编造分值或要点。
+  7. 缺图不能入库：`imageRequired` 或外部图引用而所需图未随
+     合规材料落库时，综合题该子问、案例整组标 `incomplete`
+     只预览，诊断保留来源图引用，不复制未授权图片、不静默
+     丢图入库。仅已落库的站内图引用（`/api/diagrams/*.svg`）
+     可随综合题保存；案例规范无图字段，带图案例一律只预览。
+     文本字段内嵌图同口径：题干/共享材料/选项/解析、案例
+     材料（scenario）/子问 prompt/reference 里以 markdown
+     `![图](…)`（含引用式）或 `<img …>` 内嵌外部 http(s)
+     （含协议相对）图片，即使未标 `imageRequired`、无
+     `imageRef`，也标 `incomplete` 只预览（综合共享材料
+     内嵌约束每个子问、单子问内嵌只拦该子问，案例整组）。
+     站内 `/api/diagrams/*.svg` 内嵌文本同样只预览：文本
+     字段前端纯文本渲染、内嵌标记不显示为图片，综合题须
+     改走 `imageRef` 字段随题保存，案例无图字段整组只
+     预览；相对路径/`data:` 等非站内引用同理。纯文字
+     「如图所示」、普通链接/裸 URL 文本非内嵌图标记，不拦。
+  8. 答案只接受明确表示：单字母数组、字母串（空格或
+     `,，、/` 分隔）、带标签字母串（`答案：B`/`Answer: B`）。
+     任意文本（如 `Answer is B`、`选B项`）不按字符过滤猜
+     字母，标残缺只预览；显式答案与选项布尔标记
+     （`isCorrect`）冲突标待确认。
+  9. 解析纳入重复判定：同题同选项同答案但解析不同（批内或
+     跨批、同 key 或同题干）单列解析冲突供审核、不覆盖；
+     解析也相同才算精确重复。案例同理，参考要点/分值不同
+     即冲突。
 
 ## 使用
 
@@ -44,10 +77,12 @@ archlab offline-import <本地文件> --username <管理员> --apply
 材料（数组或 `{ records: [] }` / JSONL / 含内嵌 JSON 的 HTML
 快照），每条含 `qualification`（资格原文）、`subject`
 （comprehensive/case/essay 或 select）、`examYear`、`examSession`、
-`questionNo`、`material/stem`、可选 `expectedSubQuestions`
-（与实际子问数不符整组只预览）、`subQuestionsMd[]`
-（stem/options/answer/analysis）。仓库内不放第三方题文；
-测试样本均为合成材料。
+`questionNo`、`material/stem`、`expectedSubQuestions`（与实际
+子问数不符整组只预览；案例未提供时子问总数不明，整组待确认
+只预览；综合多子问未提供时新增项明示子问总数未核实）、
+`subQuestionsMd[]`（综合：stem/options/answer/analysis；
+案例：stem|prompt、reference|analysis、points 真实分值）。
+仓库内不放第三方题文；测试样本均为合成材料。
 
 ## 计数口径（分开报）
 
@@ -58,8 +93,12 @@ archlab offline-import <本地文件> --username <管理员> --apply
 待确认、只预览、解析失败。登录页/无题目页记解析失败，写入为 0。
 
 已知限制：双进程并发导入同一包时，后到者整批回滚并报唯一键冲突，
-需重试（无重复、无部分写入）；`expectedSubQuestions` 未提供时
-不校验子问总数，只查空问，是否强制由验收口径定。
+需重试（无重复、无部分写入）。案例完整样本（材料+每小问
+prompt/reference/points+expectedSubQuestions）可进 pending，
+审核通过后案例列表/模拟/自评可回读（隔离库测试覆盖）；
+缺分值/要点/材料或带图的案例只预览，未交付为可练内容。
+资格来源与子问总数（综合多子问）未核实之处在预览诊断中
+明示待审核确认，不宣称已完整。
 
 ## 回退
 

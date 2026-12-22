@@ -25,6 +25,14 @@ export interface OfflineSubQuestion {
   options: string[];
   answer: string[];
   explanation: string;
+  /** 案例子问参考要点（现有规范 questions_json.reference）；缺失不编造。 */
+  reference: string;
+  /** 案例子问真实分值（现有规范 questions_json.points）；缺失/非法为 null，不编造。 */
+  points: number | null;
+  /** 答案为非标准表示时的诊断；非空即不猜字母、只预览。 */
+  answerInvalid: string | null;
+  /** 显式答案与选项布尔标记冲突。 */
+  answerConflict: boolean;
   imageRef: string | null;
   imageRequired: boolean;
 }
@@ -42,6 +50,9 @@ export interface OfflineMaterial {
   /** 材料/题干（综合题为题干，案例为材料，论文为题面）。 */
   material: string;
   expectedSubQuestions: number | null;
+  /** 材料级所需图标记（子问数组形态下材料图同样约束整组）。 */
+  imageRef: string | null;
+  imageRequired: boolean;
   subQuestions: OfflineSubQuestion[];
 }
 
@@ -113,46 +124,116 @@ function parseSubject(v: unknown): OfflineSubject | null {
   return null;
 }
 
-function parseOptions(v: unknown): { options: string[]; answer: string[] } {
+function parseOptions(v: unknown): { options: string[]; answer: string[]; invalid: string | null } {
   if (Array.isArray(v)) {
     const options: string[] = [];
     const answer: string[] = [];
+    let invalid: string | null = null;
     v.forEach((o, i) => {
       if (typeof o === 'string') options.push(o.trim());
       else {
         const rec = asRecord(o);
         options.push(asText(rec.text ?? rec.label ?? rec.content));
+        for (const flag of ['isCorrect', 'correct'] as const) {
+          if (flag in rec && typeof rec[flag] !== 'boolean') {
+            invalid = `选项 ${'ABCDEFGH'[i] ?? i + 1} 的 ${flag} 不是布尔值`;
+          }
+        }
         if (rec.isCorrect === true || rec.correct === true) {
-          answer.push('ABCDEFGH'[i]);
+          if (i < 8) answer.push('ABCDEFGH'[i]);
+          else invalid = '布尔标记的正确选项超出 A-H';
         }
       }
     });
-    return { options, answer };
+    return { options, answer, invalid };
   }
   const rec = asRecord(v);
-  const keys = Object.keys(rec).filter((k) => /^[A-Ha-h]$/.test(k)).sort();
+  const letterKeys = Object.keys(rec).filter((k) => /^[A-Za-z]$/.test(k));
+  const invalid = letterKeys.some((k) => !/^[A-Ha-h]$/.test(k))
+    ? '选项键超出 A-H'
+    : null;
+  const keys = letterKeys.filter((k) => /^[A-Ha-h]$/.test(k)).sort();
+  if (keys.length === 0) return { options: [], answer: [], invalid };
   const max = Math.max(...keys.map((k) => 'ABCDEFGH'.indexOf(k.toUpperCase())));
   const options: string[] = [];
   for (let i = 0; i <= max; i++) options.push(asText(rec['ABCDEFGH'[i]] ?? rec['abcdefgh'[i]]));
-  return { options, answer: [] };
+  return { options, answer: [], invalid };
 }
 
-function parseAnswer(v: unknown): string[] {
+/**
+ * 答案只接受明确表示，绝不按字符过滤任意文本猜字母：
+ * - 数组：每项恰为单个 A-H 字母；
+ * - 字符串：字母串（可小写/全角），字母间可带空格或 ,，、/ 分隔；
+ * - 带标签：答案/正确答案/参考答案/Answer + 冒号 + 上述字母串。
+ * 其余（"Answer is B"、"选B项"、数字等）一律 invalid，只预览不猜。
+ */
+function parseAnswer(v: unknown): { letters: string[]; present: boolean; invalid: boolean } {
+  if (v == null || v === '') return { letters: [], present: false, invalid: false };
   if (Array.isArray(v)) {
-    return [...new Set(v.map((a) => asText(a).toUpperCase()).filter((a) => /^[A-H]$/.test(a)))];
+    if (v.length === 0) return { letters: [], present: false, invalid: false };
+    const letters: string[] = [];
+    for (const a of v) {
+      const t = typeof a === 'string' ? a.trim() : '';
+      if (!/^[A-Ha-h]$/.test(t)) return { letters: [], present: true, invalid: true };
+      letters.push(t.toUpperCase());
+    }
+    return { letters: [...new Set(letters)].sort(), present: true, invalid: false };
   }
-  return [...new Set(asText(v).toUpperCase().replace(/[^A-H]/g, '').split(''))];
+  if (typeof v !== 'string') return { letters: [], present: true, invalid: true };
+  let text = v.trim().replace(/[Ａ-Ｈａ-ｈ]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+  );
+  if (!text) return { letters: [], present: false, invalid: false };
+  const labelled = /^(?:答案|正确答案|参考答案|answer)\s*[:：]\s*(.+)$/i.exec(text);
+  if (labelled) text = labelled[1].trim();
+  if (!/^[A-Ha-h]+(?:\s*[,，、/]\s*[A-Ha-h]+|\s+[A-Ha-h]+)*$/.test(text)) {
+    return { letters: [], present: true, invalid: true };
+  }
+  const letters = text.replace(/[^A-Ha-h]/g, '').toUpperCase().split('');
+  return { letters: [...new Set(letters)].sort(), present: true, invalid: false };
+}
+
+/** 案例分值只接受真实数值或「10」「10分」；区间/文字/非正数一律 null。 */
+function parsePoints(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null;
+  if (typeof v === 'string') {
+    const m = /^(\d+(?:\.\d+)?)\s*分?$/.exec(v.trim());
+    if (m) {
+      const n = Number(m[1]);
+      return n > 0 ? n : null;
+    }
+  }
+  return null;
 }
 
 function parseSub(v: unknown): OfflineSubQuestion {
   const r = asRecord(v);
-  const { options, answer } = parseOptions(r.options);
+  const { options, answer: boolAnswer, invalid: optionsInvalid } = parseOptions(r.options);
   const explicit = parseAnswer(r.answer ?? r.correctAnswer);
+  const sameSet = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((x) => b.includes(x));
+  const answerConflict =
+    explicit.present && !explicit.invalid && boolAnswer.length > 0 &&
+    !sameSet(explicit.letters, boolAnswer);
+  let reference = asText(
+    r.reference ?? r.referencePoints ?? r.referenceAnswer ?? r.answerText ??
+      r.analysis ?? r.explanation,
+  );
+  // 案例子问的 answer 若为整段文字（非字母表示），作参考要点保留，不当选择题答案猜。
+  if (!reference && typeof r.answer === 'string' && explicit.invalid && r.answer.trim().length > 1) {
+    reference = r.answer.trim();
+  }
   return {
     stem: asText(r.stem ?? r.question ?? r.prompt ?? r.title),
     options,
-    answer: explicit.length ? explicit : answer,
+    answer: explicit.present && !explicit.invalid ? explicit.letters : boolAnswer,
     explanation: asText(r.explanation ?? r.analysis),
+    reference,
+    points: parsePoints(r.points ?? r.score ?? r.maxScore),
+    answerInvalid: explicit.invalid
+      ? '答案不是明确支持的表示（单字母/字母串/带标签字母串/单字母数组）'
+      : optionsInvalid,
+    answerConflict,
     imageRef: asText(r.imageRef ?? r.imageUrl ?? r.image_url) || null,
     imageRequired: r.imageRequired === true || r.missingImage === true,
   };
@@ -177,6 +258,8 @@ function parseMaterial(v: unknown): OfflineMaterial {
           options: r.options,
           answer: r.answer,
           explanation: r.explanation ?? r.analysis,
+          reference: r.reference ?? r.referencePoints ?? r.referenceAnswer ?? r.answerText,
+          points: r.points ?? r.score ?? r.maxScore,
           imageRef: r.imageRef ?? r.imageUrl,
           imageRequired: r.imageRequired ?? r.missingImage,
         }),
@@ -201,6 +284,8 @@ function parseMaterial(v: unknown): OfflineMaterial {
     material,
     expectedSubQuestions:
       typeof r.expectedSubQuestions === 'number' ? r.expectedSubQuestions : null,
+    imageRef: asText(r.imageRef ?? r.imageUrl ?? r.image_url) || null,
+    imageRequired: r.imageRequired === true || r.missingImage === true,
     subQuestions,
   };
 }
@@ -327,7 +412,115 @@ interface ExistingRow {
   stem: string;
   options_json: string;
   answer_json: string;
+  explanation: string;
   review_status: string;
+}
+
+/** 已随合规材料落库的站内图引用；外部 https 引用不复制、不落库。 */
+const LOCAL_IMAGE_REF = /^\/api\/diagrams\/[a-z0-9-]+\.svg$/;
+
+/**
+ * 文本字段内嵌图片扫描（#102 独立测试 P2）：题干/材料/选项/解析/
+ * 案例 scenario/prompt/reference 里以 markdown `![图](…)`（含引用式）
+ * 或 `<img …>` 内嵌的图片，即使未标 imageRequired、无 imageRef，
+ * 也不能当完整题落库——外部 http(s)（含协议相对）图未随合规材料
+ * 落库、不复制未授权图片；站内 `/api/diagrams/*.svg` 内嵌同样只
+ * 预览，因为文本字段在前端纯文本渲染、内嵌标记不会显示为图片，
+ * 综合题须改走 imageRef 字段随题保存（现有口径），案例规范无图
+ * 字段、带图整组只预览。相对路径/data: 等非站内引用同理。
+ * 纯文字「如图所示」、普通链接/裸 URL 文本不拦（非内嵌图标记）。
+ */
+function embeddedImageProblems(
+  fields: [string, string][],
+  subject: OfflineSubject,
+): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const add = (field: string, rawTarget: string) => {
+    const target = rawTarget.replace(/&amp;/gi, '&').trim();
+    const key = `${field}\u0000${target}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (/^https?:\/\//i.test(target) || target.startsWith('//')) {
+      problems.push(`${field}内嵌外部图片（${target}），未随合规材料落库，不复制未授权图片`);
+    } else if (LOCAL_IMAGE_REF.test(target)) {
+      problems.push(
+        subject === 'case'
+          ? `${field}内嵌站内图片（${target}），案例规范无图字段，带图案例整组只预览`
+          : `${field}内嵌站内图片（${target}），文本字段纯文本渲染不显示内嵌标记，须改走 imageRef 字段随题保存`,
+      );
+    } else {
+      problems.push(
+        `${field}内嵌图片引用（${target || '无目标'}）非已落库站内图，文本字段纯文本渲染不显示内嵌标记`,
+      );
+    }
+  };
+  for (const [field, text] of fields) {
+    if (!text) continue;
+    // markdown 行内图：![alt](target)、![alt](<target> "标题")，
+    // alt 可含一层嵌套括号，标题可用引号或括号
+    for (const m of text.matchAll(
+      /!\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*(?:<([^>\s]*)>|([^\s)]*))(?:\s+(?:["'][^"']*["']|\([^)]*\)))?\s*\)/g,
+    )) {
+      add(field, m[1] ?? m[2] ?? '');
+    }
+    // markdown 引用式图：![alt][id] / ![alt][] / 快捷式 ![alt]，
+    // 目标取同文本内定义，无定义也按内嵌图标记处理
+    for (const m of text.matchAll(/!\[([^\]]*)\](?:\[([^\]]*)\]|(?![\[(]))/g)) {
+      const id = (m[2] || m[1]).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const def = id
+        ? new RegExp(`^\\s{0,3}\\[${id}\\]:\\s*<?([^\\s>]+)>?`, 'im').exec(text)
+        : null;
+      add(field, def?.[1] ?? '');
+    }
+    // HTML/SVG 图标签：<img src/srcset>、<picture><source srcset>、<image href>，引号可有可无
+    for (const m of text.matchAll(/<\s*(?:img|image|source)\b([^>]*)>/gi)) {
+      const attrs = m[1];
+      let found = false;
+      for (const a of attrs.matchAll(
+        /\b(?:src|href|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/gi,
+      )) {
+        found = true;
+        const v = a[1] ?? a[2] ?? (a[3] ?? '').replace(/\/$/, '');
+        add(field, v);
+      }
+      for (const a of attrs.matchAll(
+        /\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/gi,
+      )) {
+        found = true;
+        const set = a[1] ?? a[2] ?? (a[3] ?? '').replace(/\/$/, '');
+        for (const cand of set.split(',')) {
+          const url = cand.trim().split(/\s+/)[0];
+          if (url) add(field, url);
+        }
+      }
+      if (!found) add(field, '');
+    }
+  }
+  return problems;
+}
+
+/** 案例内容指纹串：材料 + 每小问 prompt/reference/points（现有规范）。 */
+function caseContent(m: OfflineMaterial): string {
+  return [
+    m.material,
+    ...m.subQuestions.map((q) => `${q.stem}|${q.reference}|${q.points ?? ''}`),
+  ].join('\u0001');
+}
+
+/** 已有案例行按同一口径读回；旧不兼容结构（stem/explanation、无 points）读作缺分值。 */
+function existingCaseContent(row: { scenario_md: string; questions_json: string }): string {
+  let subs: Record<string, unknown>[] = [];
+  try {
+    const parsed = JSON.parse(row.questions_json) as unknown;
+    if (Array.isArray(parsed)) subs = parsed.map(asRecord);
+  } catch { /* 坏 JSON 按空处理，与新内容必不相等 -> 冲突不覆盖 */ }
+  return [
+    row.scenario_md,
+    ...subs.map((q) =>
+      `${asText(q.prompt ?? q.stem)}|${asText(q.reference ?? q.explanation)}|` +
+      `${typeof q.points === 'number' ? q.points : ''}`),
+  ].join('\u0001');
 }
 
 function classify(
@@ -353,7 +546,7 @@ function classify(
 
   const existing: ExistingRow[] = db
     ? (db
-        .prepare('SELECT content_key, stem, options_json, answer_json, review_status FROM questions')
+        .prepare('SELECT content_key, stem, options_json, answer_json, explanation, review_status FROM questions')
         .all() as ExistingRow[])
     : [];
   const existingCases = db
@@ -366,7 +559,9 @@ function classify(
     : [];
   const byKey = new Map(existing.filter((r) => r.content_key).map((r) => [r.content_key!, r]));
   const byStem = new Map(existing.map((r) => [norm(r.stem), r]));
-  const seenInBatch = new Map<string, string>(); // contentKey -> fingerprint
+  // 批内已见：core=题干+选项+答案，full=core+解析。解析不同是冲突，不是精确重复。
+  const seenInBatch = new Map<string, { core: string; full: string }>();
+  const seenStemInBatch = new Map<string, { core: string; full: string }>();
 
   const push = (
     m: OfflineMaterial,
@@ -436,40 +631,83 @@ function classify(
     }
     if (m.subject === 'case') {
       const key = offlineContentKey(m, 0);
-      const incomplete =
-        !m.material || m.subQuestions.length === 0 || m.subQuestions.some((s) => !s.stem);
-      if (incomplete) {
-        m.subQuestions.forEach((sub, i) =>
-          push(m, i, 'incomplete', '案例材料或子问残缺，只预览', sub.stem || m.material),
-        );
-        if (m.subQuestions.length === 0) push(m, 0, 'incomplete', '案例无子问，只预览', m.material);
+      // 文本内嵌图（材料/scenario、子问 prompt/reference、选项）：
+      // 整组 incomplete 只预览，优先于子问总数不明的待确认口径。
+      const embedded = embeddedImageProblems(
+        [
+          ['案例材料（scenario）', m.material],
+          ...m.subQuestions.flatMap((q, qi): [string, string][] => [
+            [`案例子问${qi + 1} prompt`, q.stem],
+            [`案例子问${qi + 1}参考要点（reference）`, q.reference],
+            ...q.options.map(
+              (o, oi): [string, string] => [`案例子问${qi + 1}选项${oi + 1}`, o],
+            ),
+          ]),
+        ],
+        'case',
+      );
+      if (embedded.length > 0 && m.expectedSubQuestions == null) {
+        const reason =
+          `案例残缺：${embedded.join('；')}；expectedSubQuestions 未提供、子问总数不明，整组只预览`;
+        m.subQuestions.forEach((sub, i) => push(m, i, 'incomplete', reason, sub.stem || m.material));
+        if (m.subQuestions.length === 0) push(m, 0, 'incomplete', reason, m.material);
         continue;
       }
+      // 子问总数不明：整组完整性无法确认，待确认只预览，不宣称已完整。
+      if (m.expectedSubQuestions == null) {
+        m.subQuestions.forEach((sub, i) =>
+          push(m, i, 'needs_confirmation',
+            'expectedSubQuestions 未提供，案例子问总数不明，整组待确认只预览', sub.stem || m.material),
+        );
+        if (m.subQuestions.length === 0) push(m, 0, 'needs_confirmation', 'expectedSubQuestions 未提供且案例无子问，待确认只预览', m.material);
+        continue;
+      }
+      // 适配现有规范 {prompt, reference, points}：缺材料/子问/参考要点/真实
+      // 分值、含选项结构、或所需图未随合规材料落库，整组 incomplete 只预览，
+      // 不编造分值或要点，不复制未授权图片。
+      const problems: string[] = [];
+      if (!m.material) problems.push('案例材料缺失');
+      if (m.subQuestions.length === 0) problems.push('案例无子问');
+      if (m.subQuestions.some((q) => !q.stem)) problems.push('子问题干（prompt）缺失');
+      if (m.subQuestions.some((q) => !q.reference)) problems.push('子问参考要点（reference）缺失，不编造');
+      if (m.subQuestions.some((q) => q.points == null)) problems.push('子问真实分值（points）缺失或非法，不编造');
+      if (m.subQuestions.some((q) => q.options.some((o) => o.trim()))) {
+        problems.push('子问含选项结构，与现有案例规范不兼容');
+      }
+      const imageSub = m.subQuestions.find((q) => q.imageRequired || q.imageRef);
+      if (m.imageRequired || m.imageRef || imageSub) {
+        const ref = imageSub?.imageRef ?? m.imageRef;
+        problems.push(
+          `所需图未随合规材料落库（来源图引用 ${ref ?? '无'}），不复制未授权图片`,
+        );
+      }
+      problems.push(...embedded);
+      if (problems.length > 0) {
+        const reason = `案例残缺：${problems.join('；')}，整组只预览`;
+        m.subQuestions.forEach((sub, i) => push(m, i, 'incomplete', reason, sub.stem || m.material));
+        if (m.subQuestions.length === 0) push(m, 0, 'incomplete', reason, m.material);
+        continue;
+      }
+      const caseFp = fingerprint([caseContent(m)]);
       const existingCase = existingCases.find((r) => r.content_key === key);
-      if (existingCase || seenInBatch.has(key)) {
-        const caseFp = fingerprint([
-          m.material,
-          ...m.subQuestions.map((q) => `${q.stem}|${q.options.join('|')}|${q.answer.join('')}|${q.explanation}`),
-        ]);
+      const batchSeen = seenInBatch.get(key);
+      if (existingCase || batchSeen) {
         const sameCase = existingCase
-          ? norm(existingCase.scenario_md) === norm(m.material) &&
-            norm(
-              (JSON.parse(existingCase.questions_json) as { stem: string; options: string[]; answer: string[]; explanation: string }[])
-                .map((q) => `${q.stem}|${q.options.join('|')}|${q.answer.join('')}|${q.explanation}`)
-                .join(''),
-            ) ===
-              norm(m.subQuestions.map((q) => `${q.stem}|${q.options.join('|')}|${q.answer.join('')}|${q.explanation}`).join(''))
-          : seenInBatch.get(key) === caseFp;
+          ? norm(existingCaseContent(existingCase)) === norm(caseContent(m))
+          : batchSeen!.full === caseFp;
         m.subQuestions.forEach((sub, i) =>
           push(m, i, sameCase ? 'duplicate' : 'conflict',
-            sameCase ? '案例材料已存在，重复导入不新增' : '同 key 案例材料不同，冲突不覆盖', sub.stem),
+            sameCase ? '案例材料已存在（含参考要点与分值一致），重复导入不新增'
+              : '同 key 案例材料/参考要点/分值不同，冲突不覆盖', sub.stem),
         );
         continue;
       }
-      seenInBatch.set(key, fingerprint([m.material, ...m.subQuestions.map((q) => `${q.stem}|${q.options.join('|')}|${q.answer.join('')}|${q.explanation}`)]));
+      seenInBatch.set(key, { core: caseFp, full: caseFp });
       counts.pendingNew += 1; // 案例按材料计 1 条待审
       m.subQuestions.forEach((sub, i) => {
-        push(m, i, 'new', '案例材料整组进待审区（逐子问保留）', sub.stem);
+        push(m, i, 'new',
+          '案例材料整组进待审区（prompt/reference/points 逐子问保留）；资格来源未核实，待审核确认，不视为已完整',
+          sub.stem);
         importable.push({ material: m, sub, subIndex: i });
       });
       continue;
@@ -477,7 +715,49 @@ function classify(
     // comprehensive：逐子问分类（反例 3：5 子问逐问保留）
     m.subQuestions.forEach((sub, i) => {
       const stem = sub.stem;
-      const missingImage = sub.imageRequired && !sub.imageRef;
+      // 缺图不能入库：所需图（或外部图引用）未随合规材料落库即 incomplete。
+      // 只有已落库的站内图引用可随题保存；外部 https 引用保留在诊断里，
+      // 不复制未授权图片，也不把图悄悄丢掉后当完整题入库。
+      const imageRef = sub.imageRef ?? m.imageRef;
+      const imageRequired = sub.imageRequired || m.imageRequired;
+      const imageProblem =
+        (imageRequired && !(imageRef && LOCAL_IMAGE_REF.test(imageRef))) ||
+        (!imageRequired && imageRef != null && !LOCAL_IMAGE_REF.test(imageRef));
+      // 文本内嵌图与 imageRef 口径并列：共享材料内嵌图约束每个子问，
+      // 题干/选项/解析内嵌图只拦该子问；单题形态 material 与 stem
+      // 同文不重复扫。纯文字「如图所示」无标记不拦。
+      const embedded = embeddedImageProblems(
+        [
+          ...(m.material && m.material !== stem
+            ? [['共享材料', m.material] as [string, string]]
+            : []),
+          ['题干', stem] as [string, string],
+          ...sub.options.map(
+            (o, oi): [string, string] => [`选项${'ABCDEFGH'[oi] ?? oi + 1}`, o],
+          ),
+          ['解析', sub.explanation] as [string, string],
+        ],
+        'comprehensive',
+      );
+      if (imageProblem || embedded.length > 0) {
+        const parts = [
+          ...(imageProblem
+            ? [`所需图未随合规材料落库（来源图引用 ${imageRef ?? '无'}），不复制未授权图片`]
+            : []),
+          ...embedded,
+        ];
+        push(m, i, 'incomplete', `${parts.join('；')}，只预览`, stem || m.material);
+        return;
+      }
+      if (sub.answerInvalid) {
+        push(m, i, 'incomplete', `残缺：${sub.answerInvalid}，不猜字母，只预览`, stem || m.material);
+        return;
+      }
+      if (sub.answerConflict) {
+        push(m, i, 'needs_confirmation',
+          '显式答案与选项布尔标记（isCorrect）冲突，待确认，不猜字母，只预览', stem || m.material);
+        return;
+      }
       const valid = validateQuestion({
         stem,
         options: sub.options,
@@ -486,51 +766,58 @@ function classify(
         subject: 'comprehensive',
       });
       const emptyOption = sub.options.some((o) => !o.trim());
-      if (!valid.ok || missingImage || emptyOption || !stem) {
+      if (!valid.ok || emptyOption || !stem) {
         push(m, i, 'incomplete',
-          missingImage ? '缺图，只预览'
-            : emptyOption ? '选项缺失或为空（含字母不连续），只预览'
+          emptyOption ? '选项缺失或为空（含字母不连续），只预览'
             : !stem ? '子问题干缺失，只预览'
             : `残缺：${valid.ok ? '' : valid.reason}，只预览`, stem || m.material);
         return;
       }
       const key = offlineContentKey(m, i);
-      const normSub = { ...sub, stem, options: valid.question.options, answer: valid.question.answer };
-      const fp = fingerprint([stem, ...normSub.options, normSub.answer.join('')]);
-      const batchFp = seenInBatch.get(key);
-      if (batchFp) {
-        // 反例 2：同号异题/同 key 不同答案——冲突，不覆盖、不回填。
-        push(m, i, batchFp === fp ? 'duplicate' : 'conflict',
-          batchFp === fp ? '本批内重复' : '同 key 内容不同（同号异题或答案不同），冲突不覆盖', stem);
-        return;
-      }
-      seenInBatch.set(key, fp);
-      const sameKey = byKey.get(key);
-      if (sameKey) {
-        const sameContent =
-          norm(sameKey.stem) === norm(stem) &&
-          norm(JSON.parse(sameKey.options_json).join('|')) === norm(normSub.options.join('|')) &&
-          norm(JSON.parse(sameKey.answer_json).join('')) === norm(normSub.answer.join(''));
-        push(m, i, sameContent ? 'duplicate' : 'conflict',
-          sameContent ? '已存在，重复导入不新增' : '同 key 与已有题不同，冲突不覆盖已有题及解析', stem);
-        return;
-      }
-      const sameStem = byStem.get(norm(stem));
-      if (sameStem) {
-        const sameOptions =
-          norm(JSON.parse(sameStem.options_json).join('|')) === norm(normSub.options.join('|'));
-        const sameAnswer =
-          norm(JSON.parse(sameStem.answer_json).join('')) === norm(normSub.answer.join(''));
-        if (sameOptions && sameAnswer) {
-          push(m, i, 'duplicate', '题干选项答案与已有题一致，重复不新增', stem);
-        } else {
-          // 选项换序/答案字母不同：不按相似度或答案字母自动回填。
-          push(m, i, 'conflict', '同题干但选项顺序或答案不同，冲突只预览，不自动回填', stem);
+      const normSub = { ...sub, stem, options: valid.question.options, answer: valid.question.answer, imageRef };
+      // 解析纳入精确重复判定：同题同选项同答案但解析不同 = 解析冲突单列，
+      // 不覆盖已有解析；解析也相同才算精确重复。
+      const core = fingerprint([stem, ...normSub.options, normSub.answer.join('')]);
+      const full = fingerprint([stem, ...normSub.options, normSub.answer.join(''), sub.explanation]);
+      const judge = (seen: { core: string; full: string }, where: string): boolean => {
+        if (seen.full === full) {
+          push(m, i, 'duplicate', `${where}已存在（题干/选项/答案/解析一致），重复不新增`, stem);
+          return true;
         }
-        return;
-      }
+        push(m, i, 'conflict',
+          seen.core === core
+            ? `${where}同题同选项同答案但解析不同，解析冲突单列供审核，不覆盖`
+            : `${where}同 key/同题干内容不同（同号异题、选项换序或答案不同），冲突不覆盖、不自动回填`,
+          stem);
+        return true;
+      };
+      const batchByKey = seenInBatch.get(key);
+      if (batchByKey) { judge(batchByKey, '本批内'); return; }
+      const batchByStem = seenStemInBatch.get(norm(stem));
+      if (batchByStem) { judge(batchByStem, '本批内'); return; }
+      seenInBatch.set(key, { core, full });
+      seenStemInBatch.set(norm(stem), { core, full });
+      const existingJudge = (row: ExistingRow, where: string) => {
+        let opts: string[] = [];
+        let ans: string[] = [];
+        try { opts = JSON.parse(row.options_json) as string[]; } catch { /* 坏数据按不同处理 */ }
+        try { ans = JSON.parse(row.answer_json) as string[]; } catch { /* 同上 */ }
+        return judge({
+          core: fingerprint([row.stem, ...opts, ans.join('')]),
+          full: fingerprint([row.stem, ...opts, ans.join(''), row.explanation ?? '']),
+        }, where);
+      };
+      const sameKey = byKey.get(key);
+      if (sameKey) { existingJudge(sameKey, '已有题'); return; }
+      const sameStem = byStem.get(norm(stem));
+      if (sameStem) { existingJudge(sameStem, '已有题'); return; }
       counts.pendingNew += 1;
-      push(m, i, 'new', '新增进待审区（pending，不组卷不预测）', stem);
+      push(m, i, 'new',
+        '新增进待审区（pending，不组卷不预测）；资格来源未核实，待审核确认，不视为已完整' +
+          (m.expectedSubQuestions == null && m.subQuestions.length > 1
+            ? '；expectedSubQuestions 未提供，子问总数未核实'
+            : ''),
+        stem);
       importable.push({ material: m, sub: normSub, subIndex: i });
     });
   }
@@ -599,12 +886,12 @@ export function applyOfflineImport(
           key,
           m.material.slice(0, 80),
           m.material,
+          // 现有案例规范 {prompt, reference, points}，与 exam.ts 列表/模拟/自评同构。
           JSON.stringify(
             m.subQuestions.map((s) => ({
-              stem: s.stem,
-              options: s.options,
-              answer: s.answer,
-              explanation: s.explanation,
+              prompt: s.stem,
+              reference: s.reference,
+              points: s.points,
             })),
           ),
           sourceNote,
@@ -622,7 +909,8 @@ export function applyOfflineImport(
           sub.explanation,
           m.examYear,
           m.examSession,
-          null, // 离线不带入第三方图片引用
+          // 只保存已随合规材料落库的站内图引用；外部引用在分类阶段已标残缺。
+          sub.imageRef && LOCAL_IMAGE_REF.test(sub.imageRef) ? sub.imageRef : null,
           sourceNote,
           adminId,
           batchId,
