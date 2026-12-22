@@ -69,7 +69,7 @@ describe('内容包种子导入', () => {
       points: 65,
       lessons: 65,
       prerequisites: 59,
-      questions: 880, // 354 变式（全部 approved）+ 526 真题
+      questions: 880, // 354 变式（349 approved+5 pending）+ 526 真题
       pastExamQuestions: 526,
       cases: 6,
     });
@@ -226,7 +226,7 @@ describe('API 冒烟', () => {
       totalLessons: number;
     };
     expect(dash.attemptsTotal).toBe(1);
-    expect(dash.approvedQuestions).toBe(846); // 354 变式 + 492 已审核真题（506-14 存疑隔离）
+    expect(dash.approvedQuestions).toBe(841); // 349 变式 + 492 已审核真题（506-14 存疑隔离）
     expect(dash.totalLessons).toBe(65);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);
