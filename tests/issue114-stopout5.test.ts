@@ -32,14 +32,14 @@ const KP_OF: Record<string, string> = {
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('#114 停出批 内容包', () => {
-  it('354=349 approved+5 pending、旧key不在包、新key pending、答案A/C/D/B/D、解析逐项引用', () => {
+  it('354=346 approved+8 pending、旧key不在包、新key pending、答案A/C/D/B/D、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(349);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(5);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
     expect(
       qs.filter((q) => q.reviewStatus === 'pending').map((q) => q.contentKey).sort(),
-    ).toEqual([...NEW_KEYS].sort());
+    ).toEqual([...NEW_KEYS, 'variant-205-4-v2', 'variant-207-6-v2', 'variant-101-3-v2'].sort()); // 本批5 + 下一批停出3
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -73,20 +73,22 @@ describe('#114 停出批 内容包', () => {
     expect(q304.stem).toContain('每秒500次请求');
     expect(q304.options).toEqual(['触发请求主体', '环境', '制品', '响应度量']);
     const q307 = byKey.get('variant-307-1-v2');
-    expect(q307.explanation).toContain('处理成功后再确认');
+    expect(q307.explanation).toContain('处理成功后再消费确认');
+    expect(q307.options[1]).toContain('持久队列及消息');
     expect(q307.explanation).toContain('有界重试');
     expect(q307.explanation).toContain('死信');
     expect(q307.explanation).toContain('原子幂等');
     expect(q307.explanation).toContain('不能承诺绝对不丢');
     const q205 = byKey.get('variant-205-2-v2');
-    expect(q205.stem).toContain('分布式');
-    expect(q205.stem).toContain('最终一致');
-    expect(q205.explanation).toContain('关系库时间分区');
+    // 205-2-v2 已按 Codex 7956951661 实质修订：行键/列族/单元格多版本设题
+    expect(q205.stem).toContain('行键');
+    expect(q205.stem).toContain('多个时间戳版本');
+    expect(q205.explanation).toContain('不绝对比较性能');
   });
 });
 
 describe('#114 停出批 v32 迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数880=841+5+34、幂等', () => {
+  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数880=838+8+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -99,8 +101,8 @@ describe('#114 停出批 v32 迁移与真实入口', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(841);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    ).toBe(838);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     // disputed 34 为原有真题争议，本批旧 key 全新库不存在、不混入
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     for (const key of NEW_KEYS) {
@@ -165,12 +167,12 @@ describe('#114 停出批 v32 迁移与真实入口', () => {
       const rows = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).all(key) as any[];
       expect(rows, key).toEqual([{ review_status: 'pending', retired: 0 }]);
     }
-    // 升级库计数（本批旧5行保留）：885 = 841 + 5 + 39（原34真题争议+本批5）
+    // 升级库计数（本批旧5行保留）：885 = 838 + 8 + 39（原34真题争议+本批5；下一批3道全新库不存在）
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(885);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(841);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    ).toBe(838);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(39);
     // 历史保留且不改判
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1 AND correct=0`).get() as any).c).toBe(5);

@@ -21,11 +21,11 @@ const NEW_KEYS = Object.values(MAP);
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('保持2道修订（已放行） 内容包', () => {
-  it('354 不变、349/5、新key approved、旧key不在包、答案C/B、正确项非唯一最长、解析逐项引用', () => {
+  it('354 不变、346/8、新key approved、旧key不在包、答案C/B、正确项非唯一最长、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(349);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(5);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -61,7 +61,7 @@ describe('保持2道修订（已放行） 内容包', () => {
 });
 
 describe('保持2道修订 v29迁移与真实入口（v30已放行）', () => {
-  it('全新库：旧key不存在、新key approved 进组卷可提交、计数880=841+5+34、幂等', () => {
+  it('全新库：旧key不存在、新key approved 进组卷可提交、计数880=838+8+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -70,8 +70,8 @@ describe('保持2道修订 v29迁移与真实入口（v30已放行）', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(841);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(838);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     const kpOf: Record<string, string> = {
       'variant-hotspot-hallucination-2-v3': 'kp-321',
@@ -132,9 +132,9 @@ describe('保持2道修订 v29迁移与真实入口（v30已放行）', () => {
       const rows = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).all(key) as any[];
       expect(rows, key).toEqual([{ review_status: 'approved', retired: 0 }]);
     }
-    // 升级库计数（本批旧2行保留）：882 = 841 + 5 + 36
+    // 升级库计数（本批旧2行保留）：882 = 838 + 8 + 36
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(882);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(36);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(2);

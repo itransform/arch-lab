@@ -28,11 +28,11 @@ const KEEP_PENDING: string[] = []; // 602-6-v3 已随 v30 放行
 const RELEASED_KEYS = NEW_KEYS;
 
 describe('批2需修订7道改写 内容包', () => {
-  it('354 不变、349/5、新key 复验状态、旧key不在包、答案A1/B2/C2/D2、解析逐项引用', () => {
+  it('354 不变、346/8、新key 复验状态、旧key不在包、答案A1/B2/C2/D2、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(349);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(5);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -69,7 +69,7 @@ describe('批2需修订7道改写 内容包', () => {
 });
 
 describe('批2需修订7道 v23迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数841/5、幂等', () => {
+  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数838/8、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -78,8 +78,8 @@ describe('批2需修订7道 v23迁移与真实入口', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(841);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(838);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     for (const slug of ['kp-505', 'kp-601', 'kp-602']) {
       const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
       for (const key of NEW_KEYS) {
@@ -141,9 +141,9 @@ describe('批2需修订7道 v23迁移与真实入口', () => {
         { review_status: KEEP_PENDING.includes(key) ? 'pending' : 'approved', retired: 0 },
       ]);
     }
-    // 升级库计数：887 = 841 + 5 + 41
+    // 升级库计数：887 = 838 + 8 + 41
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(887);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(5);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(41);
     // 历史保留
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(7);
