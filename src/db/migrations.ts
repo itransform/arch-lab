@@ -742,4 +742,13 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     sql: `ALTER TABLE simulations ADD COLUMN duration_minutes INTEGER
       CHECK (duration_minutes IS NULL OR (duration_minutes BETWEEN 1 AND 600 AND typeof(duration_minutes) = 'integer'));`,
   },
+  {
+    version: 32,
+    name: 'subject-entry-outline-and-case-self-review',
+    // #112 兼容字段：论文短提纲（旧稿件为空）；案例两阶段自评标记
+    // （存量演练均为已自评，默认 1 属实）。只增列，不改历史数据。
+    sql: `ALTER TABLE essays ADD COLUMN outline TEXT NOT NULL DEFAULT '';
+      ALTER TABLE case_drills ADD COLUMN self_reviewed INTEGER NOT NULL DEFAULT 1
+        CHECK (self_reviewed IN (0, 1));`,
+  },
 ];

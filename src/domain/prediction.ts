@@ -224,7 +224,7 @@ export function predictScores(db: Db, userId: number) {
   const drills = db
     .prepare(
       `SELECT self_score, max_score FROM case_drills
-       WHERE user_id = ? ORDER BY id DESC LIMIT 10`,
+       WHERE user_id = ? AND self_reviewed = 1 ORDER BY id DESC LIMIT 10`,
     )
     .all(userId) as { self_score: number; max_score: number }[];
   const caseComponents: PredictionComponent[] = [];

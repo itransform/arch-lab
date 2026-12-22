@@ -609,9 +609,9 @@ const rows = db
 `SELECT c.id, c.title, c.scenario_md, c.questions_json, c.provenance,
 kp.name AS kp_name,
 (SELECT COUNT(*) FROM case_drills d
-WHERE d.case_id = c.id AND d.user_id = @userId) AS my_drills,
+WHERE d.case_id = c.id AND d.user_id = @userId AND d.self_reviewed = 1) AS my_drills,
 (SELECT MAX(d.self_score) FROM case_drills d
-WHERE d.case_id = c.id AND d.user_id = @userId) AS my_best
+WHERE d.case_id = c.id AND d.user_id = @userId AND d.self_reviewed = 1) AS my_best
 FROM case_materials c
 LEFT JOIN knowledge_points kp ON kp.id = c.kp_id
 WHERE c.review_status = 'approved'
@@ -643,11 +643,12 @@ userId: number,
 input: {
 caseId: number;
 answers: string[];
-selfScore: number;
-errorTags: string[];
+// #112 两阶段：不带 selfScore = 先提交作答、未自评；带分 = 旧客户端一次提交。
+selfScore?: number;
+errorTags?: string[];
 note?: string;
 },
-): { ok: true; drillId: number; maxScore: number; reference: string[]} | ExamError {
+): { ok: true; drillId: number; maxScore: number; reference: string[]; selfReviewed: boolean} | ExamError {
 const cs = db
 .prepare("SELECT * FROM case_materials WHERE id =? AND review_status = 'approved'")
 .get(input.caseId) as Record<string, unknown> | undefined;
@@ -656,35 +657,39 @@ const subQuestions = JSON.parse(cs.questions_json as string) as {
 prompt: string; reference: string; points: number;
 }[];
 const maxScore = subQuestions.reduce((s, q) => s + q.points, 0);
-if (!Number.isFinite(input.selfScore) || input.selfScore < 0 || input.selfScore > maxScore) {
+const selfReviewed = input.selfScore !== undefined;
+if (selfReviewed && (!Number.isFinite(input.selfScore) || input.selfScore! < 0 || input.selfScore! > maxScore)) {
 return { error: 'self_score_out_of_range', status: 400};
 }
-const tags = [...new Set(input.errorTags)].filter((t) =>
+const rawTags = input.errorTags ?? [];
+const tags = [...new Set(rawTags)].filter((t) =>
 (ERROR_TAGS as readonly string[]).includes(t),
 );
-if (tags.length!== new Set(input.errorTags).size) {
+if (tags.length!== new Set(rawTags).size) {
 return { error: 'invalid_error_tag', status: 400};
 }
 const info = db
 .prepare(
 `INSERT INTO case_drills
-(user_id, case_id, answers_json, self_score, max_score, error_tags_json, note)
-VALUES (?,?,?,?,?,?,?)`,
+(user_id, case_id, answers_json, self_score, max_score, error_tags_json, note, self_reviewed)
+VALUES (?,?,?,?,?,?,?,?)`,
 )
 .run(
 userId,
 input.caseId,
 JSON.stringify(input.answers.map((a) => a.slice(0, 8000))),
-input.selfScore,
+selfReviewed ? input.selfScore : 0,
 maxScore,
-JSON.stringify(tags),
+JSON.stringify(selfReviewed ? tags : []),
 (input.note?? '').slice(0, 1000),
+selfReviewed ? 1 : 0,
 );
 return {
 ok: true,
 drillId: Number(info.lastInsertRowid),
 maxScore,
 reference: subQuestions.map((q) => q.reference),
+selfReviewed,
 };
 }
 
@@ -694,7 +699,7 @@ const rows = db
 .prepare(
 `SELECT d.*, c.title AS case_title FROM case_drills d
 JOIN case_materials c ON c.id = d.case_id
-WHERE d.user_id =? ORDER BY d.id DESC`,
+WHERE d.user_id =? AND d.self_reviewed = 1 ORDER BY d.id DESC`,
 )
 .all(userId) as Record<string, unknown>[];
 const tagCounts = new Map<string, number>();
@@ -724,6 +729,42 @@ note: r.note,
 createdAt: r.created_at,
 })),
 };
+}
+
+/**
+ * #112 两阶段第二步：为未自评演练保存自评与漏点标签。
+ * 仅本人、仅未自评记录可写；已自评再写 409 不覆盖，他人记录 404。
+ */
+export function selfReviewCaseDrill(
+db: Db,
+userId: number,
+drillId: number,
+input: { selfScore: number; errorTags?: string[]},
+): { ok: true; drillId: number} | ExamError {
+const drill = db
+.prepare('SELECT * FROM case_drills WHERE id =? AND user_id =?')
+.get(drillId, userId) as Record<string, unknown> | undefined;
+if (!drill) return { error: 'not_found', status: 404};
+if (drill.self_reviewed === 1) return { error: 'already_self_reviewed', status: 409};
+const maxScore = drill.max_score as number;
+if (!Number.isFinite(input.selfScore) || input.selfScore < 0 || input.selfScore > maxScore) {
+return { error: 'self_score_out_of_range', status: 400};
+}
+const rawTags = input.errorTags ?? [];
+const tags = [...new Set(rawTags)].filter((t) =>
+(ERROR_TAGS as readonly string[]).includes(t),
+);
+if (tags.length!== new Set(rawTags).size) {
+return { error: 'invalid_error_tag', status: 400};
+}
+const updated = db
+.prepare(
+`UPDATE case_drills SET self_score =?, error_tags_json =?, self_reviewed = 1
+WHERE id =? AND user_id =? AND self_reviewed = 0`,
+)
+.run(input.selfScore, JSON.stringify(tags), drillId, userId);
+if (updated.changes === 0) return { error: 'already_self_reviewed', status: 409};
+return { ok: true, drillId};
 }
 
 // ---------------------------------------------------------------- 论文
@@ -815,6 +856,7 @@ db.prepare('DELETE FROM project_cards WHERE id =? AND user_id =?').run(id, userI
 export interface EssayInput {
 title: string;
 topic?: string;
+outline?: string;
 abstract?: string;
 body?: string;
 projectCardId?: number | null;
@@ -832,6 +874,7 @@ return {
 id: r.id,
 title: r.title,
 topic: r.topic,
+outline: (r.outline as string | undefined) ?? '',
 abstract: r.abstract,
 body: r.body,
 projectCardId: r.project_card_id,
@@ -869,11 +912,12 @@ const cardId = ownedProjectCardId(db, userId, input.projectCardId);
 if (cardId === undefined) return { error: 'project_card_not_found', status: 400};
 const info = db
 .prepare(
-`INSERT INTO essays (user_id, title, topic, abstract, body, project_card_id, status)
-VALUES (?,?,?,?,?,?,?)`,
+`INSERT INTO essays (user_id, title, topic, outline, abstract, body, project_card_id, status)
+VALUES (?,?,?,?,?,?,?,?)`,
 )
 .run(
 userId, input.title.slice(0, 200), input.topic?? '',
+(input.outline?? '').slice(0, 8000),
 (input.abstract?? '').slice(0, 5000), (input.body?? '').slice(0, 30000),
 cardId, input.status?? 'draft',
 );
@@ -894,12 +938,14 @@ if (cardId === undefined) return { error: 'project_card_not_found', status: 400}
 const updated = db
 .prepare(
 `UPDATE essays
-SET title =?, topic =?, abstract =?, body =?, project_card_id =?,
-status =?, updated_at = datetime('now')
+SET title =?, topic =?, outline = COALESCE(?, outline), abstract =?, body =?,
+project_card_id =?, status =?, updated_at = datetime('now')
 WHERE id =? AND user_id =?`,
 )
 .run(
 input.title.slice(0, 200), input.topic?? '',
+// 旧客户端不带 outline 保留原值；显式空串才清空。
+input.outline === undefined ? null : input.outline.slice(0, 8000),
 (input.abstract?? '').slice(0, 5000), (input.body?? '').slice(0, 30000),
 cardId, input.status?? 'draft', id, userId,
 );

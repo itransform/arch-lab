@@ -663,3 +663,17 @@ footer { padding: 16px 0 8px; }
 }
 .shell.focus .quiz-layout { grid-template-columns: minmax(0, 1fr); max-width: 960px; margin: 0 auto; }
 .shell.focus .quiz-right-col { grid-column: 1; position: static; max-height: none; }
+
+/* #112 两科页首显式入口与短练习 */
+.subject-entry { margin-top: 10px; }
+.subject-entry-actions { margin: 0; }
+.subject-entry-actions button { white-space: nowrap; }
+.subject-entry-note { margin: 8px 0 0; }
+.subject-filter { align-items: center; }
+.subject-filter input { min-width: 180px; }
+.subject-topic-list { align-items: flex-start; }
+.subject-topic-list button { text-align: left; }
+@media (max-width: 700px) {
+  .subject-entry-actions button { white-space: normal; }
+  .subject-filter input { min-width: 0; width: 100%; }
+}
