@@ -164,12 +164,30 @@ describe('备份恢复前置校验', () => {
     expect(db.prepare('SELECT max(version) AS v FROM schema_migrations').get()).toEqual({v:MIGRATIONS.at(-1)!.version});
     db.close();
   });
-  it('旧迁移重建父表导致历史子项减少时拒绝恢复', () => {
+  it('合法 v8 模考父子历史经过 v9 重建仍可恢复且原备份不修改', () => {
     const old = legacy(8);
     old.prepare("INSERT INTO simulations(user_id,subject) VALUES (1,'comprehensive')").run();
     old.prepare("INSERT INTO simulation_items(simulation_id,position,kind) VALUES (1,0,'choice')").run();
+    const items = old.prepare('SELECT * FROM simulation_items ORDER BY id').all();
     old.close();
-    assertRejected(/迁移减少已有记录.*simulation_items/);
+    const source = digest(candidate);
+    expect(validateBackupFile(candidate)).toEqual({ok:true});
+    restoreDatabase(candidate,target);
+    expect(digest(candidate)).toBe(source);
+    const db = openDatabase(target);
+    try {
+      expect(db.prepare('SELECT * FROM simulation_items ORDER BY id').all()).toEqual(items);
+      expect(db.pragma('foreign_key_check')).toEqual([]);
+    } finally { db.close(); }
+  });
+  it('v8 含孤儿模考子项时仍在隔离迁移阶段拒绝恢复', () => {
+    const old = legacy(8);
+    old.prepare("INSERT INTO simulations(user_id,subject) VALUES (1,'comprehensive')").run();
+    old.prepare("INSERT INTO simulation_items(simulation_id,position,kind) VALUES (1,0,'choice')").run();
+    old.pragma('foreign_keys = OFF');
+    old.exec("UPDATE simulation_items SET question_id=999999");
+    old.close();
+    assertRejected(/外键/);
   });
   it('当前有效库恢复后保留历史与恢复前副本，源不修改', () => {
     const source = digest(candidate);
