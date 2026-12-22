@@ -27,5 +27,5 @@
 <text x="700.0" y="300.0" font-size="13" text-anchor="middle" fill="#5b6b63">S4 3秒同步</text>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
 <line x1="400" y1="161" x2="700" y2="240" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
-<text x="45" y="380" font-size="14" fill="#b7791f" font-weight="600">敏感点=单属性显著 · 权衡点=多属性此消彼长</text>
+<text x="45" y="380" font-size="14" fill="#b7791f" font-weight="600">敏感点=决策属性牵动某质量响应 · 权衡点=同属牵动多响应</text>
 </svg>
