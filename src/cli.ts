@@ -14,6 +14,11 @@ import {
   type Provenance,
 } from './domain/bank.js';
 import { migrateLegacy } from './domain/legacy-migrate.js';
+import {
+  applyOfflineImport,
+  parseOfflineSource,
+  previewOfflineImport,
+} from './domain/offline-source.js';
 import { backupDatabase, restoreDatabase } from './domain/ops.js';
 import { createApiToken, listApiTokens, revokeApiToken } from './domain/tokens.js';
 import { createInvite, createUser, listUsers, type Role } from './domain/users.js';
@@ -40,6 +45,8 @@ const HELP = `ArchLab CLI（作者 lutao，V1.0.0）
   token revoke --username <名> --id <令牌ID>
   import <文件> --username <管理员> [--provenance past_exam|import|ai|manual]
                                      导入题库（.json/.md/.txt/.pdf，进待审核区）
+  offline-import <本地文件> --username <管理员> [--apply]
+                                     题源离线适配：默认只预览（联网关），--apply 才显式导入待审区
   migrate-legacy <旧库路径> --username <名> [--dry-run]
                                      只读迁移 legacy 数据并输出对账报告
   help                               显示本帮助
@@ -196,6 +203,32 @@ export async function runCli(argv: string[]): Promise<number> {
         );
         for (const r of report.rejected) {
           console.log(`  拒绝 #${r.index + 1}：${r.reason}（${r.stemPreview}…）`);
+        }
+        return 0;
+      }
+      if (command === 'offline-import') {
+        const { positional, flags } = parseArgs(argv.slice(1));
+        const file = positional[0];
+        if (!file) throw new Error('用法：archlab offline-import <本地文件> --username <管理员> [--apply]');
+        if (flags.has('network')) {
+          throw new Error('联网默认关闭：未确认授权不得发请求；本命令只处理本地文件');
+        }
+        const admin = userByUsername(db, requireFlag(flags, 'username'));
+        if (admin.role !== 'admin') throw new Error('题源离线导入仅管理员可执行');
+        const parsed = parseOfflineSource(readFileSync(file, 'utf8'));
+        const report = flags.has('apply')
+          ? applyOfflineImport(db, admin.id, parsed)
+          : { ...previewOfflineImport(db, parsed), applied: false, insertedQuestions: 0, insertedCases: 0 };
+        const c = report.counts;
+        console.log(
+          `离线${report.applied ? '导入' : '预览'}：来源链接 ${c.sourceLinks}，解析材料 ${c.parsedMaterials}，` +
+            `子问 ${c.subQuestions}，待审新增 ${c.pendingNew}，可练新增 ${c.playableNew}，` +
+            `重复 ${c.duplicates}，冲突 ${c.conflicts}，残缺 ${c.incomplete}，` +
+            `跳过资格 ${c.skippedQualification}，待确认 ${c.needsConfirmation}，` +
+            `只预览 ${c.previewOnly}，解析失败 ${c.parseFailures}`,
+        );
+        if (report.applied) {
+          console.log(`已写入待审：综合题 ${report.insertedQuestions}，案例材料 ${report.insertedCases}`);
         }
         return 0;
       }
