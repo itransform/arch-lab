@@ -9,7 +9,7 @@
 <text x="105.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">读多写少</text>
 <rect x="225" y="190" width="140" height="70" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
 <text x="295.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">本地缓存</text>
-<text x="295.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">进程内 · 最快</text>
+<text x="295.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">进程内 · 无网络往返</text>
 <rect x="420" y="190" width="140" height="70" rx="12" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
 <text x="490.0" y="221.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">Redis</text>
 <text x="490.0" y="245.0" font-size="13" text-anchor="middle" fill="#5b6b63">分布式缓存</text>
@@ -22,5 +22,5 @@
 <line x1="365" y1="225" x2="420" y2="225" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
 <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#3d7a68"/></marker></defs>
 <line x1="560" y1="225" x2="615" y2="225" stroke="#3d7a68" stroke-width="2.5" marker-end="url(#a)"/>
-<text x="225" y="320" font-size="14" fill="#b7791f" font-weight="600">穿透→布隆/空值 · 击穿→互斥/逻辑过期 · 雪崩→随机 TTL</text>
+<text x="225" y="320" font-size="14" fill="#b7791f" font-weight="600">穿透→布隆/空值 · 击穿→互斥/逻辑过期 · 雪崩→错峰过期+集群容灾/限流</text>
 </svg>
