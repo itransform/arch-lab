@@ -352,3 +352,35 @@ describe('#121 第二轮 P1 判分/交卷提交锁与晚回执', () => {
     expect(app).not.toContain('answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] }))');
   });
 });
+
+import { shouldApplyAnswerResult } from '../web/src/todayPlan.js';
+
+describe('#121 判分在途跳题串解析（测试二 7947141705 阻塞）', () => {
+  it('防线一：回执只挂捕获题本身，当前题已变/为空不挂（只写 practiceResults/槽）', () => {
+    // A=591 提交、释放时仍在 A：正常显示 A 解析
+    expect(shouldApplyAnswerResult(591, 591)).toBe(true);
+    // 在途跳到未判分 B=692：A 回执不得挂 B（B 无解析、保持可选答）
+    expect(shouldApplyAnswerResult(591, 692)).toBe(false);
+    expect(shouldApplyAnswerResult(591, null)).toBe(false);
+    expect(shouldApplyAnswerResult(591, undefined)).toBe(false);
+  });
+  it('防线二接线：jumpTo/next/键盘/自动下一题/答题卡/上下题提交中统一禁跳', () => {
+    const app = readFileSync('web/src/App.tsx', 'utf8');
+    const card = readFileSync('web/src/AnswerCard.tsx', 'utf8');
+    // 回执分支核当前题 id 才 setResult，不再同组无条件挂解析
+    expect(app).toContain('shouldApplyAnswerResult(questionId, questionsRef.current[indexRef.current]?.id)');
+    expect(app).not.toContain("if (target === 'current') {\n        setResult(res);");
+    // 函数层守卫：jumpTo（答题卡/上下题/只补未答）与 next（按钮/Enter/空格）
+    expect(app).toContain('if (submitGateFor(username).busy) return; // 判分/交卷在途统一禁跳题');
+    expect(app).toContain('if (submitGateFor(username).busy) return; // 判分/交卷在途禁止跳题（含键盘 Enter/空格）');
+    // 键盘考试 Enter 直跳与 chooseExam 自动下一题定时器同锁
+    expect(app).toContain('else if (!submitGateFor(username).busy && index < questions.length - 1)');
+    expect(app).toContain('setTimeout(() => { if (submitGateFor(username).busy) return;');
+    // 按钮层禁用：答题卡、上下题（两处）、只补未答、练习下一题
+    expect(app).toContain('onJump={jumpTo} jumpDisabled={submitBusy}');
+    expect(card).toContain('disabled={jumpDisabled}');
+    expect(app.match(/disabled=\{submitBusy \|\| index === 0\}/g)).toHaveLength(2);
+    expect(app.match(/disabled=\{submitBusy \|\| index >= questions\.length - 1\}/g)).toHaveLength(2);
+    expect(app).toContain('<button onClick={next} disabled={submitBusy}>下一题（Enter / 空格）</button>');
+  });
+});

@@ -12,7 +12,7 @@ import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 import {
   canRecordPlanEvidence, decideEntry, dueDoneCount, dueStepNote, elapsedMinutes, initialStepStates, localDay,
   answerClientId, parsePlanBudget, planForBudget, quizProgress, RequestGate, shortfallNote,
-  shouldNavigateToPracticeAfterLoad, shouldReplaceDraft, SubmitGate, submitReceiptTarget,
+  shouldApplyAnswerResult, shouldNavigateToPracticeAfterLoad, shouldReplaceDraft, SubmitGate, submitReceiptTarget,
   summarizePlan, transitionStep,
   type EntryAction, type PlanBudget, type PlanStepKey, type StepEvent, type StepStates, type StepStatus,
   type SubmitIdentity,
@@ -881,7 +881,11 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
       const target = submitReceiptTarget(captured.identity,
         mountedRef.current ? currentSubmitIdentity() : null);
       if (target === 'current') {
-        setResult(res);
+        // 防线一：同组回执还要核当前题 id，当前题已变只写 practiceResults/槽，
+        // 不把 A 题解析挂到未判分 B 题（落账与计分照常，跳回 A 按记录显示）。
+        if (shouldApplyAnswerResult(questionId, questionsRef.current[indexRef.current]?.id)) {
+          setResult(res);
+        }
         const nextResults = { ...practiceResultsRef.current, [questionId]: res };
         setPracticeResults(nextResults); practiceResultsRef.current = nextResults;
         const p = syncQuizStep(questionsRef.current, answersRef.current,
@@ -912,6 +916,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     writeCapturedReceipt, refreshOverview, syncQuizStep, persistSlot]);
 
   const next = useCallback(() => {
+    if (submitGateFor(username).busy) return; // 判分/交卷在途禁止跳题（含键盘 Enter/空格）
     const unfinishedIdx = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
     const wrap = unfinishedIdx >= 0 ? unfinishedIdx : questions.findIndex((q) => !practiceResults[q.id]);
     const target = wrap >= 0 ? wrap : index + 1;
@@ -919,7 +924,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     setResult(practiceResults[questions[target]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
     if (target < questions.length) persistSlot({ index: target });
-  }, [index, practiceResults, practiceSelected, questions, persistSlot]);
+  }, [index, practiceResults, practiceSelected, questions, persistSlot, username]);
   const aiExplain = async () => {
     if (!question) return;
     setAiBusy(true);
@@ -960,7 +965,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
         } else if (e.key === 'Enter') {
           e.preventDefault();
           if (batch) next();
-          else if (index < questions.length - 1) setIndex(index + 1);
+          else if (!submitGateFor(username).busy && index < questions.length - 1) { setIndex(index + 1); indexRef.current = index + 1; }
         }
         return;
       }
@@ -994,7 +999,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
     const nextIndex = Math.min(index + 1, questions.length - 1);
     syncQuizStep(questions, nextAnswers, Object.keys(practiceResults).map(Number), false);
     persistSlot({ answers: nextAnswers, index: nextIndex });
-    if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); indexRef.current = index + 1; setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
+    if (index < questions.length - 1) setTimeout(() => { if (submitGateFor(username).busy) return; setIndex(index + 1); indexRef.current = index + 1; setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
   const submitBatch = async () => {
     if (batchRef.current) return; // 已交卷不重复提交
@@ -1055,6 +1060,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
   };
 
   const jumpTo = (i: number) => {
+    if (submitGateFor(username).busy) return; // 判分/交卷在途统一禁跳题
     setIndex(i); indexRef.current = i;
     setAiText(''); setAiMock(false); setFlagOpen(false);
     if (quizMode === 'exam') {
@@ -1335,8 +1341,8 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
           </div>
           {quizMode === 'exam' && !batch ? (
             <div className="toolbar">
-              <button className="ghost" disabled={index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
-              <button className="ghost" disabled={index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
+              <button className="ghost" disabled={submitBusy || index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
+              <button className="ghost" disabled={submitBusy || index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
               <span className="muted">交卷前不显示对错，可翻回改答案；AI 解析交卷后可用。</span>
             </div>
           ) : quizMode === 'exam' && batch ? (
@@ -1347,12 +1353,12 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                 ? <><p>{r.correct ? '答对了。' : (answers[question.id]?.length ?? 0) === 0 ? `本题未答，正确答案 ${r.answer.join('、')}。` : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} />{!r.correct && <ErrorCategoryPicker questionId={question.id} />}</>
                 : <p>本题未答，解析暂未返回，请点题号重试或再来一组。</p>; })()}
               <div className="toolbar">
-                <button className="ghost" disabled={index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
-                <button className="ghost" disabled={index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
+                <button className="ghost" disabled={submitBusy || index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
+                <button className="ghost" disabled={submitBusy || index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>{aiBusy ? '思考中…' : 'AI 解析'}</button>
                 <button disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>再来一组</button>
                 {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
-                  <button className="ghost" onClick={() => jumpTo(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
+                  <button className="ghost" disabled={submitBusy} onClick={() => jumpTo(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
                 )}
                 {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
                   <span className="muted">未答题已随交卷揭示解析{plan ? '，计划步未计完成，可跳过本步或换组重做' : ''}。</span>
@@ -1378,7 +1384,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
                     AI 错因标签
                   </button>
                 )}
-                <button onClick={next}>下一题（Enter / 空格）</button>
+                <button onClick={next} disabled={submitBusy}>下一题（Enter / 空格）</button>
               </div>
               {aiText && (
                 <div className={aiMock ? 'ai-mock' : undefined}>
@@ -1416,7 +1422,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
               )}
           </aside>
         )}
-        <AnswerCard items={cardItems} current={index} onJump={jumpTo}
+        <AnswerCard items={cardItems} current={index} onJump={jumpTo} jumpDisabled={submitBusy}
           extra={batch ? <p className="muted"><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total}</p> : undefined}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
           submitDisabled={submitBusy}

@@ -412,6 +412,19 @@ export function submitReceiptTarget(
   return current && sameSubmitIdentity(captured, current) ? 'current' : 'captured-only';
 }
 
+/**
+ * 逐题回执能否挂到当前界面：同组还不够，当前题必须仍是提交时捕获的那一题。
+ * 在途期间当前题已变（跳题/自动下一题等任何路径）时回执只写 practiceResults
+ * 与槽、落账照常，绝不把 A 题解析/禁选挂到未判分 B 题；跳回 A 时按
+ * practiceResults 正常显示。
+ */
+export function shouldApplyAnswerResult(
+  capturedQuestionId: number,
+  currentQuestionId: number | null | undefined,
+): boolean {
+  return currentQuestionId != null && currentQuestionId === capturedQuestionId;
+}
+
 /** 逐题判分幂等键：同组同题确定性生成，连点/失败重试只落账一次（服务端幂等）。 */
 export function answerClientId(groupClientId: string, questionId: number): string {
   return `${groupClientId}:answer:${questionId}`;

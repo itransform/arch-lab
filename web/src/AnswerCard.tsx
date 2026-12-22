@@ -13,10 +13,12 @@ const STATE_LABEL: Record<AnswerState, string> = {
 };
 
 /** 答题卡：题号网格四态双编码（颜色+符号）、计数、进度条、图例、交卷。PC 刷题/模拟考共用，App 二期可复用口径。 */
-export function AnswerCard({ items, current, onJump, onSubmit, submitLabel, submitDisabled, extra }: {
+export function AnswerCard({ items, current, onJump, jumpDisabled, onSubmit, submitLabel, submitDisabled, extra }: {
   items: AnswerCardItem[];
   current: number;
   onJump: (index: number) => void;
+  /** 判分/交卷在途时禁止跳题（与 onJump 守卫叠加，按钮层先禁用）。 */
+  jumpDisabled?: boolean;
   onSubmit?: () => void;
   submitLabel?: string;
   submitDisabled?: boolean;
@@ -46,6 +48,7 @@ export function AnswerCard({ items, current, onJump, onSubmit, submitLabel, subm
             className={`answer-cell ${item.state}${i === current ? ' current' : ''}`}
             aria-label={`第 ${i + 1} 题，${STATE_LABEL[item.state]}${item.bookmarked ? '，已收藏' : ''}`}
             aria-current={i === current ? 'true' : undefined}
+            disabled={jumpDisabled}
             onClick={() => onJump(i)}
           >
             {i + 1}
