@@ -501,6 +501,55 @@ describe('#126 新阻塞 AST 白名单（注释/顺序/分隔/getter 假绿）',
     expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
   });
 
+  // 已登记号缺席的根治判定不看注释文本形态：分行注释、拆成多个
+  // 注释、直接删除、登记号已被 main 占用都报 unfulfilled，不假绿。
+  const registered3 = {
+    reservations: [{
+      version: 3, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+    }],
+  };
+
+  it('新迁移 v3 分行注释且已登记被拒绝（注释文本正则抓不到的形态）', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},${entry(2, 'm2', 'SELECT 2;')},\n// {version:\n// 3,name:'m3',sql:\`SELECT 3;\`}\n];`;
+    const result = check(head, registered3);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code))
+      .toContain('migration-reservation-unfulfilled');
+  });
+
+  it('新迁移 v3 拆成多个注释且已登记被拒绝', () => {
+    const head = `export const MIGRATIONS=[${entry(1, 'm1', 'SELECT 1;')},${entry(2, 'm2', 'SELECT 2;')},/*version:*/ /*3*/];`;
+    const result = check(head, registered3);
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code))
+      .toContain('migration-reservation-unfulfilled');
+  });
+
+  it('已登记 v3 条目被删除（清单与 main 一致）仍被拒绝，不按非迁移放行', () => {
+    const result = check(base2, registered3);
+    expect(result.ok).toBe(false);
+    const f = result.failures.find((x: any) => x.code === 'migration-reservation-unfulfilled');
+    expect(f?.responsible).toBe('主控');
+    expect(f?.message).toContain('v3');
+  });
+
+  it('登记号已被最新 main 占用且本分支无新条目被拒绝；他人登记不阻塞非迁移', () => {
+    const occupied = check(base2, {
+      reservations: [{
+        version: 2, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+      }],
+    });
+    expect(occupied.ok).toBe(false);
+    expect(occupied.failures.map((f: any) => f.code))
+      .toContain('migration-reservation-unfulfilled');
+    const others = check(base2, {
+      reservations: [{
+        version: 3, owner: '开发一', task: 999, baseMainSha: MAIN_SHA, status: 'reserved',
+      }],
+    });
+    expect(others).toMatchObject({ ok: true, newVersions: [] });
+  });
+
   it('v2 在 v1 前换序报 migration-version-order（真实顺序严格递增）', () => {
     const head = `export const MIGRATIONS=[${entry(2, 'm2', 'SELECT 2;')},${entry(1, 'm1', 'SELECT 1;')}];`;
     const result = check(head);

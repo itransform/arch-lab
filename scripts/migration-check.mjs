@@ -388,7 +388,22 @@ export function checkMigrations({ baseText, headText, registry, owner, task, mai
     }
   }
 
-  // 非迁移 PR：无新版本即通过，不要求登记（CLI 必填参数仍由 CLI 层把关）。
+  // 本任务已登记的号必须真实出现在本分支新迁移中：登记了却缺席
+  // （条目被注释——含分行注释/拆成多个注释等注释文本正则抓不到的
+  // 形态——、被删除、或登记号已被最新 main 占用）一律停止交验，
+  // 不按非迁移变更假绿。此判定只看登记与真实条目的对应关系，
+  // 不依赖注释文本形态。其他任务的登记不阻塞本任务的非迁移变更。
+  if (task) {
+    for (const r of reservedBy.values()) {
+      if (r.task === task && !newVersions.includes(r.version)) {
+        fail('migration-reservation-unfulfilled', '主控',
+          `迁移 v${r.version} 已为本任务 #${task}（owner「${r.owner}」）登记，但本分支真实迁移清单中没有该新版本（条目被注释/删除，或登记号已被最新 main 最大号 v${baseMax} 占用）；恢复真实条目，或先并入最新 main 顺延新号并由主控重新登记，停止交验`);
+      }
+    }
+  }
+
+  // 非迁移 PR：无新版本且本任务无未兑现登记即通过，不要求登记
+  // （CLI 必填参数仍由 CLI 层把关）。
   for (const v of newVersions) {
     const r = reservedBy.get(v);
     if (!r) {
