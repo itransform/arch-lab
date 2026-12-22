@@ -580,3 +580,160 @@ describe('#102 内嵌图片文本扫描（独立测试 P2）', () => {
     expect(preview.counts.pendingNew).toBe(1);
   });
 });
+
+describe('#102 第二轮退回：综合题共享材料保留', () => {
+  const sharedMaterial =
+    '合成共享材料：某系统每日新增日志 50GB，保留 30 天，峰值写入为平时的 3 倍。';
+  const sharedRec = (extra: object = {}) => ({
+    sourceId: 'shared-50gb', qualification: QUAL, subject: 'comprehensive',
+    examYear: 2026, examSession: 'spring', questionNo: 301,
+    material: sharedMaterial, expectedSubQuestions: 2,
+    subQuestionsMd: [
+      {
+        stem: '子问一：30 天日志总量约为多少？',
+        options: ['150GB', '1500GB', '500GB', '50GB'], answer: 'B',
+        analysis: '解析一：50GB × 30 = 1500GB。',
+      },
+      {
+        stem: '子问二：峰值写入时优先保障什么？',
+        options: ['写入吞吐', '报表美观', '字体大小', '菜单层级'], answer: 'A',
+        analysis: '解析二：峰值 3 倍先保障写入吞吐。',
+      },
+    ],
+    ...extra,
+  });
+
+  it('material 含 50GB 的两子问回读完整材料+各自问题，答案解析绑定，重复导入新增 0', () => {
+    const { db, admin, approvedBefore } = setup();
+    const parsed = parseOfflineSource([sharedRec()]);
+    const report = applyOfflineImport(db, admin.id, parsed);
+    expect(report.insertedQuestions).toBe(2);
+    expect(report.counts.pendingNew).toBe(2);
+    expect(report.counts.playableNew).toBe(0);
+    const rows = db.prepare(
+      `SELECT content_key, stem, answer_json, explanation, review_status
+       FROM questions WHERE content_key LIKE 'offline-comprehensive-%-301-%'
+       ORDER BY content_key`,
+    ).all() as { content_key: string; stem: string; answer_json: string; explanation: string; review_status: string }[];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].stem).toBe(
+      `【共享材料】\n${sharedMaterial}\n\n【问题】\n子问一：30 天日志总量约为多少？`,
+    );
+    expect(rows[1].stem).toBe(
+      `【共享材料】\n${sharedMaterial}\n\n【问题】\n子问二：峰值写入时优先保障什么？`,
+    );
+    expect(rows.every((r) => r.stem.includes('50GB') && r.review_status === 'pending')).toBe(true);
+    expect(JSON.parse(rows[0].answer_json)).toEqual(['B']);
+    expect(rows[0].explanation).toContain('解析一');
+    expect(JSON.parse(rows[1].answer_json)).toEqual(['A']);
+    expect(rows[1].explanation).toContain('解析二');
+    const again = applyOfflineImport(db, admin.id, parsed);
+    expect(again.insertedQuestions).toBe(0);
+    expect(again.counts.duplicates).toBe(2);
+    const approvedAfter = (db.prepare(
+      "SELECT COUNT(*) AS n FROM questions WHERE review_status='approved' AND retired=0",
+    ).get() as { n: number }).n;
+    expect(approvedAfter).toBe(approvedBefore);
+  });
+
+  it('material===stem 不重复拼接；material 为空只留子问；别名入口同样保留', () => {
+    const { db, admin } = setup();
+    const sameText = '合成同文题干：材料与子问完全相同。';
+    const report = applyOfflineImport(db, admin.id, parseOfflineSource([
+      {
+        sourceId: 'shared-same', qualification: QUAL, subject: 'comprehensive',
+        examYear: 2026, examSession: 'spring', questionNo: 302,
+        material: sameText, expectedSubQuestions: 1,
+        subQuestionsMd: [{ stem: sameText, options: ['甲', '乙', '丙', '丁'], answer: 'A', analysis: '同文解析' }],
+      },
+      {
+        sourceId: 'shared-empty', qualification: QUAL, subject: 'comprehensive',
+        examYear: 2026, examSession: 'spring', questionNo: 303,
+        material: '', expectedSubQuestions: 1,
+        subQuestionsMd: [{ stem: '无材料子问', options: ['甲', '乙', '丙', '丁'], answer: 'C', analysis: '无材料解析' }],
+      },
+      {
+        sourceId: 'shared-alias', qualification: QUAL, subject: 'comprehensive',
+        examYear: 2026, examSession: 'spring', questionNo: 304,
+        promptMd: '合成别名材料：容量 50GB。', expectedSubQuestions: 1,
+        subQuestionsMd: [{ stem: '别名子问', options: ['甲', '乙', '丙', '丁'], answer: 'D', analysis: '别名解析' }],
+      },
+    ]));
+    expect(report.insertedQuestions).toBe(3);
+    const stems = (db.prepare(
+      `SELECT stem FROM questions WHERE content_key LIKE 'offline-comprehensive-%-30%-1'
+       ORDER BY content_key`,
+    ).all() as { stem: string }[]).map((r) => r.stem);
+    expect(stems[0]).toBe(sameText);
+    expect(stems[1]).toBe('无材料子问');
+    expect(stems[2]).toBe('【共享材料】\n合成别名材料：容量 50GB。\n\n【问题】\n别名子问');
+  });
+
+  it('material 别名链空/空白/非字符串不遮蔽后续非空别名，材料落库不丢失', () => {
+    const sub = [{ stem: '遮蔽回归子问', options: ['甲', '乙', '丙', '丁'], answer: 'A', analysis: '遮蔽回归解析' }];
+    const rec = (no: number, extra: object) => ({
+      sourceId: `alias-shadow-${no}`, qualification: QUAL, subject: 'comprehensive',
+      examYear: 2026, examSession: 'spring', questionNo: no,
+      expectedSubQuestions: 1, subQuestionsMd: sub, ...extra,
+    });
+    const parsed = parseOfflineSource([
+      rec(311, { material: '', scenario: '空串遮蔽后材料甲' }),
+      rec(312, { material: '   ', scenario: '', promptMd: '空白遮蔽后材料乙' }),
+      rec(313, { material: 123, scenario: { text: '对象不是材料' }, prompt: '非字符串遮蔽后材料丙' }),
+      rec(314, { material: false, scenario: [], promptMd: ' \t ', prompt: 0, stem: '多重遮蔽后材料丁' }),
+      rec(315, { material: '', scenario: null, promptMd: '  ', prompt: undefined, stem: 42, title: '末位别名材料戊' }),
+      rec(316, { material: '  首选材料己  ', scenario: '次选材料不应覆盖' }),
+      rec(317, { material: '', scenario: '  ', promptMd: 7, prompt: false, stem: [], title: '   ' }),
+    ]);
+    expect(parsed.materials.map((m) => m.material)).toEqual([
+      '空串遮蔽后材料甲',
+      '空白遮蔽后材料乙',
+      '非字符串遮蔽后材料丙',
+      '多重遮蔽后材料丁',
+      '末位别名材料戊',
+      '首选材料己',
+      '',
+    ]);
+    const { db, admin } = setup();
+    const report = applyOfflineImport(db, admin.id, parseOfflineSource([
+      rec(318, { material: '   ', scenario: 99, promptMd: '落库共享材料：容量 50GB。' }),
+    ]));
+    expect(report.insertedQuestions).toBe(1);
+    const row = db.prepare(
+      "SELECT stem, review_status FROM questions WHERE content_key LIKE 'offline-comprehensive-%-318-1'",
+    ).get() as { stem: string; review_status: string };
+    expect(row.stem).toBe('【共享材料】\n落库共享材料：容量 50GB。\n\n【问题】\n遮蔽回归子问');
+    expect(row.review_status).toBe('pending');
+  });
+
+  it('材料变更同 key 冲突不覆盖；同子问不同材料不误判重复；材料含图仍只预览', () => {
+    const { db, admin } = setup();
+    expect(applyOfflineImport(db, admin.id, parseOfflineSource([sharedRec()])).insertedQuestions).toBe(2);
+    const changed = previewOfflineImport(db, parseOfflineSource([
+      sharedRec({ material: '合成共享材料：某系统每日新增日志 80GB，保留 30 天。' }),
+    ]));
+    expect(changed.counts.conflicts).toBe(2);
+    expect(changed.counts.duplicates).toBe(0);
+    expect(changed.counts.pendingNew).toBe(0);
+    const otherMaterial = previewOfflineImport(db, parseOfflineSource([
+      sharedRec({ sourceId: 'shared-other', questionNo: 305, material: '另一份合成材料：容量 50GB。' }),
+    ]));
+    expect(otherMaterial.counts.pendingNew).toBe(2);
+    expect(otherMaterial.counts.duplicates).toBe(0);
+    const withImage = parseOfflineSource([
+      sharedRec({
+        sourceId: 'shared-image', questionNo: 306,
+        material: `${sharedMaterial} ![图](https://example.invalid/shared-50gb.png)`,
+      }),
+    ]);
+    const imagePreview = previewOfflineImport(db, withImage);
+    expect(imagePreview.counts.incomplete).toBe(2);
+    expect(imagePreview.counts.pendingNew).toBe(0);
+    expect(applyOfflineImport(db, admin.id, withImage).insertedQuestions).toBe(0);
+    const row = db.prepare(
+      "SELECT stem FROM questions WHERE content_key LIKE 'offline-comprehensive-%-301-1'",
+    ).get() as { stem: string };
+    expect(row.stem).toContain('50GB');
+    expect(row.stem).not.toContain('80GB');
+  });
+});

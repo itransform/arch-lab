@@ -110,6 +110,14 @@ const OTHER_QUALIFICATION = /系统分析师|系统规划|网络规划|信息系
 function asText(v: unknown): string {
   return typeof v === 'string' ? v.trim() : '';
 }
+/** 别名链取第一个非空文本：空/空白/非字符串不遮蔽后续非空别名。 */
+function firstText(...values: unknown[]): string {
+  for (const v of values) {
+    const t = asText(v);
+    if (t) return t;
+  }
+  return '';
+}
 function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
@@ -247,7 +255,7 @@ function parseMaterial(v: unknown): OfflineMaterial {
     : Array.isArray(r.subQuestionsMd)
       ? r.subQuestionsMd
       : null;
-  const material = asText(r.material ?? r.scenario ?? r.promptMd ?? r.prompt ?? r.stem ?? r.title);
+  const material = firstText(r.material, r.scenario, r.promptMd, r.prompt, r.stem, r.title);
   // 逐子问展开：历史脚本只读 subQuestionsMd[0]，此处全部保留；
   // 无子问数组时，材料本身作为唯一子问（综合单题形态）。
   const subQuestions = subsRaw
@@ -714,7 +722,20 @@ function classify(
     }
     // comprehensive：逐子问分类（反例 3：5 子问逐问保留）
     m.subQuestions.forEach((sub, i) => {
-      const stem = sub.stem;
+      const subStem = sub.stem;
+      // 共享材料保留（#102 第二轮退回）：material 非空且与子问不同时，
+      // 按明确分隔把材料原文拼进每个子问的 pending 题干，子问脱离
+      // 材料组单独审核/作答时仍完整；material===stem（单题形态或
+      // 同文）不重复拼接；material 为空只留子问。材料别名入口
+      // （material/scenario/promptMd/prompt/stem/title）已在
+      // parseMaterial 统一归入 m.material，此处一并覆盖。案例材料
+      // 走 case_materials.scenario_md、论文只预览，均不在此拼接。
+      // 有效题干同时用于校验、指纹/重复冲突判定与落库：材料变更
+      // 同 key 判冲突不覆盖，同子问不同材料不误判重复。
+      const hasSharedMaterial = Boolean(m.material && subStem && m.material !== subStem);
+      const stem = hasSharedMaterial
+        ? `【共享材料】\n${m.material}\n\n【问题】\n${subStem}`
+        : subStem;
       // 缺图不能入库：所需图（或外部图引用）未随合规材料落库即 incomplete。
       // 只有已落库的站内图引用可随题保存；外部 https 引用保留在诊断里，
       // 不复制未授权图片，也不把图悄悄丢掉后当完整题入库。
@@ -723,15 +744,17 @@ function classify(
       const imageProblem =
         (imageRequired && !(imageRef && LOCAL_IMAGE_REF.test(imageRef))) ||
         (!imageRequired && imageRef != null && !LOCAL_IMAGE_REF.test(imageRef));
-      // 文本内嵌图与 imageRef 口径并列：共享材料内嵌图约束每个子问，
-      // 题干/选项/解析内嵌图只拦该子问；单题形态 material 与 stem
-      // 同文不重复扫。纯文字「如图所示」无标记不拦。
+      // 文本内嵌图与 imageRef 口径并列：共享材料内嵌图约束每个子问
+      // （含图仍只预览，不因材料拼入题干而落库），子问题干/选项/
+      // 解析内嵌图只拦该子问；单题形态 material 与子问同文不重复
+      // 扫；拼接后的有效题干不再整段扫，避免材料内嵌图重复诊断。
+      // 纯文字「如图所示」无标记不拦。
       const embedded = embeddedImageProblems(
         [
-          ...(m.material && m.material !== stem
+          ...(m.material && m.material !== subStem
             ? [['共享材料', m.material] as [string, string]]
             : []),
-          ['题干', stem] as [string, string],
+          ['题干', subStem] as [string, string],
           ...sub.options.map(
             (o, oi): [string, string] => [`选项${'ABCDEFGH'[oi] ?? oi + 1}`, o],
           ),
@@ -766,10 +789,10 @@ function classify(
         subject: 'comprehensive',
       });
       const emptyOption = sub.options.some((o) => !o.trim());
-      if (!valid.ok || emptyOption || !stem) {
+      if (!valid.ok || emptyOption || !subStem) {
         push(m, i, 'incomplete',
           emptyOption ? '选项缺失或为空（含字母不连续），只预览'
-            : !stem ? '子问题干缺失，只预览'
+            : !subStem ? '子问题干缺失，只预览（共享材料不代替子问）'
             : `残缺：${valid.ok ? '' : valid.reason}，只预览`, stem || m.material);
         return;
       }
@@ -814,6 +837,7 @@ function classify(
       counts.pendingNew += 1;
       push(m, i, 'new',
         '新增进待审区（pending，不组卷不预测）；资格来源未核实，待审核确认，不视为已完整' +
+          (hasSharedMaterial ? '；共享材料已按【共享材料】/【问题】分隔保留于题干' : '') +
           (m.expectedSubQuestions == null && m.subQuestions.length > 1
             ? '；expectedSubQuestions 未提供，子问总数未核实'
             : ''),
