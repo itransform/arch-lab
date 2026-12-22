@@ -40,7 +40,7 @@ function checkIntegrity(db: Database.Database): void {
   if (integrity !== 'ok') throw new Error(`完整性检查失败：${integrity}`);
 }
 
-type Column = { name: string; type: string; notnull: number; pk: number };
+type Column = { name: string; type: string; notnull: number; pk: number; dflt_value: string | null };
 type ForeignKey = { id: number; seq: number; table: string; from: string; to: string | null; on_update: string; on_delete: string; match: string };
 
 /** 不依赖内部 FK id 顺序；多列关系按 seq 分组比较。 */
@@ -54,6 +54,38 @@ function foreignKeys(db: Database.Database, table: string): string[] {
   return [...groups.values()].map(group => JSON.stringify(group
     .sort((a,b) => a.seq - b.seq)
     .map(({ table, from, to, on_update, on_delete, match }) => [table, from, to, on_update, on_delete, match])));
+}
+
+type IndexList = { name: string; unique: number; origin: string; partial: number };
+type IndexColumn = { seqno: number; name: string | null; desc: number; coll: string | null; key: number };
+
+/**
+ * 检查迁移声明的索引（含 UNIQUE/部分索引），不要求候选库没有额外索引。
+ * UPSERT 的冲突目标依赖实际唯一索引，单看列名与 integrity_check 不足。
+ */
+function indexShape(db: Database.Database, index: IndexList): string {
+  const cols = (db.pragma(`index_xinfo(${JSON.stringify(index.name)})`) as IndexColumn[])
+    .filter(col => col.key)
+    .sort((a,b) => a.seqno - b.seqno)
+    .map(({ name, desc, coll }) => [name, desc, coll]);
+  // 部分索引的谓词不同，即使索引列相同也可能不满足应用 UPSERT。
+  // 已发布迁移生成的条件是基准；保留大小写/字面值，不做不安全的 SQL 语义推断。
+  const sql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND name=?")
+    .get(index.name) as {sql: string | null} | undefined)?.sql;
+  const predicate = index.partial ? sql?.match(/\bWHERE\b([\s\S]+)$/i)?.[1]?.trim() ?? null : null;
+  return JSON.stringify([index.unique, index.origin, index.partial, cols, predicate]);
+}
+
+function checkIndexes(expected: Database.Database, actual: Database.Database, table: string): void {
+  const pragma = `index_list(${JSON.stringify(table)})`;
+  const indexes = actual.pragma(pragma) as IndexList[];
+  for (const required of expected.pragma(pragma) as IndexList[]) {
+    const shape = indexShape(expected, required);
+    // 显式索引必须具同名同结构；SQLite 自动生成的约束索引按实际形状匹配。
+    const compatible = indexes.some(index =>
+      (required.origin !== 'c' || index.name === required.name) && indexShape(actual, index) === shape);
+    if (!compatible) throw new Error(`缺少或不兼容必需索引 ${table}.${required.name}`);
+  }
 }
 
 function checkSchema(db: Database.Database): void {
@@ -74,11 +106,15 @@ function checkSchema(db: Database.Database): void {
         if (got.type.toUpperCase() !== col.type.toUpperCase() || got.pk !== col.pk || (col.notnull && !got.notnull)) {
           throw new Error(`字段结构不兼容 ${table}.${col.name}`);
         }
+        if (col.dflt_value !== null && got.dflt_value !== col.dflt_value) {
+          throw new Error(`字段默认值不兼容 ${table}.${col.name}`);
+        }
       }
       const actualFks = new Set(foreignKeys(db, table));
       for (const fk of foreignKeys(expected, table)) {
         if (!actualFks.has(fk)) throw new Error(`缺少必需外键关系 ${table}`);
       }
+      checkIndexes(expected, db, table);
     }
     const violations = db.pragma('foreign_key_check') as {table: string}[];
     if (violations.length) {

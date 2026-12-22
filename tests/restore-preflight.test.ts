@@ -87,6 +87,48 @@ describe('备份恢复前置校验', () => {
     db.close();
     assertRejected(/外键关系.*attempts/);
   });
+  it('缺少 content_key 唯一索引：拒绝防止恢复后种子 UPSERT 失败', () => {
+    corrupt('DROP INDEX idx_questions_content_key');
+    // 独立控制：应用实际 UPSERT 依赖这个唯一性的部分索引。
+    const db = new Database(candidate, {readonly:true});
+    expect(() => db.prepare("INSERT INTO questions(stem,content_key) VALUES ('synthetic','probe') ON CONFLICT(content_key) WHERE content_key IS NOT NULL DO UPDATE SET stem=excluded.stem")).toThrow(/ON CONFLICT/);
+    db.close();
+    assertRejected(/索引.*idx_questions_content_key/);
+  });
+  it('同名索引的唯一性或部分索引条件被削弱时拒绝', () => {
+    corrupt("DROP INDEX idx_questions_content_key; CREATE INDEX idx_questions_content_key ON questions(content_key) WHERE content_key IS NOT NULL");
+    assertRejected(/索引.*idx_questions_content_key/);
+  });
+  it('同名唯一索引但部分谓词不同也拒绝', () => {
+    corrupt("DROP INDEX idx_questions_content_key; CREATE UNIQUE INDEX idx_questions_content_key ON questions(content_key) WHERE content_key <> ''");
+    assertRejected(/索引.*idx_questions_content_key/);
+  });
+  it('查询所需普通索引被移除时拒绝', () => {
+    corrupt('DROP INDEX idx_attempts_user_time');
+    assertRejected(/索引.*idx_attempts_user_time/);
+  });
+  it('必需字段的默认值缺失，避免后续正常写入失败', () => {
+    const db = new Database(candidate);
+    db.pragma('foreign_keys = OFF');
+    const {sql} = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='attempts'").get() as {sql:string};
+    const changed = sql.replace(/(correct\s+INTEGER\s+NOT NULL)\s+DEFAULT 0/, '$1');
+    expect(changed).not.toBe(sql);
+    db.exec('ALTER TABLE attempts RENAME TO attempts_old');
+    db.exec(changed);
+    db.exec('INSERT INTO attempts SELECT * FROM attempts_old; DROP TABLE attempts_old');
+    db.close();
+    assertRejected(/字段默认值.*attempts.correct/);
+  });
+  it('合法额外表和列不误拒，恢复保留来源', () => {
+    corrupt("CREATE TABLE extra_metadata (note TEXT); ALTER TABLE attempts ADD COLUMN extra_note TEXT");
+    const source = digest(candidate);
+    expect(validateBackupFile(candidate)).toEqual({ok:true});
+    restoreDatabase(candidate,target);
+    expect(digest(candidate)).toBe(source);
+    const db = openDatabase(target);
+    expect(db.pragma('table_info(attempts)')).toEqual(expect.arrayContaining([expect.objectContaining({name:'extra_note'})]));
+    db.close();
+  });
   it('拒绝未知未来版本，不降级也不改源', () => {
     corrupt("INSERT INTO schema_migrations(version,name) VALUES (99999,'future')");
     assertRejected(/迁移版本/);
@@ -106,6 +148,21 @@ describe('备份恢复前置校验', () => {
     const second = restoreDatabase(candidate, target);
     expect(second.previousBackup).not.toBe(first.previousBackup);
     expect(digest(candidate)).toBe(source);
+  });
+  it.each([1, 16])('真实旧版 v%i（v16 特殊形态）保留记录并恢复', (version) => {
+    const old = legacy(version);
+    old.prepare("INSERT INTO questions(stem) VALUES ('synthetic legacy question')").run();
+    old.prepare("INSERT INTO attempts(user_id,question_id,selected_json,correct) VALUES (1,1,'[]',0)").run();
+    if (version === 16) old.exec('ALTER TABLE questions DROP COLUMN retired');
+    old.close();
+    const source = digest(candidate);
+    expect(validateBackupFile(candidate)).toEqual({ok:true});
+    restoreDatabase(candidate,target);
+    expect(digest(candidate)).toBe(source);
+    const db = openDatabase(target);
+    expect(db.prepare('SELECT count(*) AS n FROM attempts').get()).toEqual({n:1});
+    expect(db.prepare('SELECT max(version) AS v FROM schema_migrations').get()).toEqual({v:MIGRATIONS.at(-1)!.version});
+    db.close();
   });
   it('旧迁移重建父表导致历史子项减少时拒绝恢复', () => {
     const old = legacy(8);
