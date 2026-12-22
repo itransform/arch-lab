@@ -2,12 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif">
 <rect width="800" height="450" fill="#f6f3ec"/>
 <text x="40" y="52" font-size="27" font-weight="700" fill="#17352c">CAP 与一致性取舍</text>
-<text x="40" y="82" font-size="15" fill="#5b6b63">分区发生时：保一致（CP）还是保可用（AP）</text>
+<text x="40" y="82" font-size="15" fill="#5b6b63">分区时线性一致与可用性取舍，无分区可兼得</text>
 <text x="760" y="430" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
 <polygon points="400,120 220,330 580,330" fill="#dce8df" stroke="#1f5c4d" stroke-width="2"/>
-<text x="400" y="105" font-size="20" font-weight="700" text-anchor="middle" fill="#17352c">C 一致性</text>
+<text x="400" y="105" font-size="20" font-weight="700" text-anchor="middle" fill="#17352c">C 线性一致</text>
 <text x="190" y="360" font-size="20" font-weight="700" text-anchor="middle" fill="#17352c">A 可用性</text>
 <text x="610" y="360" font-size="20" font-weight="700" text-anchor="middle" fill="#17352c">P 分区容忍</text>
 <text x="400" y="255" font-size="16" text-anchor="middle" fill="#5b6b63">分区不可避免</text>
-<text x="60" y="410" font-size="14" fill="#b7791f" font-weight="600">CP 宁可不可用不错 · AP 宁可不一致不停（最终一致）</text>
+<text x="60" y="410" font-size="14" fill="#b7791f" font-weight="600">分区时选边看业务不变量，标签不代替分析</text>
 </svg>
