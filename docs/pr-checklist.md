@@ -36,6 +36,37 @@ harness v2 要求独立测试/产品回执在转 ready 之前就存在于本 PR 
 rebase（`pull_request` 工作流取 PR 分支版本，旧分支天然跑旧检查）；
 无 owner 行的在途旧 PR 不计入同任务查重、不猜其归属。
 
+### 1.1 提交前预检与迁移号分配（#126）
+
+转 ready 前主控必须跑一次提交前预检且通过，预检复用线上同一校验逻辑
+（`scripts/harness-check.mjs` 的 `check`），按正式严格口径判定，打印
+三份真实回执格式（当前 HEAD/任务/角色）、风险识别与逐项失败的责任人
+及修复说明；线上 harness 仍严格，预检通过不替代独立回执与验收，
+作者/主控不得替独立角色补签：
+
+```bash
+node scripts/harness-precheck.mjs --body pr-body.md --head <当前HEAD> \
+  --task <任务号> --pr <PR号> --repo itransform/arch-lab \
+  --changed-files <逗号分隔变更路径> --issue-body issue.md
+# 只看三份回执格式：--templates-only --task <任务号> --head <当前HEAD>
+# 在线回读判定：与 workflow 相同 env 加 --online
+```
+
+数据库迁移号由主控统一分配：分派涉及迁移的任务时，先在
+[migration-reservations.json](migration-reservations.json) 登记唯一
+版本号与 owner/任务/当前 main SHA（`status: reserved`，合并后改
+`merged` 或删除），共享迁移文件（`src/db/migrations.ts`）的分支串行
+合入，禁止擅自改已发布版本或并发抢号。提交前与最新 main 比较：
+
+```bash
+node scripts/migration-check.mjs --base-ref origin/main --head-ref HEAD \
+  --owner <实现者> --task <任务号> --main-sha <最新main SHA>
+```
+
+已发布迁移须保持原样、版本唯一且自 1 连续；同号不同 SQL、缺号或
+登记基线过期（过期冲突基线）即停止交验，先并入最新 main、顺延新号
+并重新登记。非迁移 PR 迁移清单与 main 一致时直接通过、无须登记。
+
 ## 2. 正文与证据要求
 
 - 按模板八个固定二级标题逐字段填写，不删、不改名；不适用写明理由，

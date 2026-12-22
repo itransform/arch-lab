@@ -7,6 +7,10 @@
   独立测试（高风险须测试一+测试二）与产品验收在草稿 PR 评论发表固定结构回执 →
   回填字段 6 permalink，编辑正文触发重跑看警告清零 → 转 ready 严格检查，
   绿后标 ready-for-review 交 Codex 验收。不推空提交；新提交使旧回执失效，须重新回执。
+- 转 ready 前主控必跑提交前预检 node scripts/harness-precheck.mjs（同一校验
+  逻辑、正式严格口径）且通过；涉及数据库迁移先由主控在
+  docs/migration-reservations.json 登记唯一版本号并跑
+  node scripts/migration-check.mjs 与最新 main 比较，细则见 docs/pr-checklist.md §1.1。
 - 字段 6 只接受固定行：无回执时未验理由/影响/补验不能替代，「带问题通过」不算通过。
   harness 绿 ≠ 验收通过 ≠ 合并授权；共享账号下回执只验存在性与一致性，不证明独立执行。
 - Codex 默认做需求/验收/独立复核，不改 Muse 任务的代码；仅当 Codex 自己领取独立任务并任

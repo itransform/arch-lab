@@ -1,0 +1,317 @@
+// ArchLab Copyright (c) 2026 lutao. All rights reserved.
+//
+// #126 提交前预检与迁移号分配回归：以 #125 格式错误原案例（错误首行、
+// 缺方法/未验固定行、错角色、自由文本字段）、#124 漏宣告风险类别与
+// #124/#125 v32 同号冲突原例为独立失败反例；正确格式、唯一新版本与
+// 非迁移 PR 通过；预检与正式 harness 共用 check()，无绕过。
+
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+// @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
+import { check, identifyRisks, receiptTemplates } from '../scripts/harness-check.mjs';
+// @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
+import { formatPrecheck, responsibleFor } from '../scripts/harness-precheck.mjs';
+// @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
+import { checkMigrations } from '../scripts/migration-check.mjs';
+
+const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const MAIN_SHA = '289edd65d1ecc17b0f9357c07c5b5b5c88df0c30';
+const REPO = 'itransform/arch-lab';
+const PR = 999;
+const TASK = 126;
+const permalink = (id: number) => `https://github.com/${REPO}/pull/${PR}#issuecomment-${id}`;
+
+function testComment(role = '测试一', mutate: (lines: string[]) => string[] = (l) => l): string {
+  return mutate([
+    `[${role}回执] 任务:#${TASK}|HEAD=${HEAD}|结论:通过|阻塞问题:0`,
+    '范围:本批全部变更文件与对应单测用例逐项核对',
+    '方法:命令:npm test tests/harness-precheck.test.ts|结果:全部 14 个用例通过',
+    '预期:固定回执齐全时预检与正式检查通过',
+    '实际:送检结果与逐项核对记录完全一致无误',
+    '证据:tests/harness-precheck.test.ts 输出 14/14',
+    '未验证:无',
+    '下一步:产品验收后交 Codex 复核当前版本',
+  ]).join('\n');
+}
+
+function productComment(): string {
+  return [
+    `[产品验收回执] 任务:#${TASK}|HEAD=${HEAD}|结论:通过|阻塞问题:0`,
+    '验收项1:预检复用同一校验并提示责任人|证据:tests/harness-precheck.test.ts 14/14|结果:通过',
+    '未验证:无',
+    '最终结论:通过',
+    '下一步:交 Codex 对当前版本做最终验收',
+  ].join('\n');
+}
+
+function body(field6Extra: string[] = [], risk = '风险等级:高风险|类别:草稿状态'): string {
+  return [
+    '## 1. 关联任务与范围',
+    `任务:#${TASK}|唯一实现者:开发二|现有在途PR:无`,
+    '#126 提交前预检与版本登记脚本，复用现有严格校验并打印回执格式与风险识别；非目标：不改业务代码与题库内容',
+    '## 2. HEAD',
+    `HEAD: ${HEAD}`,
+    '## 3. 差异范围',
+    '7 文件 scripts/harness-precheck.mjs 等，只改流程脚本、登记表与规范文档范围',
+    '## 4. 验收项证据',
+    '预期 错误格式被拦下并精确提示责任人 实际 反例逐项报出失败码 证据 tests/harness-precheck.test.ts 14/14',
+    '## 5. 开发自测',
+    'node 运行 vitest 相关测试文件结果 14/14 通过，本地与 CI 结果分开记录核对',
+    '## 6. 独立测试与未验证',
+    risk,
+    '实现者:开发二',
+    `测试一:结论通过|HEAD=${HEAD}|回执=${permalink(1111111111)}`,
+    `测试二:结论通过|HEAD=${HEAD}|回执=${permalink(2222222222)}`,
+    `产品验收:结论通过|HEAD=${HEAD}|回执=${permalink(3333333333)}`,
+    '阻塞问题:0',
+    '未验证:无',
+    ...field6Extra,
+    '## 7. 回退',
+    'revert 本 PR 即恢复旧流程；无数据与 schema 变更，历史记录保持原样未动',
+    '## 8. 可流转至（下一负责方）',
+    '测试一与产品验收对当前 HEAD 独立验证后交 Codex 复核定版',
+  ].join('\n');
+}
+
+function ctx(comments: Record<number, string>, changedFiles = ['scripts/harness-check.mjs']) {
+  const commentsById: Record<string, any> = {};
+  for (const [id, text] of Object.entries(comments)) {
+    commentsById[id] = {
+      id: Number(id),
+      htmlUrl: permalink(Number(id)),
+      issueUrl: `https://api.github.com/repos/${REPO}/issues/${PR}`,
+      body: text,
+    };
+  }
+  return {
+    headSha: HEAD,
+    draft: false,
+    repo: REPO,
+    prNumber: PR,
+    task: TASK,
+    issue: { number: TASK, state: 'open', body: `任务:#${TASK}|唯一实现者:开发二`, isPullRequest: false },
+    openPulls: [],
+    changedFiles,
+    commentsById,
+    apiFailures: [],
+  };
+}
+
+const goodComments = () => ({
+  1111111111: testComment('测试一'),
+  2222222222: testComment('测试二'),
+  3333333333: productComment(),
+});
+
+function precheck(b: string, c: any) {
+  const result = check(b, c);
+  return { result, report: formatPrecheck({ body: b, ctx: c, result }) };
+}
+
+describe('#126 预检正例与回执模板', () => {
+  it('正确格式同 HEAD 正式检查与预检均通过，打印三份回执/HEAD/链接/风险', () => {
+    const { result, report } = precheck(body(), ctx(goodComments()));
+    expect(result.failures).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.text).toContain(`当前 HEAD: ${HEAD}`);
+    expect(report.text).toContain(`https://github.com/${REPO}/pull/${PR}`);
+    expect(report.text).toContain('草稿状态');
+    for (const role of ['测试一', '测试二', '产品验收']) {
+      expect(report.text).toContain(`[${role}回执] 任务:#${TASK}|HEAD=${HEAD}|结论:通过|阻塞问题:0`);
+    }
+  });
+
+  it('回执模板占位原文送检必失败，作者照抄不能代签', () => {
+    const templates = receiptTemplates({ task: TASK, headSha: HEAD });
+    const comments = goodComments();
+    comments[1111111111] = templates[0].text;
+    const { result } = precheck(body(), ctx(comments));
+    expect(result.ok).toBe(false);
+    expect(result.failures.length).toBeGreaterThan(0);
+  });
+
+  it('templates-only CLI 打印三角色格式且退出码 0', () => {
+    const run = spawnSync('node', [
+      'scripts/harness-precheck.mjs', '--templates-only',
+      '--task', String(TASK), '--head', HEAD,
+    ], { encoding: 'utf8' });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('[测试一回执]');
+    expect(run.stdout).toContain('[测试二回执]');
+    expect(run.stdout).toContain('[产品验收回执]');
+    expect(run.stdout).toContain('作者不得代签');
+  });
+});
+
+describe('#125 格式错误原案例（预检独立失败反例）', () => {
+  it('错误首行：回执首行自由文字报 comment-header-missing，责任人测试一', () => {
+    const comments = goodComments();
+    comments[1111111111] = testComment('测试一', (l) => ['[Muse] 测试一已验证通过，详见下文', ...l.slice(1)]);
+    const { result, report } = precheck(body(), ctx(comments));
+    const f = result.failures.find((x: any) => x.code === 'comment-header-missing');
+    expect(f).toBeTruthy();
+    expect(responsibleFor(f)).toBe('测试一');
+    expect(report.text).toContain('[责任人:测试一] 6. 独立测试与未验证: comment-header-missing');
+  });
+
+  it('缺方法固定行与缺未验固定行逐项报 comment-line-missing', () => {
+    const comments = goodComments();
+    comments[2222222222] = testComment('测试二', (l) =>
+      l.filter((x) => !x.startsWith('方法:') && !x.startsWith('未验证:')));
+    const { result } = precheck(body(), ctx(comments));
+    const missing = result.failures.filter((x: any) => x.code === 'comment-line-missing');
+    expect(missing.length).toBe(2);
+    expect(missing.every((x: any) => responsibleFor(x) === '测试二')).toBe(true);
+  });
+
+  it('错角色：测试一槽位写测试二头报 comment-role-mismatch，实现者头报 receipt-role-author', () => {
+    const wrongSlot = goodComments();
+    wrongSlot[1111111111] = testComment('测试二');
+    expect(check(body(), ctx(wrongSlot)).failures.map((f: any) => f.code))
+      .toContain('comment-role-mismatch');
+
+    const authorSigned = goodComments();
+    authorSigned[1111111111] = testComment('开发二');
+    expect(check(body(), ctx(authorSigned)).failures.map((f: any) => f.code))
+      .toContain('receipt-role-author');
+  });
+
+  it('字段 6 自由文本行报 receipt-format，责任人作者', () => {
+    const { result } = precheck(
+      body(['独立测试已由作者自查完成，无阻塞可直接合并']),
+      ctx(goodComments()),
+    );
+    const f = result.failures.find((x: any) => x.code === 'receipt-format');
+    expect(f).toBeTruthy();
+    expect(responsibleFor(f)).toContain('作者');
+  });
+
+  it('#124 漏宣告类别：题源路径命中题库放行未声明报 risk-category-missing', () => {
+    const b = body([], '风险等级:高风险|类别:恢复/迁移');
+    const c = ctx(goodComments(), ['content/questions.json', 'src/db/migrations.ts']);
+    expect(identifyRisks(b, c.changedFiles).map((r: any) => r.category))
+      .toEqual(expect.arrayContaining(['题库放行', '恢复/迁移']));
+    const { result, report } = precheck(b, c);
+    const f = result.failures.find((x: any) => x.code === 'risk-category-missing');
+    expect(f?.message).toContain('题库放行');
+    expect(report.text).toContain('风险识别: 命中高风险类别');
+  });
+
+  it('预检失败码与正式 harness 完全一致，无绕过通道', () => {
+    const comments = goodComments();
+    comments[1111111111] = '随便写的一段验证说明，没有固定结构';
+    const b = body(['自由补充说明一行']);
+    const formal = check(b, ctx(comments));
+    const { report } = precheck(b, ctx(comments));
+    expect(formal.ok).toBe(false);
+    expect(report.failures.map((f: any) => f.code))
+      .toEqual(formal.failures.map((f: any) => f.code));
+  });
+});
+
+// ---------- 迁移号：#124/#125 v32 冲突原例 ----------
+
+function migrationsText(upTo: number, overrides: Record<number, [string, string]> = {}): string {
+  const entries: string[] = [];
+  for (let v = 1; v <= upTo; v++) {
+    const [name, sql] = overrides[v] ?? [`migration-${v}`, `CREATE TABLE t${v} (id INTEGER);`];
+    entries.push(`  { version: ${v}, name: '${name}', sql: \`${sql}\` },`);
+  }
+  return `export const MIGRATIONS = [\n${entries.join('\n')}\n];\n`;
+}
+
+const V32_PUBLISHED: [string, string] = [
+  'retire-issue114-stopout5-old-keys',
+  "UPDATE questions SET retired = 1 WHERE content_key IN ('variant-304-1');",
+];
+const V32_CONFLICT: [string, string] = [
+  'subject-entry-outline-and-case-self-review',
+  "ALTER TABLE essays ADD COLUMN outline TEXT NOT NULL DEFAULT '';",
+];
+const emptyRegistry = { reservations: [] };
+
+describe('#126 迁移号分配', () => {
+  it('#124/#125 v32 同号不同 SQL 对最新 main 停止交验并提示顺延 v33', () => {
+    const result = checkMigrations({
+      baseText: migrationsText(32, { 32: V32_PUBLISHED }),
+      headText: migrationsText(32, { 32: V32_CONFLICT }),
+      registry: emptyRegistry, owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result.ok).toBe(false);
+    const f = result.failures.find((x: any) => x.code === 'migration-published-changed');
+    expect(f?.responsible).toBe('迁移 owner');
+    expect(f?.message).toContain('顺延到 v33');
+  });
+
+  it('唯一新版本 v33 已登记且基线为最新 main 时通过', () => {
+    const result = checkMigrations({
+      baseText: migrationsText(32, { 32: V32_PUBLISHED }),
+      headText: migrationsText(33, { 32: V32_PUBLISHED, 33: V32_CONFLICT }),
+      registry: {
+        reservations: [{
+          version: 33, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+        }],
+      },
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result).toMatchObject({ ok: true, baseMax: 32, newVersions: [33] });
+  });
+
+  it('非迁移 PR 与 main 一致直接通过、无须登记', () => {
+    const text = migrationsText(33, { 32: V32_PUBLISHED, 33: V32_CONFLICT });
+    const result = checkMigrations({
+      baseText: text, headText: text, registry: emptyRegistry,
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result).toMatchObject({ ok: true, newVersions: [] });
+  });
+
+  it('新号未登记、登记基线过期、重复登记逐项拦下并点名主控', () => {
+    const base = migrationsText(32, { 32: V32_PUBLISHED });
+    const head = migrationsText(33, { 32: V32_PUBLISHED, 33: V32_CONFLICT });
+
+    const unregistered = checkMigrations({
+      baseText: base, headText: head, registry: emptyRegistry,
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(unregistered.failures.map((f: any) => f.code))
+      .toContain('migration-reservation-missing');
+
+    const stale = checkMigrations({
+      baseText: base, headText: head,
+      registry: {
+        reservations: [{
+          version: 33, owner: '开发二', task: TASK,
+          baseMainSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', status: 'reserved',
+        }],
+      },
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    const staleFailure = stale.failures.find((f: any) => f.code === 'migration-stale-baseline');
+    expect(staleFailure?.responsible).toBe('主控');
+
+    const duplicate = checkMigrations({
+      baseText: base, headText: head,
+      registry: {
+        reservations: [
+          { version: 33, owner: '开发一', task: 124, baseMainSha: MAIN_SHA, status: 'reserved' },
+          { version: 33, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved' },
+        ],
+      },
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(duplicate.failures.map((f: any) => f.code))
+      .toContain('migration-reservation-duplicate');
+  });
+
+  it('跳号追加 v34 缺 v33 报版本不连续', () => {
+    const result = checkMigrations({
+      baseText: migrationsText(32, { 32: V32_PUBLISHED }),
+      headText: migrationsText(34, { 32: V32_PUBLISHED })
+        .replace(/.*version: 33.*\n/, ''),
+      registry: emptyRegistry, owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-version-gap');
+  });
+});

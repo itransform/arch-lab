@@ -84,6 +84,14 @@
 - **只适用新 PR**：本检查只适用其合并后新开的 PR，在途 PR 不追溯、
   不为 harness 强制 rebase（旧分支跑旧检查）；无 owner 行的在途旧 PR
   不计入同任务查重、不猜其归属。
+- **提交前预检与迁移号**：转 ready 前主控必跑
+  `node scripts/harness-precheck.mjs`（复用同一校验逻辑、正式严格口径，
+  打印三份回执格式/风险识别/逐项责任人）且通过，作者不得替独立角色
+  补签；迁移号由主控在 `docs/migration-reservations.json` 登记唯一
+  版本与 owner/当前 main SHA，共享迁移文件串行合入，提交前跑
+  `node scripts/migration-check.mjs` 与最新 main 比较，同号不同 SQL
+  或过期冲突基线停止交验。细则见
+  [docs/pr-checklist.md](docs/pr-checklist.md) §1.1。
 - 正式交验 = harness 绿 + 独立测试回执 + 产品验收回执 + Codex 对当前
   HEAD 明确结论 + 合并授权，缺一不可。
 

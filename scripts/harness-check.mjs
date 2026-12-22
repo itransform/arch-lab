@@ -561,6 +561,45 @@ function riskHits(sections, ctx) {
   return hits;
 }
 
+// ---------- 提交前预检复用入口（#126，同一校验逻辑，不另造规则） ----------
+
+// 风险识别：与 check() 内部风险下限共用 riskHits/parseFields，预检只负责
+// 把命中类别与来源提前打印给主控，判定仍以 check() 的失败码为准。
+export function identifyRisks(body, changedFiles) {
+  const hits = riskHits(parseFields(body), { changedFiles });
+  return [...hits.entries()].map(([category, source]) => ({ category, source }));
+}
+
+// 三份真实回执格式（与 checkComment 校验的固定结构同源）：头行填入当前
+// 任务号与 HEAD，证据类字段留尖括号占位，须由对应独立角色填真实结果后
+// 在草稿 PR 评论发表；作者/主控不得替独立角色补签，占位原文送检必失败。
+export function receiptTemplates({ task, headSha }) {
+  const test = (role) => [
+    `[${role}回执] 任务:#${task}|HEAD=${headSha}|结论:通过|阻塞问题:0`,
+    '范围:<本次核对范围，至少 10 有效字符>',
+    '方法:命令:<命令>|结果:<含数字或通过的结果>',
+    '预期:<预期，至少 6 有效字符>',
+    '实际:<实测结果，不得与预期完全相同>',
+    '证据:<URL/路径/命令词/数字之一，至少 6 有效字符>',
+    '未验证:无',
+    '下一步:<下一负责方与动作>',
+  ].join('\n');
+  return [
+    { role: '测试一', text: test('测试一') },
+    { role: '测试二', text: test('测试二') },
+    {
+      role: '产品验收',
+      text: [
+        `[产品验收回执] 任务:#${task}|HEAD=${headSha}|结论:通过|阻塞问题:0`,
+        '验收项1:<验收标准>|证据:<证据>|结果:通过',
+        '未验证:无',
+        '最终结论:通过',
+        '下一步:<下一负责方与动作>',
+      ].join('\n'),
+    },
+  ];
+}
+
 function checkRiskFloor(parsed, sections, ctx, fail) {
   if (!parsed.riskValid || !parsed.level) return;
   if (parsed.level === '纯文档') {
