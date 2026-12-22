@@ -1152,7 +1152,7 @@
       "mnemonic": "先分模型再数周期；周期看最慢，加速有上限。",
       "diagramRef": "instruction-pipeline.svg",
       "diagramCaption": "指令流水线：同步模型周期取最长段，首条占段数个周期",
-      "sourceNote": "自编样板精讲（内容批次第一批扩充），公式为计算机体系结构通用结论，原创表述。 #114联动修订（Codex 7956991122）：区分同步时钟与段延迟求和两模型。"
+      "sourceNote": "自编样板精讲（内容批次第一批扩充），公式为计算机体系结构通用结论，原创表述。 #114联动修订（Codex 7956991122）：区分同步时钟与段延迟求和两模型。段延迟/启动间隔模型参照 MIT OCW 6.004 https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/pages/c7/c7s1/ ；频次未证：examFrequency=3 仅为内部优先级（内部排序权重），无考频统计支撑，非出现次数或概率。"
     },
     {
       "kpSlug": "kp-102",
