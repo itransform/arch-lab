@@ -106,10 +106,10 @@ const GOOD: Record<number, string> = {
   4: '空模板送检 → 预期正式模式失败并逐字段点名，实际 8 字段全失败，证据 tests/harness-check.test.ts 空模板例；旧 SHA 送检 → 预期 sha-mismatch 并打印双值，实际与预期一致。',
   5: '本地 npm test 45 文件 202/202，typecheck 与 build 通过；CI 结果见运行链接，本地与 CI 分开记录。',
   6: [
-    '风险等级:低风险|类别:无',
+    '风险等级:高风险|类别:草稿状态',
     '实现者:开发一',
     `测试一:结论通过|HEAD=${HEAD}|回执=${permalink(ID1)}`,
-    '测试二:不适用|理由:低风险',
+    `测试二:结论通过|HEAD=${HEAD}|回执=${permalink(ID2)}`,
     `产品验收:结论通过|HEAD=${HEAD}|回执=${permalink(ID3)}`,
     '阻塞问题:0',
     '未验证:无',
@@ -136,7 +136,7 @@ const OLD_DEMO_FIELD6 =
   '独立测试为验收方在内存 SQLite 构造可练/停用/待审/存疑/跨用户样本复算（见 #77 验收评论），与开发自测分开；真实用户库存量数字变化未验；PC/App 页面未单独枚举（同源接口）；下一步由验收方对当前 HEAD 定版。';
 
 describe('harness-check 正例（v2 固定回执）', () => {
-  it('完整正文（owner 行 + 低风险回执 + SHA=注入 head）正式模式通过', () => {
+  it('完整正文（owner 行 + 高风险双回执 + SHA=注入 head）正式模式通过', () => {
     const r = run(body());
     expect(r.failures).toEqual([]);
     expect(r.ok).toBe(true);

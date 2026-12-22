@@ -511,6 +511,27 @@ const RISK_RULES = [
   ['并发/异步交互', /并发|竞态|幂等|异步|重复提交|连点|race/i, null],
 ];
 
+// 真实 ArchLab 路径映射（Codex #120 预核查 P1）：正文措辞可避开关键词，
+// 路径下限必须覆盖题源/种子、restore/ops、模考/案例论文大文件与 harness
+// 门禁本身；混合大文件（App/ExamViews）保守多类别，不得靠删关键词降级。
+// 纯样式（web/src/styles.css）与普通文案文件不在此列，低风险正常通过。
+const PATH_RISK_RULES = [
+  // 题源与题库管理：content/*.json 为题目/案例/知识点种子数据
+  ['题库放行', /(^|\/)content\/.*\.json$|(^|\/)src\/domain\/(bank|offline-source)\.ts$|(^|\/)src\/content\/|(^|\/)src\/server\/bank-routes\.ts$|(^|\/)scripts\/import-past-exam\.mjs$|(^|\/)src\/cli\.ts$|(^|\/)web\/src\/AdminViews\.tsx$|seed/i],
+  // 恢复/迁移：ops 含整库恢复校验，种子写入与旧库迁移同属数据面
+  ['恢复/迁移', /(^|\/)src\/domain\/(ops|legacy-migrate)\.ts$|(^|\/)src\/db\/(migrations|database)\.ts$|(^|\/)scripts\/migrate-legacy\.ts$|(^|\/)src\/cli\.ts$|seed/i],
+  // 判分：模考/案例判分与三科预测评分
+  ['判分', /(^|\/)src\/domain\/(exam|prediction|learning|sm2)\.ts$|(^|\/)src\/server\/(exam|learning)-routes\.ts$|(^|\/)web\/src\/simAnswerState\.ts$/i],
+  // 计时：模考计时/自动交卷在 ExamViews 与 exam 域
+  ['计时', /(^|\/)web\/src\/ExamViews\.tsx$|(^|\/)src\/domain\/exam\.ts$|(^|\/)src\/server\/exam-routes\.ts$/i],
+  // 认证：令牌与用户管理
+  ['认证', /(^|\/)src\/domain\/(tokens|users)\.ts$|(^|\/)src\/(cli\.ts|server\/(app|config)\.ts|mcp\/server\.ts)$/i],
+  // 草稿状态：案例/论文草稿（ExamViews/App/subjectPrep）与 harness 草稿门禁本身
+  ['草稿状态', /(^|\/)web\/src\/(App|ExamViews)\.tsx$|(^|\/)web\/src\/(subjectPrep|simAnswerState)\.ts$|(^|\/)scripts\/harness-check\.mjs$|(^|\/)\.github\/workflows\/[^/]+\.yml$|(^|\/)tests\/harness-check(-v2)?\.test\.ts$/i],
+  // 并发/异步交互：晚响应/重复提交守卫所在的混合大文件与请求层
+  ['并发/异步交互', /(^|\/)web\/src\/(App|ExamViews|AiViews)\.tsx$|(^|\/)web\/src\/(api|subjectPrep|simAnswerState)\.ts$|(^|\/)src\/server\/(ai-routes|app)\.ts$|(^|\/)src\/domain\/ai\.ts$|(^|\/)src\/mcp\/server\.ts$/i],
+];
+
 function riskHits(sections, ctx) {
   const hits = new Map(); // category -> source
   for (const n of [1, 3, 4, 5]) {
@@ -524,8 +545,14 @@ function riskHits(sections, ctx) {
   }
   if (Array.isArray(ctx.changedFiles)) {
     for (const path of ctx.changedFiles) {
+      if (/\.(md|txt)$/i.test(String(path))) continue; // 文档路径不触发路径下限
       for (const [category, , pathRe] of RISK_RULES) {
         if (pathRe && !hits.has(category) && pathRe.test(String(path))) {
+          hits.set(category, `路径 ${path}`);
+        }
+      }
+      for (const [category, pathRe] of PATH_RISK_RULES) {
+        if (!hits.has(category) && pathRe.test(String(path))) {
           hits.set(category, `路径 ${path}`);
         }
       }

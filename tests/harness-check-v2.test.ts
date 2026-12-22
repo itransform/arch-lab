@@ -1280,3 +1280,70 @@ describe('E. 不追溯与不增授权', () => {
     expect(codes(draft).sort()).toEqual(codes(ready).sort());
   });
 });
+
+// ---------- F. 真实路径风险下限（Codex #120 预核查 P1 反例） ----------
+// 正文无高风险关键词、声明低风险（只有测试一+产品）时，真实高风险文件
+// 仍须 fail risk-underdeclared，不得靠自然措辞绕过测试二。
+
+describe('F. 真实路径风险下限（防低风险绕过测试二）', () => {
+  it.each([
+    ['content/questions.json', '题库放行'],
+    ['content/cases.json', '题库放行'],
+    ['src/domain/bank.ts', '题库放行'],
+    ['web/src/AdminViews.tsx', '题库放行'],
+    ['src/domain/ops.ts', '恢复/迁移'],
+    ['src/domain/legacy-migrate.ts', '恢复/迁移'],
+    ['src/domain/exam.ts', '判分'],
+    ['src/domain/prediction.ts', '判分'],
+    ['web/src/ExamViews.tsx', '计时'],
+    ['src/domain/tokens.ts', '认证'],
+    ['web/src/App.tsx', '草稿状态'],
+    ['web/src/api.ts', '并发/异步交互'],
+    ['scripts/harness-check.mjs', '草稿状态'],
+    ['.github/workflows/harness.yml', '草稿状态'],
+    ['tests/harness-check-v2.test.ts', '草稿状态'],
+    ['src/db/migrations.ts', '恢复/迁移'],
+    ['src/content/seed.ts', '题库放行'],
+    ['web/src/examTimer.ts', '计时'],
+    ['web/src/simulationDraft.ts', '草稿状态'],
+    ['src/server/bank-routes.ts', '题库放行'],
+    ['src/domain/learning.ts', '判分'],
+    ['content/imports/2026.json', '题库放行'],
+    ['src/cli.ts', '恢复/迁移'],
+    ['src/server/app.ts', '认证'],
+    ['.github/workflows/ci.yml', '草稿状态'],
+  ])('F1 低风险改 %s → risk-underdeclared（%s）', (path, category) => {
+    const r = run(lowBody(), makeCtx({ changedFiles: [path as string] }));
+    expectCodes(r, 'risk-underdeclared');
+    expect(r.failures.find((f: any) => f.code === 'risk-underdeclared').message).toContain(category);
+    expect(r.failures.find((f: any) => f.code === 'risk-underdeclared').message).toContain(path);
+  });
+
+  it('F2 纯样式低风险正常通过（styles.css 不升级）', () => {
+    expectPass(run(lowBody(), makeCtx({ changedFiles: ['web/src/styles.css'] })));
+  });
+
+  it('F2 文档路径不触发路径下限（auth-guide.md 低风险通过）', () => {
+    expectPass(run(lowBody(), makeCtx({ changedFiles: ['docs/auth-guide.md', 'web/src/styles.css'] })));
+  });
+
+  it('F3 ExamViews 高风险类别齐全（计时,草稿状态,并发/异步交互）双测试通过', () => {
+    const body = makeBody({ f6: { risk: '风险等级:高风险|类别:计时,草稿状态,并发/异步交互' } });
+    expectPass(run(body, makeCtx({ changedFiles: ['web/src/ExamViews.tsx'] })));
+  });
+
+  it('F4 ExamViews 高风险只报计时 → risk-category-missing 漏报草稿/并发', () => {
+    const body = makeBody({ f6: { risk: '风险等级:高风险|类别:计时' } });
+    const r = run(body, makeCtx({ changedFiles: ['web/src/ExamViews.tsx'] }));
+    expectCodes(r, 'risk-category-missing');
+    const msg = r.failures.find((f: any) => f.code === 'risk-category-missing').message;
+    expect(msg).toContain('草稿状态');
+    expect(msg).toContain('并发/异步交互');
+  });
+
+  it('F5 harness 门禁本身高风险双测试回归（草稿状态）通过', () => {
+    expectPass(run(makeBody(), makeCtx({
+      changedFiles: ['scripts/harness-check.mjs', '.github/workflows/harness.yml', 'tests/harness-check-v2.test.ts'],
+    })));
+  });
+});
