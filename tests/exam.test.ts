@@ -2,8 +2,12 @@
 // Copyright (c) 2026 lutao. All rights reserved.
 import { describe, expect, it } from 'vitest';
 import { seedContent } from '../src/content/seed.js';
-import { openDatabase } from '../src/db/database.js';
+import Database from 'better-sqlite3';
+import { openDatabase, runMigrations } from '../src/db/database.js';
+import { MIGRATIONS } from '../src/db/migrations.js';
 import {
+  abandonSimulation,
+  activeSimulation,
   addEssaySelfReview,
   allocateQuota,
   caseDrillSummary,
@@ -15,6 +19,7 @@ import {
   listCases,
   listEssays,
   listPapers,
+  listSimulations,
   listProjectCards,
   paperDetail,
   saveSimulationAnswers,
@@ -369,5 +374,99 @@ describe('M3 API 冒烟', () => {
     expect(((await papers.json()) as { papers: unknown[] }).papers).toHaveLength(8);
     const meta = await call('GET', '/api/essays/meta', undefined, cookie);
     expect(meta.status).toBe(200);
+  });
+});
+
+// #103：数据库快照、旧客户端兼容、真实期限自动交卷。
+describe('模考计时快照', () => {
+  it('三科开考保存实际时长，active/detail/list 一致，放弃后全新时长', () => {
+    const { db, admin, member } = setup();
+    for (const [subject, duration] of [['comprehensive', 240], ['case', 75], ['essay', 120]] as const) {
+      const sim = startSimulation(db, admin.id, subject, { durationMinutes: duration });
+      expect(sim.durationMinutes).toBe(duration);
+      expect(activeSimulation(db, admin.id)?.durationMinutes).toBe(duration);
+      expect(getSimulation(db, admin.id, sim.id)?.durationMinutes).toBe(duration);
+      expect(listSimulations(db, admin.id)[0].durationMinutes).toBe(duration);
+      expect(activeSimulation(db, member.id)).toBeNull();
+      expect(abandonSimulation(db, admin.id, sim.id)).toEqual({ ok: true });
+    }
+    expect(startSimulation(db, admin.id, 'comprehensive', { durationMinutes: 15 }).durationMinutes).toBe(15);
+    db.close();
+  });
+
+  it('早于真实截止自动交卷拒绝，不改变草稿；到期后仅交一次并正确判分', () => {
+    const { db, admin } = setup();
+    const sim = startSimulation(db, admin.id, 'comprehensive', { durationMinutes: 240 });
+    const first = sim.items[0];
+    const correct = JSON.parse((db.prepare('SELECT answer_json FROM simulation_items WHERE id=?').get(first.id) as { answer_json:string }).answer_json) as string[];
+    expect(saveSimulationAnswers(db, admin.id, sim.id, [{ itemId: first.id, selected: correct }])).toHaveProperty('ok', true);
+    db.prepare("UPDATE simulations SET started_at=datetime('now','-60 minutes') WHERE id=?").run(sim.id);
+    expect(submitSimulation(db, admin.id, sim.id, [{ itemId: first.id, selected: [] }], true)).toEqual({ error:'timer_not_expired',status:409 });
+    expect(getSimulation(db, admin.id, sim.id)?.items[0].selected).toEqual(correct);
+    expect(activeSimulation(db, admin.id)?.id).toBe(sim.id);
+    db.prepare("UPDATE simulations SET started_at=datetime('now','-241 minutes') WHERE id=?").run(sim.id);
+    const submitted = submitSimulation(db, admin.id, sim.id, [], true);
+    expect(submitted).toHaveProperty('ok', true);
+    if ('ok' in submitted) expect(submitted.view.score).toBe(1);
+    expect(submitSimulation(db, admin.id, sim.id, [], true)).toEqual({error:'already_submitted',status:409});
+    expect((db.prepare("SELECT COUNT(*) AS n FROM attempts WHERE user_id=? AND source='simulation'").get(admin.id) as {n:number}).n).toBe(1);
+    db.close();
+  });
+
+  it('旧客户端未传时长：不猜测、拒绝新自动交卷，手动交卷继续兼容', () => {
+    const { db, admin } = setup();
+    const sim = startSimulation(db, admin.id, 'case');
+    expect(sim.durationMinutes).toBeNull();
+    expect(submitSimulation(db, admin.id, sim.id, [], true)).toEqual({error:'timer_unavailable',status:409});
+    expect(submitSimulation(db, admin.id, sim.id)).toHaveProperty('ok', true);
+    db.close();
+  });
+
+  it('真实 v30 迁移到 v31 保留已答草稿与旧卷，重复升级幂等', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    db.exec("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+    for (const migration of MIGRATIONS.filter(m => m.version <= 30)) {
+      db.transaction(() => {
+        db.exec(migration.sql);
+        db.prepare('INSERT INTO schema_migrations(version,name) VALUES (?,?)').run(migration.version,migration.name);
+      })();
+    }
+    const user = createUser(db, {username:'legacy-timer',password:'password-1',role:'admin'});
+    const simId = Number(db.prepare("INSERT INTO simulations(user_id,subject,title,question_count,max_score) VALUES (?,'essay','旧卷',1,75)").run(user.id).lastInsertRowid);
+    db.prepare("INSERT INTO simulation_items(simulation_id,position,kind,prompt_snapshot,answer_text,self_score,max_score) VALUES (?,1,'essay','旧题','旧草稿',50,75)").run(simId);
+    expect(runMigrations(db)).toEqual([31]);
+    expect(runMigrations(db)).toEqual([]);
+    const old = getSimulation(db,user.id,simId)!;
+    expect(old.durationMinutes).toBeNull();
+    expect(old.items[0].answerText).toBe('旧草稿');
+    expect(old.items[0].selfScore).toBe(50);
+    expect(submitSimulation(db,user.id,simId,[],true)).toEqual({error:'timer_unavailable',status:409});
+    expect(submitSimulation(db,user.id,simId)).toHaveProperty('ok',true);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    db.close();
+  });
+
+  it('HTTP 路由拒绝非法时长，开考/恢复/列表持久化值，提前自动交卷拒绝', async () => {
+    const config: AppConfig = {mode:'local',host:'127.0.0.1',port:8080,dbPath:':memory:',cookieSecure:false};
+    const db = openDatabase(':memory:');
+    const app = createApp({db,config});
+    const call = (method:string,path:string,body?:unknown,cookie?:string) => app.request(path,{
+      method,headers:{'content-type':'application/json',...(cookie?{cookie}:{})},body:body===undefined?undefined:JSON.stringify(body),
+    });
+    const bootstrap=await call('POST','/api/auth/bootstrap',{username:'timer-api',password:'password-1'});
+    const cookie=(bootstrap.headers.get('set-cookie')??'').match(/archlab_session=[^;]+/)![0];
+    for(const durationMinutes of [0,601,1.5,'90']) {
+      expect((await call('POST','/api/simulations',{subject:'essay',durationMinutes},cookie)).status).toBe(400);
+    }
+    const started=await call('POST','/api/simulations',{subject:'essay',durationMinutes:240},cookie);
+    expect(started.status).toBe(201);
+    const {simulation}=await started.json() as {simulation:{id:number;durationMinutes:number}};
+    expect(simulation.durationMinutes).toBe(240);
+    expect(await (await call('GET','/api/simulations/active',undefined,cookie)).json()).toMatchObject({simulation:{id:simulation.id,durationMinutes:240}});
+    expect(await (await call('GET','/api/simulations',undefined,cookie)).json()).toMatchObject({simulations:[{id:simulation.id,durationMinutes:240}]});
+    expect((await call('POST',`/api/simulations/${simulation.id}/submit`,{auto:true},cookie)).status).toBe(409);
+    expect((await call('POST',`/api/simulations/${simulation.id}/submit`,{},cookie)).status).toBe(200);
+    db.close();
   });
 });

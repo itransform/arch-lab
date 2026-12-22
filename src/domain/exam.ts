@@ -159,6 +159,7 @@ question_count: number;
 degraded_reason: string | null;
 title: string;
 started_at: string;
+duration_minutes: number | null;
 submitted_at: string | null;
 }
 
@@ -203,6 +204,8 @@ correctCount: sim.correct_count,
 questionCount: sim.question_count,
 degradedReason: sim.degraded_reason,
 startedAt: sim.started_at,
+durationMinutes: sim.duration_minutes,
+serverNowMs: Date.now(),
 submittedAt: sim.submitted_at,
 items: items.map((item) => ({
 id: item.id,
@@ -260,17 +263,22 @@ export function startSimulation(
 db: Db,
 userId: number,
 subject: Subject,
-options: { essayTopic?: string} = {},
+options: { essayTopic?: string; durationMinutes?: number} = {},
 ) {
+  // 旧客户端不传时长，不能猜测其本机配置；新客户端在开考时一次性提交。
+  const duration = options.durationMinutes ?? null;
+  if (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 600)) {
+    return { error: 'invalid_duration', status: 400 } as never;
+  }
   const active = activeSimulation(db, userId);
   if (active) return { error: 'simulation_in_progress', status: 409, simulation: active } as never;
 const run = db.transaction(() => {
 let degradedReason: string | null = null;
 const info = db
 .prepare(
-`INSERT INTO simulations (user_id, subject, title) VALUES (?,?,?)`,
+`INSERT INTO simulations (user_id, subject, title, duration_minutes) VALUES (?,?,?,?)`,
 )
-.run(userId, subject, `${SUBJECT_LABELS[subject]}全真模拟`);
+.run(userId, subject, `${SUBJECT_LABELS[subject]}全真模拟`, duration);
 const simId = Number(info.lastInsertRowid);
 const insertItem = db.prepare(
 `INSERT INTO simulation_items
@@ -492,11 +500,20 @@ db: Db,
 userId: number,
 simId: number,
 answers: AnswerInput[] = [],
+auto = false,
 ): { ok: true; view: ReturnType<typeof simView>} | ExamError {
 const sim = getOwnedSimulation(db, userId, simId);
 if (!sim) return { error: 'not_found', status: 404};
 if (sim.status!== 'in_progress') return { error: 'already_submitted', status: 409};
 
+// 新客户端自动交卷必须有可信快照且服务端时间已到。旧客户端手动接口保持兼容。
+if (auto) {
+  if (sim.duration_minutes === null) return { error: 'timer_unavailable', status: 409 };
+  const deadline = db.prepare(`SELECT CAST(strftime('%s', started_at, '+' || duration_minutes || ' minutes') AS INTEGER) AS ts
+    FROM simulations WHERE id = ?`).get(simId) as { ts: number | null };
+  if (deadline.ts === null) return { error: 'timer_unavailable', status: 409 };
+  if (Date.now() < deadline.ts * 1000) return { error: 'timer_not_expired', status: 409 };
+}
 const run = db.transaction((): ExamError | null => {
 if (answers.length > 0) {
 const err = validateAndSaveAnswers(db, sim, answers);
@@ -563,7 +580,7 @@ export function listSimulations(db: Db, userId: number) {
 const rows = db
 .prepare(
 `SELECT id, subject, title, status, score, max_score, correct_count,
-question_count, degraded_reason, started_at, submitted_at
+question_count, degraded_reason, started_at, submitted_at, duration_minutes
 FROM simulations WHERE user_id =? ORDER BY id DESC LIMIT 50`,
 )
 .all(userId) as Record<string, unknown>[];
@@ -579,6 +596,7 @@ correctCount: r.correct_count,
 questionCount: r.question_count,
 degradedReason: r.degraded_reason,
 startedAt: r.started_at,
+durationMinutes: r.duration_minutes,
 submittedAt: r.submitted_at,
 }));
 }

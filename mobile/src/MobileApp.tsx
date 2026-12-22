@@ -2,6 +2,7 @@
 // Copyright (c) 2026 lutao. All rights reserved.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
+import { DEFAULT_DURATIONS, parseStartedAt, persistedDurationMinutes, remainingMs } from '../../web/src/examTimer.js';
 import { ApiError, MobileApi, newClientId, normalizeServerUrl } from './api.js';
 import { isNative, prefGet, prefRemove, prefSet, secureGet, secureRemove, secureSet } from './storage.js';
 
@@ -322,10 +323,12 @@ function MobileExtra({ api, section, goQuiz }: {
           const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
           const last = sims.find((x: any) => x.subject === key && x.status === 'submitted');
           const locked = sims.some((x: any) => x.status === 'in_progress' && x.subject !== key);
-          const snap = Number(localStorage.getItem(`archlab-exam-timer-${active?.id}`)); const mins = Number.isFinite(snap) && snap > 0 ? snap : [150, 90, 120][i]; const left = active ? Math.max(0, Math.round((new Date(active.startedAt.replace(' ', 'T') + 'Z').getTime() + mins * 60000 - Date.now()) / 60000)) : null;
+          const mins = persistedDurationMinutes(active?.durationMinutes);
+          const left = active && mins !== null ? remainingMs(parseStartedAt(active.startedAt), mins, Date.now()) : Number.NaN;
+          const timerText = Number.isFinite(left) ? ` · 剩余约 ${Math.ceil(left / 60000)} 分钟` : ' · 无可信时长，手动交卷';
           return (
             <div key={key} className="m-row static"><span>{label}</span>
-              <span className="m-muted">{active ? `进行中 · 剩余约 ${left} 分钟` : last ? `上次 ${last.score}/${last.maxScore}` : '暂无成绩'}{locked ? ' · 其他科进行中已锁定' : ''}</span>
+              <span className="m-muted">{active ? `进行中${timerText}` : last ? `上次 ${last.score}/${last.maxScore}` : '暂无成绩'}{locked ? ' · 其他科进行中已锁定' : ''}</span>
             </div>
           );
         })}
@@ -337,11 +340,10 @@ function MobileExtra({ api, section, goQuiz }: {
           <button key={key} className="m-primary m-block" onClick={() => {
             const active = sims.find((x: any) => x.subject === key && x.status === 'in_progress');
             const req = active ? api.request<any>(`/api/simulations/${active.id}`)
-              : api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: key }) });
+              : api.request<any>('/api/simulations', { method: 'POST', body: JSON.stringify({ subject: key, durationMinutes: DEFAULT_DURATIONS[key] }) });
             void req.then((d) => { setSimPaper(d.simulation);
               setSimAnswers(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.selected ?? []])));
               setSimTexts(Object.fromEntries((d.simulation.items ?? []).map((i: any) => [i.id, i.answerText ?? ''])));
-              if (!localStorage.getItem(`archlab-exam-timer-${d.simulation.id}`)) localStorage.setItem(`archlab-exam-timer-${d.simulation.id}`, String([150, 90, 120][['comprehensive', 'case', 'essay'].indexOf(key)]));
             })
               .catch((e: any) => setNotice(e?.message ?? '开考失败'));
           }}>{key === 'comprehensive' ? '综合知识' : key === 'case' ? '案例分析' : '论文'} 开始/继续作答</button>

@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, pct } from './api.js';
 import {
-  formatRemaining, isExpired, parseStartedAt, remainingMs, resolveDurations,
+  formatRemaining, isExpired, parseStartedAt, persistedDurationMinutes, remainingMs, resolveDurations,
   sanitizeDurationMinutes, timerLevel, type ExamSubject,
 } from './examTimer.js';
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard } from './AnswerCard.js';
 import { simAnswerState, simChoiceBadge, simItemDone } from './simAnswerState.js';
+import { draftPayload, encodeDraft, recoverDraft, type DraftAnswers } from './simulationDraft.js';
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -25,17 +26,16 @@ interface SimItem {
 interface Simulation {
   id: number; subject: ExamSubject; subjectLabel: string; title: string; status: string;
   startedAt: string;
+  durationMinutes?: number | null; serverNowMs?: number;
   score: number | null; maxScore: number; correctCount: number | null;
   questionCount: number; degradedReason: string | null; items: SimItem[];
 }
 interface SimSummary {
   id: number; subject: ExamSubject; subjectLabel: string; status: string; score: number | null; startedAt: string;
-  maxScore: number; questionCount: number;
+  maxScore: number; questionCount: number; durationMinutes?: number | null;
 }
 
 const DURATIONS_KEY = 'archlab-exam-durations';
-const ACTIVE_SIM_KEY = 'archlab-exam-active';
-const timerKey = (simId: number) => `archlab-exam-timer-${simId}`;
 
 function loadDurations(): Record<ExamSubject, number> {
   try {
@@ -55,18 +55,31 @@ export function SimulationView({ focus }: { focus: boolean }) {
   const [simPage, setSimPage] = useState(0);
   const [sim, setSim] = useState<Simulation | null>(null);
   const [history, setHistory] = useState<SimSummary[]>([]);
-  const [answers, setAnswers] = useState<Record<number, { selected: string[]; answerText: string; selfScore: string }>>({});
+  const [answers, setAnswers] = useState<DraftAnswers>({});
+  const [draftConflicts, setDraftConflicts] = useState<DraftAnswers>({});
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-  // 计时：时长配置存 localStorage；开考时把本卷时长快照下来，
-  // 之后改配置不影响进行中的试卷（防中途改时长续命）。
+  // 本机配置只用于新开考；恢复时只认服务端持久化的本卷时长。
   const [durations, setDurations] = useState<Record<ExamSubject, number>>(loadDurations);
   const [durationText, setDurationText] = useState<string | null>(null);
-  const [activeDuration, setActiveDuration] = useState<number | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [timerNotice, setTimerNotice] = useState('');
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  const serverAnswersRef = useRef<DraftAnswers>({});
+  const conflictsRef = useRef<DraftAnswers>({});
+  const currentSimId = useRef(0);
+  const submittingRef = useRef(0);
+  const syncQueue = useRef<Promise<void>>(Promise.resolve());
+  const persistDraft = useCallback((id: number) => {
+    const key = `archlab-sim-draft:${id}`;
+    try {
+      const encoded = encodeDraft(serverAnswersRef.current, answersRef.current, conflictsRef.current);
+      if (encoded === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, encoded);
+    } catch { setError('本机草稿保存失败，请及时保存到服务器。'); }
+  }, []);
   const warnedRef = useRef<{ simId: number; level: string }>({ simId: 0, level: 'normal' });
   const autoSubmittedRef = useRef(0);
 
@@ -75,7 +88,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
     setHistory(data.simulations);
   }, []);
 
-  const adopt = useCallback((simulation: Simulation, configured: Record<ExamSubject, number>) => {
+  const adopt = useCallback((simulation: Simulation) => {
     setSim(simulation);
     const serverAnswers = Object.fromEntries(simulation.items.map((i) => [
       i.id,
@@ -84,72 +97,55 @@ export function SimulationView({ focus }: { focus: boolean }) {
         selfScore: i.selfScore === null ? '' : String(i.selfScore),
       },
     ]));
-    // AL-04：本机草稿优先于服务端旧草稿，刷新不丢最近输入。
+    currentSimId.current = simulation.id;
+    serverAnswersRef.current = serverAnswers;
+    let local: unknown = null;
     if (simulation.status === 'in_progress') {
-      try {
-        const local = JSON.parse(localStorage.getItem(`archlab-sim-draft:${simulation.id}`) ?? 'null');
-        if (local && typeof local === 'object') {
-          for (const [id, a] of Object.entries(local)) {
-            if (serverAnswers[Number(id)]) serverAnswers[Number(id)] = a as typeof serverAnswers[number];
-          }
-        }
-      } catch { /* 本机草稿损坏用服务端 */ }
+      try { local = JSON.parse(localStorage.getItem(`archlab-sim-draft:${simulation.id}`) ?? 'null'); }
+      catch { /* 损坏缓存不覆盖服务器数据 */ }
     }
-    setAnswers(serverAnswers);
+    const recovered = recoverDraft(serverAnswers, local);
+    answersRef.current = recovered.answers;
+    conflictsRef.current = recovered.conflicts;
+    setAnswers(recovered.answers);
+    setDraftConflicts(recovered.conflicts);
+    if (simulation.status === 'in_progress') persistDraft(simulation.id);
     warnedRef.current = { simId: simulation.id, level: 'normal' };
     setTimerNotice('');
-    if (simulation.status === 'in_progress') {
-      // 刷新恢复：剩余时间以服务端开考时间戳推导；时长优先取开考快照，
-      // 无快照（旧卷/换设备）时用当前配置时长。
-      const snapshot = Number(localStorage.getItem(timerKey(simulation.id)));
-      const minutes = Number.isFinite(snapshot) && snapshot > 0
-        ? sanitizeDurationMinutes(snapshot, configured[simulation.subject])
-        : configured[simulation.subject];
-      localStorage.setItem(timerKey(simulation.id), String(minutes));
-      localStorage.setItem(ACTIVE_SIM_KEY, String(simulation.id));
-      setActiveDuration(minutes);
-      setNow(Date.now());
-    } else {
-      setActiveDuration(null);
-      localStorage.removeItem(timerKey(simulation.id));
-      if (localStorage.getItem(ACTIVE_SIM_KEY) === String(simulation.id)) {
-        localStorage.removeItem(ACTIVE_SIM_KEY);
-      }
+    const localNow = Date.now();
+    const offset = typeof simulation.serverNowMs === 'number' && Number.isFinite(simulation.serverNowMs)
+      ? simulation.serverNowMs - localNow : 0;
+    setClockOffsetMs(offset);
+    setNow(localNow + offset);
+    if (simulation.status === 'in_progress' &&
+        (persistedDurationMinutes(simulation.durationMinutes) === null || !Number.isFinite(parseStartedAt(simulation.startedAt)))) {
+      setTimerNotice('本卷缺少可信开考时长或时间，无法安全倒计时；请继续作答并手动交卷。');
     }
-  }, []);
+  }, [persistDraft]);
 
   useEffect(() => {
     void refreshHistory();
     // 刷新页面后自动恢复进行中的模拟考（含剩余时间与已存草稿）。
     void api<{ simulation: Simulation | null }>('/api/simulations/active')
-      .then((d) => { if (d.simulation) adopt(d.simulation, loadDurations()); })
+      .then((d) => { if (d.simulation) adopt(d.simulation); })
       .catch(() => {});
-    const activeId = Number(localStorage.getItem(ACTIVE_SIM_KEY));
-    if (Number.isFinite(activeId) && activeId > 0) {
-      void api<{ simulation: Simulation }>(`/api/simulations/${activeId}`)
-        .then((data) => {
-          if (data.simulation.status === 'in_progress') adopt(data.simulation, loadDurations());
-          else localStorage.removeItem(ACTIVE_SIM_KEY);
-        })
-        .catch(() => localStorage.removeItem(ACTIVE_SIM_KEY));
-    }
+    // /active 为服务端唯一进行中试卷，避免本地旧 ID 发起第二次恢复覆盖答案。
   }, [refreshHistory, adopt]);
 
   const start = async () => {
     setError(''); setMsg('');
     try {
       const data = await api<{ simulation: Simulation }>('/api/simulations', {
-        method: 'POST', body: JSON.stringify({ subject }),
+        method: 'POST', body: JSON.stringify({ subject, durationMinutes: durations[subject] }),
       });
-      localStorage.setItem(timerKey(data.simulation.id), String(durations[subject]));
-      adopt(data.simulation, durations);
+      adopt(data.simulation);
     } catch (err) { setError(err instanceof Error ? err.message : '开考失败'); }
   };
   const open = async (id: number) => {
     setError('');
     try {
       const data = await api<{ simulation: Simulation }>(`/api/simulations/${id}`);
-      adopt(data.simulation, durations);
+      adopt(data.simulation);
       if (data.simulation.status === 'in_progress') {
         setMsg('已恢复进行中试卷：题目、已答进度与剩余时间如下。');
       }
@@ -159,65 +155,83 @@ export function SimulationView({ focus }: { focus: boolean }) {
       setError(err instanceof Error ? `打开试卷失败：${err.message}` : '打开试卷失败');
     }
   };
-  const payloadFrom = (source: typeof answers) =>
-    Object.entries(source).map(([itemId, a]) => ({
-      itemId: Number(itemId),
-      selected: a.selected,
-      answerText: a.answerText,
-      ...(a.selfScore !== '' ? { selfScore: Number(a.selfScore) } : {}),
-    }));
-  const save = async () => {
-    if (!sim) return;
-    try {
-      await api(`/api/simulations/${sim.id}/answers`, {
-        method: 'PUT', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
+  const syncDraft = useCallback((targetId: number) => {
+    const job = syncQueue.current.then(async () => {
+      if (currentSimId.current !== targetId || submittingRef.current === targetId ||
+          Object.keys(conflictsRef.current).length) return;
+      const sent = draftPayload(serverAnswersRef.current, answersRef.current);
+      if (!sent.length) return;
+      const sentValues = Object.fromEntries(sent.map(item => [item.itemId, answersRef.current[item.itemId]]));
+      await api(`/api/simulations/${targetId}/answers`, {
+        method: 'PUT', body: JSON.stringify({ answers: sent }),
       });
+      if (currentSimId.current === targetId) {
+        // 只确认本次提交的值，后续输入和未修改的服务器答案不被整卷覆盖。
+        serverAnswersRef.current = { ...serverAnswersRef.current, ...sentValues };
+        persistDraft(targetId);
+      }
+    });
+    syncQueue.current = job.catch(() => {});
+    return job;
+  }, [persistDraft]);
+  const save = async () => {
+    if (!sim || Object.keys(conflictsRef.current).length) return;
+    try {
+      await syncDraft(sim.id);
       setMsg('草稿已保存，可分段继续作答。');
     } catch (err) { setError(err instanceof Error ? err.message : '保存失败'); }
   };
   const doSubmit = useCallback(async (target: Simulation, auto: boolean) => {
+    if (Object.keys(conflictsRef.current).length || submittingRef.current === target.id) return;
+    submittingRef.current = target.id;
     try {
+      await syncQueue.current;
+      if (currentSimId.current !== target.id || Object.keys(conflictsRef.current).length) return;
       const data = await api<{ simulation: Simulation }>(`/api/simulations/${target.id}/submit`, {
-        method: 'POST', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
+        method: 'POST', body: JSON.stringify({ answers: draftPayload(serverAnswersRef.current, answersRef.current), auto }),
       });
       localStorage.removeItem(`archlab-sim-draft:${target.id}`);
-      adopt(data.simulation, loadDurations());
+      adopt(data.simulation);
       setTimerNotice('');
       setMsg(auto
         ? `考试时间到，已自动交卷（未答题目按空答计）：${data.simulation.score} / ${data.simulation.maxScore} 分。`
         : `已交卷：${data.simulation.score} / ${data.simulation.maxScore} 分。`);
       void refreshHistory();
     } catch (err) {
-      // 自动交卷失败（如已在别处交卷）不反复重试，提示手动处理。
+      // 自动交卷失败不反复重试，保留草稿；服务器拒绝提前/无快照交卷。
+      if (auto) setTimerNotice('自动交卷未成功，请刷新核对剩余时间，或手动交卷。');
       setError(err instanceof Error ? err.message : '交卷失败');
+    } finally {
+      submittingRef.current = 0;
     }
   }, [adopt, refreshHistory]);
   const submit = async () => {
-    if (!sim) return;
+    if (!sim || Object.keys(conflictsRef.current).length) return;
     if (!(await confirm({ title: '确认交卷', message: `交卷后不可修改，将立即判分并揭示答案与解析。${sim ? `还有 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).length} 题未答（第 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).map((it) => it.position).join('、') || '无'} 题），未答按空答计。` : ''}`, confirmLabel: '交卷' }))) return;
     await doSubmit(sim, false);
   };
 
   const submitted = sim?.status === 'submitted';
   const inProgress = sim?.status === 'in_progress';
+  const activeDuration = inProgress ? persistedDurationMinutes(sim?.durationMinutes) : null;
   const startedAtMs = sim ? parseStartedAt(sim.startedAt) : Number.NaN;
-  const leftMs = sim && !submitted && activeDuration !== null
+  const leftMs = sim && inProgress && activeDuration !== null
     ? remainingMs(startedAtMs, activeDuration, now)
     : Number.NaN;
   const level = timerLevel(leftMs);
 
   // 每秒刷新倒计时；剩余时间始终由开考时间戳推导，切后台/刷新不漂移。
   useEffect(() => {
-    if (!sim || submitted || activeDuration === null) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    if (!sim || !inProgress || activeDuration === null) return;
+    setNow(Date.now() + clockOffsetMs);
+    const timer = window.setInterval(() => setNow(Date.now() + clockOffsetMs), 1000);
     return () => window.clearInterval(timer);
-  }, [sim?.id, submitted, activeDuration]);
+  }, [sim?.id, inProgress, activeDuration, clockOffsetMs]);
 
   // 剩 15 / 5 分钟各提醒一次；超时自动交卷（走现有交卷接口，未答按空答，
   // 服务端判分与防重复交卷逻辑不变）。
   useEffect(() => {
-    if (!sim || submitted || activeDuration === null || !Number.isFinite(leftMs)) return;
+    if (!sim || !inProgress || activeDuration === null || !Number.isFinite(leftMs) || Object.keys(draftConflicts).length) return;
     if (isExpired(startedAtMs, activeDuration, now)) {
       if (autoSubmittedRef.current !== sim.id) {
         autoSubmittedRef.current = sim.id;
@@ -233,22 +247,32 @@ export function SimulationView({ focus }: { focus: boolean }) {
         ? '剩余时间不足 5 分钟，请尽快收尾交卷。'
         : '剩余时间不足 15 分钟，请注意答题节奏。');
     }
-  }, [sim, submitted, activeDuration, leftMs, level, startedAtMs, now, doSubmit]);
+  }, [sim, inProgress, activeDuration, leftMs, level, startedAtMs, now, doSubmit, draftConflicts]);
 
   // AL-04：输入即存本机，停输入 2 秒同步服务端；失败明示可重试。
   useEffect(() => {
-    if (!sim || submitted) return;
-    localStorage.setItem(`archlab-sim-draft:${sim.id}`, JSON.stringify(answers));
+    if (!sim || !inProgress) return;
+    persistDraft(sim.id);
+    if (Object.keys(draftConflicts).length || !draftPayload(serverAnswersRef.current, answers).length) return;
     const timer = window.setTimeout(() => {
-      void api(`/api/simulations/${sim.id}/answers`, {
-        method: 'PUT', body: JSON.stringify({ answers: payloadFrom(answersRef.current) }),
-      }).then(() => setMsg(`草稿已保存 ${new Date().toLocaleTimeString()}`))
+      void syncDraft(sim.id).then(() => setMsg(`草稿已保存 ${new Date().toLocaleTimeString()}`))
         .catch(() => setError('草稿同步失败，已暂存本机，点保存草稿重试。'));
     }, 2_000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answers, sim?.id, submitted]);
+  }, [answers, sim?.id, inProgress, draftConflicts, persistDraft, syncDraft]);
 
+  const resolveDraftConflict = (useLocal: boolean) => {
+    if (!sim || !inProgress) return;
+    if (useLocal) {
+      const merged = { ...answersRef.current, ...conflictsRef.current };
+      answersRef.current = merged;
+      setAnswers(merged);
+    }
+    conflictsRef.current = {};
+    setDraftConflicts({});
+    persistDraft(sim.id);
+  };
   const changeDuration = (value: string) => {
     setDurationText(value);
     if (value.trim() === '') return; // 允许清空重输，失焦时回退到已保存值
@@ -288,10 +312,10 @@ export function SimulationView({ focus }: { focus: boolean }) {
                 <p className="muted">
                   {active ? '进行中，可继续作答' : last ? `上次成绩 ${last.score}/${last.maxScore}` : '暂无成绩'}
                   {active && (() => {
-                    const snapshot = Number(localStorage.getItem(timerKey(active.id)));
-                    const minutes = Number.isFinite(snapshot) && snapshot > 0 ? snapshot : durations[key];
+                    const minutes = persistedDurationMinutes(active.durationMinutes);
+                    if (minutes === null) return ' · 无可信时长，手动交卷';
                     const left = remainingMs(parseStartedAt(active.startedAt), minutes, now);
-                    return Number.isFinite(left) ? ` · 剩余 ${formatRemaining(Math.max(0, left))}` : '';
+                    return Number.isFinite(left) ? ` · 剩余 ${formatRemaining(Math.max(0, left))}` : ' · 无可信开考时间';
                   })()}
                 </p>
                 {active
@@ -301,10 +325,9 @@ export function SimulationView({ focus }: { focus: boolean }) {
                       onClick={() => { setSubject(key); void (async () => {
                         try {
                           const data = await api<{ simulation: Simulation }>('/api/simulations', {
-                            method: 'POST', body: JSON.stringify({ subject: key }),
+                            method: 'POST', body: JSON.stringify({ subject: key, durationMinutes: durations[key] }),
                           });
-                          localStorage.setItem(timerKey(data.simulation.id), String(durations[key]));
-                          adopt(data.simulation, durations);
+                          adopt(data.simulation);
                         } catch (err) { setError(err instanceof Error ? err.message : '开考失败'); }
                       })(); }}>
                       开始{label}
@@ -328,7 +351,8 @@ export function SimulationView({ focus }: { focus: boolean }) {
           时长（分钟）
           <input
             disabled={inProgress}
-            type="number" min={1} max={600} value={durationText ?? durations[subject]}
+            type="number" min={1} max={600} value={inProgress ? activeDuration ?? '' : durationText ?? durations[subject]}
+            placeholder={inProgress && activeDuration === null ? '未知' : undefined}
             onChange={(e) => changeDuration(e.target.value)}
             onBlur={() => setDurationText(null)}
             aria-label="模拟考时长（分钟）"
@@ -338,7 +362,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
         {inProgress && sim && <span className="muted">进行中：{sim.title}，交卷或放弃后才能换科。</span>}
         {inProgress && sim && (
           <>
-            <button className="ghost" onClick={() => void save()}>保存草稿</button>
+            <button className="ghost" disabled={Object.keys(draftConflicts).length > 0} onClick={() => void save()}>保存草稿</button>
             <button className="ghost" onClick={() => {
               void confirm({ title: '放弃本卷', message: '放弃后本卷不计分、不进三科预测，已答内容保留在记录中但不能继续作答。', confirmLabel: '放弃本卷', danger: true }).then((ok) => {
               if (!ok) return;
@@ -365,6 +389,13 @@ export function SimulationView({ focus }: { focus: boolean }) {
           {timerNotice}
         </p>
       )}
+      {inProgress && Object.keys(draftConflicts).length > 0 && (
+        <div className="error" role="alert">
+          本机草稿与服务器草稿有 {Object.keys(draftConflicts).length} 题不同，已保留双方。请先选择，避免覆盖较新的答案；处理前暂停自动保存与交卷。
+          <button type="button" className="ghost" onClick={() => resolveDraftConflict(false)}>保留服务器草稿</button>
+          <button type="button" className="ghost" onClick={() => resolveDraftConflict(true)}>恢复本机差异草稿</button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {msg && <p className="hint">{msg}</p>}
       {sim?.degradedReason && <p className="error">{sim.degradedReason}</p>}
@@ -373,7 +404,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
         <div ref={itemsRef} className="sim-items">
           <p className="muted">
             {sim.title} · 共 {sim.questionCount} 题 · 满分 {sim.maxScore}
-            {!submitted && activeDuration !== null && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
+            {inProgress && activeDuration !== null && Number.isFinite(startedAtMs) && ` · 时长 ${activeDuration} 分钟，超时自动交卷`}
             {submitted && ` · 得分 ${sim.score}${sim.correctCount !== null ? ` · 答对 ${sim.correctCount} 题` : ''}`}
           </p>
           {sim.items.slice(simPage * 25, simPage * 25 + 25).map((item) => {
@@ -407,7 +438,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                         : a.selected.includes(letter) ? 'option selected' : 'option';
                       return (
                         <button
-                          key={letter} className={cls} disabled={!inProgress}
+                          key={letter} className={cls} disabled={!inProgress || Object.keys(draftConflicts).length > 0}
                           onClick={() => setAnswers((prev) => ({
                             ...prev, [item.id]: { ...a, selected: [letter] },
                           }))}
@@ -422,7 +453,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                     <textarea
                       className="exam-text" rows={item.kind === 'essay' ? 14 : 8}
                       placeholder={item.kind === 'essay' ? '在此写作（摘要+正文）' : '在此作答'}
-                      value={a.answerText} disabled={!inProgress}
+                      value={a.answerText} disabled={!inProgress || Object.keys(draftConflicts).length > 0}
                       onChange={(e) => setAnswers((prev) => ({
                         ...prev, [item.id]: { ...a, answerText: e.target.value },
                       }))}
@@ -431,7 +462,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
                       <label className="self-score">
                         自评分（0–{item.maxScore}，对照参考要点诚实评估）
                         <input
-                          type="number" min={0} max={item.maxScore} value={a.selfScore}
+                          type="number" min={0} max={item.maxScore} value={a.selfScore} disabled={!inProgress || Object.keys(draftConflicts).length > 0}
                           onChange={(e) => setAnswers((prev) => ({
                             ...prev, [item.id]: { ...a, selfScore: e.target.value },
                           }))}
@@ -468,7 +499,7 @@ export function SimulationView({ focus }: { focus: boolean }) {
             document.getElementById(`sim-item-${sim.items[i].position}`)
               ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
-          onSubmit={inProgress ? () => void submit() : undefined}
+          onSubmit={inProgress && !Object.keys(draftConflicts).length ? () => void submit() : undefined}
           submitLabel="交卷"
           extra={(
             <p className="muted">

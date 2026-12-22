@@ -6,6 +6,7 @@ import {
   formatRemaining,
   isExpired,
   parseStartedAt,
+  persistedDurationMinutes,
   remainingMs,
   resolveDurations,
   sanitizeDurationMinutes,
@@ -82,5 +83,27 @@ describe('模拟考计时纯函数', () => {
     expect(formatRemaining(59_500)).toBe('01:00'); // 向上取整到秒
     expect(formatRemaining(0)).toBe('00:00');
     expect(formatRemaining(Number.NaN)).toBe('00:00');
+  });
+});
+
+// #103：同一份服务端快照在两浏览器本机配置不同的情况下仍是同一截止时间。
+describe('持久化模考时长', () => {
+  it('不按恢复浏览器配置猜测旧卷，拒绝任何不可信值', () => {
+    for (const invalid of [null, undefined, '90', 0, -1, 601, 1.1, NaN]) {
+      expect(persistedDurationMinutes(invalid)).toBeNull();
+    }
+    expect(persistedDurationMinutes(1)).toBe(1);
+    expect(persistedDurationMinutes(600)).toBe(600);
+  });
+  it('浏览器 B 配置更短不会导致提前交卷，真实截止时到期', () => {
+    const start = Date.UTC(2026, 11, 22, 2, 0, 0);
+    const a = resolveDurations({ comprehensive: 240 });
+    const b = resolveDurations({ comprehensive: 30 });
+    const snapshot = persistedDurationMinutes(a.comprehensive)!;
+    // 旧逻辑在无本地快照的 B 上使用 b.comprehensive，提前超时：
+    expect(isExpired(start, b.comprehensive, start + 60 * MIN)).toBe(true);
+    expect(isExpired(start, snapshot, start + 60 * MIN)).toBe(false);
+    expect(remainingMs(start, snapshot, start + 60 * MIN)).toBe(180 * MIN);
+    expect(isExpired(start, snapshot, start + 240 * MIN)).toBe(true);
   });
 });
