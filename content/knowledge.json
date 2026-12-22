@@ -802,8 +802,8 @@
       "domainSlug": "software-engineering",
       "abbreviation": "设计活动",
       "stage": 4,
-      "frequencyLabel": "低频（占位·非考频统计）",
-      "examFrequency": 2,
+      "frequencyLabel": "待核定（占位·非考频统计，不计权）",
+      "examFrequency": 0,
       "essence": "数据、结构、接口（人机界面）、过程四类设计活动的划分与产出。",
       "sortOrder": 62
     },
@@ -814,8 +814,8 @@
       "domainSlug": "architecture",
       "abbreviation": "中间件",
       "stage": 3,
-      "frequencyLabel": "中频（占位·非考频统计）",
-      "examFrequency": 3,
+      "frequencyLabel": "待核定（占位·非考频统计，不计权）",
+      "examFrequency": 0,
       "essence": "中间件的定位、基本功能（连接通信、交易管理、负载均衡与高可用）与典型形态。",
       "sortOrder": 63
     },
@@ -826,8 +826,8 @@
       "domainSlug": "information-systems",
       "abbreviation": "系统分析设计",
       "stage": 2,
-      "frequencyLabel": "低频（占位·非考频统计）",
-      "examFrequency": 2,
+      "frequencyLabel": "待核定（占位·非考频统计，不计权）",
+      "examFrequency": 0,
       "essence": "信息系统开发阶段衔接：决策分析产出、系统设计输入与参与者。",
       "sortOrder": 64
     },
@@ -838,8 +838,8 @@
       "domainSlug": "software-engineering",
       "abbreviation": "耦合内聚",
       "stage": 4,
-      "frequencyLabel": "中频（占位·非考频统计）",
-      "examFrequency": 3,
+      "frequencyLabel": "待核定（占位·非考频统计，不计权）",
+      "examFrequency": 0,
       "essence": "耦合与内聚分级、排序与低耦合高内聚设计原则。",
       "sortOrder": 65
     }
@@ -1844,7 +1844,7 @@
       "mnemonic": "数、构、界、程：存什么、怎么分、怎么交互、怎么算。",
       "diagramRef": null,
       "diagramCaption": "",
-      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-412；绑定 past-2020-autumn-31/32 四活动连题），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-412；绑定 past-2020-autumn-31/32 四活动连题），按软考大纲章节事实原创撰写。examFrequency=0 表示考频待核定、不计入考频汇总（非从未考过），frequencyLabel 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
     },
     {
       "kpSlug": "kp-607",
@@ -1856,7 +1856,7 @@
       "mnemonic": "连得上、交易稳、负载平：连接通信、交易管理、负载均衡高可用。",
       "diagramRef": null,
       "diagramCaption": "",
-      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-607；绑定 past-2020-autumn-36/37/38 中间件功能三连题），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-607；绑定 past-2020-autumn-36/37/38 中间件功能三连题），按软考大纲章节事实原创撰写。examFrequency=0 表示考频待核定、不计入考频汇总（非从未考过），frequencyLabel 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
     },
     {
       "kpSlug": "kp-507",
@@ -1868,7 +1868,7 @@
       "mnemonic": "建议书先批、设计后做，用户进场定数据位置。",
       "diagramRef": null,
       "diagramCaption": "",
-      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-507；绑定 past-2020-autumn-74/75 系统设计英文连题，按内容归类不设英语类），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-507；绑定 past-2020-autumn-74/75 系统设计英文连题，按内容归类不设英语类），按软考大纲章节事实原创撰写。examFrequency=0 表示考频待核定、不计入考频汇总（非从未考过），frequencyLabel 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
     },
     {
       "kpSlug": "kp-413",
@@ -1876,11 +1876,11 @@
       "definition": "耦合衡量模块间相互依赖的紧密程度，内聚衡量模块内部元素结合的紧密程度；模块独立性追求低耦合、高内聚。",
       "why": "原理：耦合由低到高为无直接耦合、数据耦合、标记（特征）耦合、控制耦合、外部耦合、公共耦合、内容耦合；原则是尽量使用数据耦合、少用控制与特征耦合、限制公共环境耦合范围、完全不用内容耦合。内聚由低到高为偶然、逻辑、时间、过程、通信、顺序、功能内聚，功能内聚最高（元素共同完成单一功能），顺序内聚是前一元素输出为后一元素输入。标记耦合与特征耦合为同义异名。",
       "examFocus": "考试怎么考：耦合/内聚排序；给描述判类型（如必须按特定次序执行为过程内聚）；低耦合原则四句辨析。",
-      "pitfalls": "内容耦合|最高、完全不用；数据耦合|最低、尽量使用；功能内聚|最高；顺序内聚|输出喂输入，非时间相关",
+      "pitfalls": "内容耦合|最高、完全不用；数据耦合|有直接交互时最低、尽量使用，无直接耦合更低；功能内聚|最高；顺序内聚|输出喂输入，非时间相关",
       "mnemonic": "耦合越低越独立，内聚越高越专一；功能居首、偶然垫底。",
       "diagramRef": null,
       "diagramCaption": "",
-      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-413；绑定 past-2021-autumn-31/32 与 past-2025-spring-5 耦合内聚分级题；past-2024-autumn-36 迁入未定版、本批不动），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-413；绑定 past-2021-autumn-31/32 与 past-2025-spring-5 耦合内聚分级题；past-2024-autumn-36 迁入未定版、本批不动），按软考大纲章节事实原创撰写。examFrequency=0 表示考频待核定、不计入考频汇总（非从未考过），frequencyLabel 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
     }
   ]
 }

@@ -43,10 +43,11 @@ describe('映射二期P1 内容包', () => {
       expect(point, slug).toBeDefined();
       expect(Object.keys(point).sort(), slug).toEqual(pointKeys);
       expect(domains.has(point.domainSlug), slug).toBe(true);
-      // 占位不得冒充考频：标签明示非考频统计，且不进高频/热点分层
-      expect(point.frequencyLabel, slug).toContain('占位·非考频统计');
+      // 占位不得冒充考频：标签明示待核不计权，examFrequency 必须为 0
+      // （0=未核定不计权，非从未考过），否则会混入 PC 考频洞察的域汇总
+      expect(point.frequencyLabel, slug).toContain('待核定（占位·非考频统计，不计权）');
       expect(point.frequencyLabel, slug).not.toContain('高频');
-      expect(point.examFrequency, slug).toBeLessThan(5);
+      expect(point.examFrequency, slug).toBe(0);
       const lesson = packs.knowledge.lessons.find((l) => l.kpSlug === slug)!;
       expect(lesson, slug).toBeDefined();
       expect(Object.keys(lesson).sort(), slug).toEqual(lessonKeys);
@@ -59,6 +60,39 @@ describe('映射二期P1 内容包', () => {
       whys.add(lesson.why);
     }
     expect(whys.size).toBe(4); // 逐卡绑定原理，非模板复制
+
+    // 考频域汇总防回归（Codex 首轮退回）：按 PC「考频洞察」表达式
+    // domainFreq += examFrequency||0 逐域求和，12 域须与 P1 前基线逐域一致，
+    // 四细目占位不得改变分值与排名；原有真实权重仍正常参与（总分 223）。
+    const domainFreq = new Map<string, number>();
+    for (const point of packs.knowledge.points) {
+      domainFreq.set(point.domainSlug, (domainFreq.get(point.domainSlug) ?? 0) + (point.examFrequency || 0));
+    }
+    expect(Object.fromEntries(domainFreq)).toEqual({
+      architecture: 95,
+      databases: 32,
+      'computer-systems': 19,
+      'software-engineering': 16,
+      'operating-systems': 12,
+      'emerging-tech': 12,
+      networks: 11,
+      security: 8,
+      'project-management': 8,
+      'design-patterns': 4,
+      'applied-math': 3,
+      'information-systems': 3,
+    });
+    const ranked = [...domainFreq.entries()].sort((a, b) => b[1] - a[1]).map(([slug]) => slug);
+    expect(ranked.indexOf('software-engineering')).toBe(3); // 第 4，未被占位抬到第 3
+    expect([...domainFreq.values()].reduce((a, b) => a + b, 0)).toBe(223);
+
+    // kp-413 精讲两段一致（Codex 首轮退回）：why 排序无直接耦合在数据耦合之前，
+    // pitfalls 不得无条件称数据耦合最低。
+    const kp413 = packs.knowledge.lessons.find((l) => l.kpSlug === 'kp-413')!;
+    expect(kp413.why).toContain('无直接耦合、数据耦合');
+    expect(kp413.pitfalls).toContain('数据耦合|有直接交互时最低');
+    expect(kp413.pitfalls).toContain('无直接耦合更低');
+    expect(kp413.pitfalls).not.toContain('数据耦合|最低');
 
     const past = packs.pastExam.questions;
     expect(past).toHaveLength(526);
