@@ -11,6 +11,16 @@ import { Select } from './Select.js';
 import { AnswerCard } from './AnswerCard.js';
 import { simAnswerState, simChoiceBadge, simItemDone } from './simAnswerState.js';
 import { draftPayload, encodeDraft, recoverDraft, type DraftAnswers } from './simulationDraft.js';
+import {
+  hasUnsavedCaseDraft, hasUnsavedEssayDraft,
+  type CaseDraftSnapshot, type EssayFormSnapshot, type EssayRecommendation,
+} from './subjectPrep.js';
+
+const scrollToId = (id: string) => {
+  window.setTimeout(() => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 0);
+};
 
 /**
  * M3 考试闭环前端：全真模拟三科、案例演练、论文、真题卷。
@@ -545,7 +555,11 @@ interface CaseSummary {
   recent: { id: number; caseTitle: string; selfScore: number; maxScore: number; errorTags: string[] }[];
 }
 
-export function CaseView({ focus }: { focus: boolean }) {
+export function CaseView({ focus, openRequest }: {
+  focus: boolean;
+  openRequest?: { caseId: number; nonce: number } | null;
+}) {
+  const { confirm, dialog } = useConfirm();
   const [cases, setCases] = useState<CaseMaterial[]>([]);
   const [errorTags, setErrorTags] = useState<string[]>([]);
   const [summary, setSummary] = useState<CaseSummary | null>(null);
@@ -557,13 +571,15 @@ export function CaseView({ focus }: { focus: boolean }) {
   const [msg, setMsg] = useState('');
   const [aiFeedback, setAiFeedback] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [submittedDraft, setSubmittedDraft] = useState<CaseDraftSnapshot | null>(null);
+  const [casesLoaded, setCasesLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
     const [list, sum] = await Promise.all([
       api<{ cases: CaseMaterial[]; errorTags: string[] }>('/api/cases'),
       api<CaseSummary>('/api/cases/summary'),
     ]);
-    setCases(list.cases); setErrorTags(list.errorTags); setSummary(sum);
+    setCases(list.cases); setErrorTags(list.errorTags); setSummary(sum); setCasesLoaded(true);
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -571,6 +587,41 @@ export function CaseView({ focus }: { focus: boolean }) {
     setActive(cs);
     setAnswers(cs.questions.map(() => ''));
     setSelfScore(''); setTags([]); setReference(null); setMsg(''); setAiFeedback('');
+    setSubmittedDraft(null);
+  };
+  // #107：推荐卡打开对应 id 案例；已有未提交草稿先确认，不静默覆盖。
+  const openById = useCallback(async (caseId: number) => {
+    const target = cases.find((c) => c.id === caseId);
+    if (!target) { setMsg('该案例不在已审核列表中，未跳转。'); return; }
+    if (active?.id === caseId) { scrollToId('case-drill-panel'); return; }
+    if (active && hasUnsavedCaseDraft({ answers, selfScore, tags, submitted: submittedDraft })) {
+      const ok = await confirm({
+        title: '切换案例',
+        message: `当前案例「${active.title}」有未提交的案例草稿，切换到「${target.title}」将丢弃未提交内容。确定切换？`,
+        confirmLabel: '丢弃并切换', cancelLabel: '留在当前案例', danger: true,
+      });
+      if (!ok) { scrollToId('case-drill-panel'); return; }
+    }
+    open(target);
+    scrollToId('case-drill-panel');
+  }, [cases, active, answers, selfScore, tags, submittedDraft, confirm]);
+  const handledCaseNonce = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRequest || handledCaseNonce.current === openRequest.nonce) return;
+    if (!casesLoaded) return; // 列表未加载完，等加载后由本 effect 重跑
+    handledCaseNonce.current = openRequest.nonce;
+    void openById(openRequest.caseId);
+  }, [openRequest, casesLoaded, openById]);
+  const backToList = async () => {
+    if (active && hasUnsavedCaseDraft({ answers, selfScore, tags, submitted: submittedDraft })) {
+      const ok = await confirm({
+        title: '返回案例列表',
+        message: `当前案例「${active.title}」有未提交的案例草稿，返回列表将丢弃未提交内容。确定返回？`,
+        confirmLabel: '丢弃并返回', cancelLabel: '继续作答', danger: true,
+      });
+      if (!ok) return;
+    }
+    setActive(null);
   };
   const submit = async () => {
     if (!active) return;
@@ -580,13 +631,16 @@ export function CaseView({ focus }: { focus: boolean }) {
         body: JSON.stringify({ answers, selfScore: Number(selfScore || 0), errorTags: tags }),
       });
       setReference(res.reference);
+      setSubmittedDraft({ answers: [...answers], selfScore, tags: [...tags] });
       setMsg('已记录本次演练，对照参考要点复盘。');
+      window.dispatchEvent(new Event('archlab:subject-recs-refresh'));
       void refresh();
     } catch (err) { setMsg(err instanceof Error ? err.message : '提交失败'); }
   };
 
   return (
-    <section>
+    <section id="case-drill-panel">
+      {dialog}
       {!focus && <h2>案例专项演练</h2>}
       {summary && summary.totalDrills > 0 && (
         <div className="panel">
@@ -599,7 +653,7 @@ export function CaseView({ focus }: { focus: boolean }) {
       )}
       {active ? (
         <article className="panel lesson">
-          <button className="ghost small" onClick={() => setActive(null)}>← 返回案例列表</button>
+          <button className="ghost small" onClick={() => void backToList()}>← 返回案例列表</button>
           <h3>{active.title}</h3>
           <p className="muted">{active.kpName ?? ''} · 满分 {active.maxScore}</p>
           <p>{active.scenario}</p>
@@ -689,7 +743,11 @@ interface Essay {
   reviews: { id: number; kind: string; score: number; comment: string }[];
 }
 
-export function EssayView({ focus }: { focus: boolean }) {
+export function EssayView({ focus, openRequest }: {
+  focus: boolean;
+  openRequest?: { target: EssayRecommendation; nonce: number } | null;
+}) {
+  const { confirm, dialog } = useConfirm();
   const [cards, setCards] = useState<ProjectCard[]>([]);
   const [essays, setEssays] = useState<Essay[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
@@ -700,6 +758,9 @@ export function EssayView({ focus }: { focus: boolean }) {
   );
   const [selfScore, setSelfScore] = useState('');
   const [msg, setMsg] = useState('');
+  const emptyEssayForm: EssayFormSnapshot = { id: null, title: '', topic: '', abstract: '', body: '', projectCardId: '' };
+  const [essayBaseline, setEssayBaseline] = useState<EssayFormSnapshot>(emptyEssayForm);
+  const [essaysLoaded, setEssaysLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
     const [c, e, meta] = await Promise.all([
@@ -707,7 +768,7 @@ export function EssayView({ focus }: { focus: boolean }) {
       api<{ essays: Essay[] }>('/api/essays'),
       api<{ topics: string[]; templates: typeof templates }>('/api/essays/meta'),
     ]);
-    setCards(c.cards); setEssays(e.essays); setTopics(meta.topics); setTemplates(meta.templates);
+    setCards(c.cards); setEssays(e.essays); setTopics(meta.topics); setTemplates(meta.templates); setEssaysLoaded(true);
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -730,13 +791,17 @@ export function EssayView({ focus }: { focus: boolean }) {
     };
     if (essayForm.id) {
       await api(`/api/essays/${essayForm.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      setEssayBaseline({ ...essayForm });
     } else {
       const res = await api<{ essay: Essay }>('/api/essays', {
         method: 'POST', body: JSON.stringify(payload),
       });
-      setEssayForm((f) => ({ ...f, id: res.essay.id }));
+      const saved = { ...essayForm, id: res.essay.id };
+      setEssayForm(saved);
+      setEssayBaseline(saved);
     }
     setMsg('论文已保存。');
+    window.dispatchEvent(new Event('archlab:subject-recs-refresh'));
     void refresh();
   };
   const selfReview = async () => {
@@ -761,8 +826,48 @@ export function EssayView({ focus }: { focus: boolean }) {
     }
   };
 
+  // #107：推荐定位论文写作区；已有未保存草稿先确认，不静默覆盖。
+  const switchEssayForm = useCallback(async (next: EssayFormSnapshot, notice: string) => {
+    if (hasUnsavedEssayDraft(essayForm, essayBaseline)) {
+      const ok = await confirm({
+        title: '切换论文',
+        message: '当前有未保存的论文草稿，切换将丢弃未保存内容。确定切换？先保存可保留草稿。',
+        confirmLabel: '丢弃并切换', cancelLabel: '留在当前草稿', danger: true,
+      });
+      if (!ok) { scrollToId('essay-writing-panel'); return; }
+    }
+    setEssayForm(next);
+    setEssayBaseline(next);
+    setMsg(notice);
+    scrollToId('essay-writing-panel');
+  }, [essayForm, essayBaseline, confirm]);
+  const handledEssayNonce = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRequest || handledEssayNonce.current === openRequest.nonce) return;
+    const target = openRequest.target;
+    if (target.kind === 'essay' && !essaysLoaded) return;
+    handledEssayNonce.current = openRequest.nonce;
+    if (target.kind === 'topic') {
+      void switchEssayForm(
+        { id: null, title: '', topic: target.topic, abstract: '', body: '', projectCardId: '' },
+        `已按主题建稿：${target.topic}。填写摘要与正文后保存。`,
+      );
+    } else {
+      const found = essays.find((e) => e.id === target.essayId);
+      if (!found) { setMsg('该稿件不存在，未切换。'); return; }
+      void switchEssayForm(
+        {
+          id: found.id, title: found.title, topic: found.topic, abstract: found.abstract,
+          body: found.body, projectCardId: found.projectCardId ? String(found.projectCardId) : '',
+        },
+        `已打开草稿：${found.title || found.topic}。`,
+      );
+    }
+  }, [openRequest, essays, essaysLoaded, switchEssayForm]);
+
   return (
     <section>
+      {dialog}
       {!focus && <h2>论文训练</h2>}
       {msg && <p className="hint">{msg}</p>}
       <div className="panel">
@@ -776,7 +881,7 @@ export function EssayView({ focus }: { focus: boolean }) {
           </details>
         ))}
       </div>
-      <div className="panel">
+      <div className="panel" id="essay-writing-panel">
         <h3>写作</h3>
         <div className="toolbar">
           <Select value={essayForm.topic} ariaLabel="论文题目" placeholder="选择论文题目"
@@ -809,7 +914,9 @@ export function EssayView({ focus }: { focus: boolean }) {
           </label>
           <button className="ghost" onClick={() => void selfReview()}>记录自评</button>
           <button className="ghost" onClick={() => void aiReview()}>AI 批改</button>
-          <button className="ghost" onClick={() => setEssayForm({ id: null, title: '', topic: '', abstract: '', body: '', projectCardId: '' })}>
+          <button className="ghost" onClick={() => void switchEssayForm(
+            { id: null, title: '', topic: '', abstract: '', body: '', projectCardId: '' }, '已新建一篇。',
+          )}>
             新建一篇
           </button>
         </div>
@@ -824,10 +931,10 @@ export function EssayView({ focus }: { focus: boolean }) {
                   {e.title} · 摘要 {e.wordCheck.abstractCount} 字 · 正文 {e.wordCheck.bodyCount} 字
                   {e.reviews[0] && ` · 最近自评 ${e.reviews[0].score}`}
                 </span>
-                <button className="ghost small" onClick={() => setEssayForm({
+                <button className="ghost small" onClick={() => void switchEssayForm({
                   id: e.id, title: e.title, topic: e.topic, abstract: e.abstract,
                   body: e.body, projectCardId: e.projectCardId ? String(e.projectCardId) : '',
-                })}>
+                }, `已打开：${e.title || e.topic}。`)}>
                   打开编辑
                 </button>
               </li>
