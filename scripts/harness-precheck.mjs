@@ -13,6 +13,9 @@
 //     --issue-body issue.md [--comments comments.json] [--open-pulls pulls.json] \
 //     [--migration-base main-migrations.ts --migration-head migrations.ts \
 //      --owner 开发二 --main-sha <40位hex>]
+// 必填口径（fail-closed）：离线 --changed-files 必填且非空，漏传即失败，
+// 不按空变更集判低风险放行；带 --migration-base/--migration-head 时两者
+// 须成对，且 --owner/--task/--main-sha 必填，缺一即失败、不误报通过。
 // 用法（在线，与 workflow 相同 env，API 回读后严格判定）：
 //   PR_BODY=... PR_HEAD_SHA=... PR_NUMBER=... PR_REPO=... GITHUB_TOKEN=... \
 //     node scripts/harness-precheck.mjs --online
@@ -39,6 +42,7 @@ export function responsibleFor(failure) {
   }
   if (code === 'receipt-missing-product') return '产品验收';
   if (code.startsWith('migration-')) return failure.responsible ?? '主控';
+  if (code === 'changed-files-missing') return '主控';
   if (code.startsWith('owner-') || code.startsWith('api-') || code === 'draft-flag-invalid') {
     return '主控';
   }
@@ -84,6 +88,15 @@ export function formatPrecheck({ body, ctx, result, migration }) {
     ...result.failures,
     ...(migration ? migration.failures.map((f) => ({ field: '迁移号', ...f })) : []),
   ];
+  // 变更文件清单缺失/为空时风险识别无据：不按低风险放行（离线漏传
+  // --changed-files 的 fail-open 形态），补齐真实变更路径后重跑。
+  if (!Array.isArray(ctx.changedFiles) || ctx.changedFiles.length === 0) {
+    failures.push({
+      field: '预检参数',
+      code: 'changed-files-missing',
+      message: '变更文件清单未提供或为空（离线须 --changed-files <逗号分隔变更路径>）；无变更路径无法识别风险类别，不按低风险放行，补齐后重新预检',
+    });
+  }
   if (failures.length === 0) {
     lines.push('预检通过：与线上正式 harness 同一校验逻辑判定无失败项；转 ready 后线上仍严格复检，独立回执与 Codex 验收照常。');
   } else {
@@ -95,16 +108,30 @@ export function formatPrecheck({ body, ctx, result, migration }) {
   return { text: lines.join('\n'), ok: failures.length === 0, failures };
 }
 
+// --flag value 解析：值缺失或下一 token 是另一个 --flag 时记为 undefined，
+// 使「漏传值」落入必填缺失判定，不把下一个 flag 名当值吞掉。
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--online' || argv[i] === '--templates-only') {
       args[argv[i].slice(2)] = true;
     } else if (argv[i].startsWith('--')) {
-      args[argv[i].slice(2)] = argv[++i];
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        args[argv[i].slice(2)] = undefined;
+      } else {
+        args[argv[i].slice(2)] = next;
+        i++;
+      }
     }
   }
   return args;
+}
+
+function failUsage(lines) {
+  console.log('harness-precheck 失败，停止交验，逐项修复后重新预检：');
+  for (const line of lines) console.log(`- [责任人:主控] ${line}`);
+  process.exit(2);
 }
 
 async function main() {
@@ -129,9 +156,19 @@ async function main() {
     ctx = await collectContext({ ...process.env, PR_DRAFT: 'false' });
     ctx.draft = false; // 预检恒按转 ready 后的正式严格口径判定
   } else {
-    if (!args.body || !args.head) {
-      console.log('用法见文件头注释：离线须 --body <正文文件> --head <40位hex>，或 --online 走 workflow 同 env');
-      process.exit(2);
+    const changedFiles = args['changed-files']
+      ? args['changed-files'].split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    if (!args.body || !args.head || changedFiles.length === 0) {
+      const missing = [
+        ...(!args.body ? ['缺少必填参数 --body <正文文件>'] : []),
+        ...(!args.head ? ['缺少必填参数 --head <40位hex>'] : []),
+        ...(changedFiles.length === 0
+          ? ['缺少必填参数 --changed-files <逗号分隔变更路径>：无变更路径无法识别风险类别，不按低风险放行']
+          : []),
+      ];
+      console.log('用法见文件头注释：离线须 --body <正文文件> --head <40位hex> --changed-files <变更路径>，或 --online 走 workflow 同 env');
+      failUsage(missing);
     }
     body = readFileSync(args.body, 'utf8');
     const comments = args.comments ? JSON.parse(readFileSync(args.comments, 'utf8')) : {};
@@ -161,9 +198,7 @@ async function main() {
           }
         : undefined,
       openPulls: args['open-pulls'] ? JSON.parse(readFileSync(args['open-pulls'], 'utf8')) : [],
-      changedFiles: args['changed-files']
-        ? args['changed-files'].split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
+      changedFiles,
       commentsById,
       apiFailures: [],
     };
@@ -171,6 +206,14 @@ async function main() {
 
   let migration = null;
   if (args['migration-base'] || args['migration-head']) {
+    const migrationMissing = [
+      ...(!args['migration-base'] ? ['缺少必填参数 --migration-base <最新 main 迁移文件>（与 --migration-head 成对）'] : []),
+      ...(!args['migration-head'] ? ['缺少必填参数 --migration-head <本分支迁移文件>（与 --migration-base 成对）'] : []),
+      ...(!args.owner ? ['缺少必填参数 --owner <实现者>：迁移登记核对必填，不静默放行'] : []),
+      ...(!args.task ? ['缺少必填参数 --task <任务号>：迁移登记核对必填，不静默放行'] : []),
+      ...(!args['main-sha'] ? ['缺少必填参数 --main-sha <最新 main 40 位 SHA>：迁移登记基线核对必填，不静默放行'] : []),
+    ];
+    if (migrationMissing.length) failUsage(migrationMissing);
     migration = checkMigrations({
       baseText: readFileSync(args['migration-base'], 'utf8'),
       headText: readFileSync(args['migration-head'], 'utf8'),

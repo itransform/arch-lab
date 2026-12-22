@@ -6,13 +6,16 @@
 // 非迁移 PR 通过；预检与正式 harness 共用 check()，无绕过。
 
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
 import { check, identifyRisks, receiptTemplates } from '../scripts/harness-check.mjs';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
 import { formatPrecheck, responsibleFor } from '../scripts/harness-precheck.mjs';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
-import { checkMigrations } from '../scripts/migration-check.mjs';
+import { checkMigrations, parseMigrations } from '../scripts/migration-check.mjs';
 
 const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const MAIN_SHA = '289edd65d1ecc17b0f9357c07c5b5b5c88df0c30';
@@ -315,3 +318,187 @@ describe('#126 迁移号分配', () => {
     expect(result.failures.map((f: any) => f.code)).toContain('migration-version-gap');
   });
 });
+
+// ---------- 测试二阻塞修复：迁移解析 fail-closed + CLI 必填参数 ----------
+
+function appendEntry(text: string, line: string): string {
+  return text.replace(/\n\];\n$/, `\n${line}\n];\n`);
+}
+
+describe('#126 阻塞1 迁移解析 fail-closed（不可见 version 写法）', () => {
+  const base32 = () => migrationsText(32, { 32: V32_PUBLISHED });
+  const variants: Array<[string, string, string]> = [
+    ['version:0（v≤0）', "  { version: 0, name: 'zero', sql: `SELECT 1;` },", 'migration-version-invalid'],
+    ['version:-1（v≤0 且不可见）', "  { version: -1, name: 'neg', sql: `SELECT 1;` },", 'migration-parse'],
+    ['version : 99（冒号前空格）', "  { version : 99, name: 'spaced', sql: `SELECT 1;` },", 'migration-parse'],
+    ['"version":99（双引号键）', '  { "version": 99, name: \'quoted\', sql: `SELECT 1;` },', 'migration-parse'],
+    ["'version':99（单引号键）", "  { 'version': 99, name: 'quoted', sql: `SELECT 1;` },", 'migration-parse'],
+    ['version:+99（正号）', "  { version: +99, name: 'plus', sql: `SELECT 1;` },", 'migration-parse'],
+    ['"version":33（号合法但写法非规范）', '  { "version": 33, name: \'next\', sql: `SELECT 1;` },', 'migration-parse'],
+    ['{version,...}（简写不可见）', "  { version, name: 'shorthand', sql: `SELECT 1;` },", 'migration-parse'],
+  ];
+  for (const [label, line, code] of variants) {
+    it(`${label} 被拒绝，不漏计放行`, () => {
+      const result = checkMigrations({
+        baseText: base32(),
+        headText: appendEntry(base32(), line),
+        registry: emptyRegistry, owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.failures.map((f: any) => f.code)).toContain(code);
+    });
+  }
+
+  it('最新 main 侧含不可见 version 写法同样拒绝', () => {
+    const result = checkMigrations({
+      baseText: appendEntry(base32(), "  { version : 99, name: 'spaced', sql: `SELECT 1;` },"),
+      headText: migrationsText(33, { 32: V32_PUBLISHED, 33: V32_CONFLICT }),
+      registry: {
+        reservations: [{
+          version: 33, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+        }],
+      },
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+  });
+
+  it('空迁移清单拒绝，不按 v0 非迁移变更放行', () => {
+    const result = checkMigrations({
+      baseText: '', headText: '', registry: emptyRegistry,
+      owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.failures.map((f: any) => f.code)).toContain('migration-parse');
+    expect(parseMigrations(migrationsText(2), '本分支').failures).toEqual([]);
+  });
+});
+
+describe('#126 阻塞2 CLI 必填参数缺失即失败', () => {
+  const registered33 = {
+    reservations: [{
+      version: 33, owner: '开发二', task: TASK, baseMainSha: MAIN_SHA, status: 'reserved',
+    }],
+  };
+  const base32 = () => migrationsText(32, { 32: V32_PUBLISHED });
+  const head33 = () => migrationsText(33, { 32: V32_PUBLISHED, 33: V32_CONFLICT });
+
+  for (const omit of ['owner', 'task', 'mainSha'] as const) {
+    it(`checkMigrations 有新迁移时漏传 ${omit} 失败，不跳过登记核对`, () => {
+      const args: any = {
+        baseText: base32(), headText: head33(), registry: registered33,
+        owner: '开发二', task: TASK, mainSha: MAIN_SHA,
+      };
+      delete args[omit];
+      const result = checkMigrations(args);
+      expect(result.ok).toBe(false);
+      expect(result.failures.map((f: any) => f.code)).toContain('migration-args-missing');
+    });
+  }
+
+  it('checkMigrations 有新迁移时三者全漏传失败', () => {
+    const result = checkMigrations({
+      baseText: base32(), headText: head33(), registry: registered33,
+    } as any);
+    expect(result.ok).toBe(false);
+    expect(result.failures.filter((f: any) => f.code === 'migration-args-missing').length)
+      .toBe(3);
+  });
+
+  function migrationFixture() {
+    const dir = mkdtempSync(join(tmpdir(), 'archlab-migration-check-'));
+    const files = {
+      base: join(dir, 'base-migrations.ts'),
+      head: join(dir, 'head-migrations.ts'),
+      registry: join(dir, 'migration-reservations.json'),
+      body: join(dir, 'pr-body.md'),
+    };
+    writeFileSync(files.base, base32());
+    writeFileSync(files.head, head33());
+    writeFileSync(files.registry, JSON.stringify(registered33));
+    writeFileSync(files.body, body());
+    return files;
+  }
+
+  function runMigrationCli(extra: string[]) {
+    const files = migrationFixture();
+    return spawnSync('node', [
+      'scripts/migration-check.mjs',
+      '--base-file', files.base, '--head-file', files.head,
+      '--registry', files.registry, ...extra,
+    ], { encoding: 'utf8' });
+  }
+
+  const fullArgs = ['--owner', '开发二', '--task', String(TASK), '--main-sha', MAIN_SHA];
+  for (const flag of ['--owner', '--task', '--main-sha']) {
+    it(`migration-check CLI 漏传 ${flag} 失败且不误报通过`, () => {
+      const args = fullArgs.filter((_, i, a) => a[i] !== flag && a[i - 1] !== flag);
+      const run = runMigrationCli(args);
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toContain('缺少必填参数');
+      expect(run.stdout).toContain(flag);
+      expect(run.stdout).not.toContain('migration-check 通过');
+    });
+  }
+
+  it('migration-check CLI 参数齐全且登记一致时通过（正例对照）', () => {
+    const run = runMigrationCli(fullArgs);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('migration-check 通过');
+  });
+
+  it('migration-check CLI --owner 漏传值（flag 在末尾）失败', () => {
+    const run = runMigrationCli(['--task', String(TASK), '--main-sha', MAIN_SHA, '--owner']);
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toContain('--owner');
+    expect(run.stdout).not.toContain('migration-check 通过');
+  });
+
+  it('离线预检漏传 --changed-files 失败，不按低风险放行', () => {
+    const files = migrationFixture();
+    const run = spawnSync('node', [
+      'scripts/harness-precheck.mjs', '--body', files.body, '--head', HEAD,
+      '--task', String(TASK), '--pr', String(PR), '--repo', REPO,
+    ], { encoding: 'utf8' });
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toContain('--changed-files');
+    expect(run.stdout).not.toContain('预检通过');
+  });
+
+  it('离线预检 --changed-files 为空值失败', () => {
+    const files = migrationFixture();
+    const run = spawnSync('node', [
+      'scripts/harness-precheck.mjs', '--body', files.body, '--head', HEAD,
+      '--task', String(TASK), '--pr', String(PR), '--repo', REPO,
+      '--changed-files', ' , ',
+    ], { encoding: 'utf8' });
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toContain('--changed-files');
+    expect(run.stdout).not.toContain('预检通过');
+  });
+
+  it('离线预检带迁移检查但漏传 --owner/--main-sha 失败', () => {
+    const files = migrationFixture();
+    const run = spawnSync('node', [
+      'scripts/harness-precheck.mjs', '--body', files.body, '--head', HEAD,
+      '--task', String(TASK), '--pr', String(PR), '--repo', REPO,
+      '--changed-files', 'src/db/migrations.ts',
+      '--migration-base', files.base, '--migration-head', files.head,
+      '--registry', files.registry,
+    ], { encoding: 'utf8' });
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toContain('--owner');
+    expect(run.stdout).toContain('--main-sha');
+    expect(run.stdout).not.toContain('预检通过');
+  });
+
+  it('formatPrecheck 变更清单为空时报 changed-files-missing', () => {
+    const { report } = precheck(body(), ctx(goodComments(), []));
+    expect(report.ok).toBe(false);
+    const f = report.failures.find((x: any) => x.code === 'changed-files-missing');
+    expect(f).toBeTruthy();
+    expect(responsibleFor(f)).toBe('主控');
+  });
+});
+

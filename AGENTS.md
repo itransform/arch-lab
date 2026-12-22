@@ -90,7 +90,8 @@
   补签；迁移号由主控在 `docs/migration-reservations.json` 登记唯一
   版本与 owner/当前 main SHA，共享迁移文件串行合入，提交前跑
   `node scripts/migration-check.mjs` 与最新 main 比较，同号不同 SQL
-  或过期冲突基线停止交验。细则见
+  或过期冲突基线停止交验；预检离线 `--changed-files` 与迁移检查
+  `--owner/--task/--main-sha` 为必填，漏传即失败、不误报通过。细则见
   [docs/pr-checklist.md](docs/pr-checklist.md) §1.1。
 - 正式交验 = harness 绿 + 独立测试回执 + 产品验收回执 + Codex 对当前
   HEAD 明确结论 + 合并授权，缺一不可。

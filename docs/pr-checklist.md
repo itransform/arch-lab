@@ -65,7 +65,13 @@ node scripts/migration-check.mjs --base-ref origin/main --head-ref HEAD \
 
 已发布迁移须保持原样、版本唯一且自 1 连续；同号不同 SQL、缺号或
 登记基线过期（过期冲突基线）即停止交验，先并入最新 main、顺延新号
-并重新登记。非迁移 PR 迁移清单与 main 一致时直接通过、无须登记。
+并重新登记。非迁移 PR 迁移清单与 main 一致时无须登记。参数口径
+fail-closed：离线预检 `--changed-files` 必填且非空，漏传即失败、不按
+低风险放行；`migration-check` 的 `--owner/--task/--main-sha` 必填，
+预检带迁移检查时三者同样必填且 `--migration-base/--migration-head`
+成对，缺一即失败、不误报通过。迁移条目只接受规范写法
+`{version:<正整数>,name:'<名>',sql:\`<SQL>\`}`，`version:0/-1`、
+`version : 99`、`"version":99` 等非规范/不可见写法一律拒绝。
 
 ## 2. 正文与证据要求
 
