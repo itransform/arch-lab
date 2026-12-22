@@ -1,13 +1,17 @@
 name: harness
 
-# 正文编辑（edited）必须重跑：先推送、后改正文回填 HEAD，靠 edited 转绿，不推空提交。
+# 正文编辑（edited）必须重跑：先草稿开 PR，独立测试/产品在草稿 PR 评论
+# 发表固定结构回执，作者回填 permalink 后编辑正文靠 edited 转绿，不推空提交。
 # ready_for_review 触发正式严格检查；converted_to_draft 回到只警告模式。
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
 
+# 最小只读：checkout 脚本 + 回读任务 Issue/在途 PR/变更文件/回执评论。
 permissions:
   contents: read
+  pull-requests: read
+  issues: read
 
 concurrency:
   group: harness-${{ github.event.pull_request.number }}
@@ -21,10 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # 正文/head/draft 经 env 传入，禁止拼进 shell 命令（防正文注入）。
+      # 正文/head/draft/编号/仓库/token 经 env 传入，禁止拼进 shell 命令（防正文注入）。
       - name: harness-check
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/harness-check.mjs
