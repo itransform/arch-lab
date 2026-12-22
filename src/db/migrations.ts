@@ -730,4 +730,9 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     name: 'retire-pending2-old-keys',
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-hotspot-hallucination-2-v2','variant-602-6-v2'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-hotspot-hallucination-2-v2','variant-602-6-v2');`,
   },
+  {
+    version: 30,
+    name: 'approve-pending2-v3',
+    sql: `UPDATE questions SET review_status = 'approved' WHERE manually_edited = 0 AND review_status = 'pending' AND retired = 0 AND content_key IN ('variant-hotspot-hallucination-2-v3','variant-602-6-v3');`,
+  },
 ];

@@ -32,11 +32,11 @@ const KEEP_PENDING: string[] = [];
 const RELEASED_KEYS = NEW_KEYS;
 
 describe('批4需修订11道改写 内容包', () => {
-  it('354 不变、352/2、新key 复验状态、旧key不在包、答案A3/B2/C3/D3、唯一最长0/11、解析逐项引用', () => {
+  it('354 不变、354/0、新key 复验状态、旧key不在包、答案A3/B2/C3/D3、唯一最长0/11、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(2);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(354);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(0);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -72,7 +72,7 @@ describe('批4需修订11道改写 内容包', () => {
 });
 
 describe('批4需修订11道 v27迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数880=844+2+34、幂等', () => {
+  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数880=846+0+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -81,15 +81,15 @@ describe('批4需修订11道 v27迁移与真实入口', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(844);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(846);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(0);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     for (const slug of ['kp-501', 'kp-506', 'kp-302', 'kp-604']) {
       const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
       for (const key of NEW_KEYS) {
         const row = db.prepare(`SELECT id,kp_id FROM questions WHERE content_key=?`).get(key) as any;
         const kpId = (db.prepare(`SELECT id FROM knowledge_points WHERE slug=?`).get(slug) as any).id;
-        // 放行题进本考点组卷；保持 pending 与他考点题不进
+        // 放行题进本考点组卷；他考点题不进
         expect(ids.has(row.id), `${slug} ${key}`).toBe(RELEASED_KEYS.includes(key) && row.kp_id === kpId);
       }
     }
@@ -144,9 +144,9 @@ describe('批4需修订11道 v27迁移与真实入口', () => {
         { review_status: KEEP_PENDING.includes(key) ? 'pending' : 'approved', retired: 0 },
       ]);
     }
-    // 升级库计数（本批旧11行保留）：891 = 844 + 2 + 45
+    // 升级库计数（本批旧11行保留）：891 = 846 + 0 + 45
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(891);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(0);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(45);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(11);
@@ -154,7 +154,7 @@ describe('批4需修订11道 v27迁移与真实入口', () => {
     const sessionIds = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: 'kp-506', count: 50 }).map((q: any) => q.id));
     const idOfKey = (k: string) => (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(k) as any).id;
     const newIds = NEW_KEYS.map(idOfKey);
-    // 旧 retired 与保持 pending 不进组卷、不可答
+    // 旧 retired 不进组卷、不可答
     for (const id of [...oldIds, ...KEEP_PENDING.map(idOfKey)]) {
       expect(sessionIds.has(id)).toBe(false);
       expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] })).toBeNull();

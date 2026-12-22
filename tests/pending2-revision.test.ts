@@ -10,8 +10,8 @@ import {
 } from '../src/domain/learning.js';
 
 // 保持 pending 2 道修订（#79 Codex 安排）：hallucination-2 补题干逐例约束排除
-// 第二可辩护项、602-6 统一选项粒度消除独长；换 -v3 key、新稿 pending、
-// 旧题 v29 retired 保留历史。逐题依据见 docs/pending2-revision.md，放行归 Codex。
+// 第二可辩护项、602-6 统一选项粒度消除独长；换 -v3 key、旧题 v29 retired
+// 保留历史；两题已随 v30 放行 approved。逐题依据见 docs/pending2-revision.md。
 const MAP: Record<string, string> = {
   'variant-hotspot-hallucination-2-v2': 'variant-hotspot-hallucination-2-v3',
   'variant-602-6-v2': 'variant-602-6-v3',
@@ -20,19 +20,18 @@ const OLD_KEYS = Object.keys(MAP);
 const NEW_KEYS = Object.values(MAP);
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
-describe('保持2道修订 内容包', () => {
-  it('354 不变、352/2、新key pending、旧key不在包、答案C/B、正确项非唯一最长、解析逐项引用', () => {
+describe('保持2道修订（已放行） 内容包', () => {
+  it('354 不变、354/0、新key approved、旧key不在包、答案C/B、正确项非唯一最长、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
-    expect(qs.filter((q) => q.reviewStatus === 'pending').map((q) => q.contentKey).sort())
-      .toEqual([...NEW_KEYS].sort());
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(354);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(0);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
       const q = byKey.get(newKey);
       expect(q, newKey).toBeTruthy();
-      expect(q.reviewStatus, newKey).toBe('pending');
+      expect(q.reviewStatus, newKey).toBe('approved');
       expect(q.sourceNote).toContain(`版本隔离:替代旧版${oldKey}`);
       expect(q.options).toHaveLength(4);
       expect(new Set(q.options).size).toBe(4);
@@ -61,8 +60,8 @@ describe('保持2道修订 内容包', () => {
   });
 });
 
-describe('保持2道修订 v29迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数880=844+2+34、幂等', () => {
+describe('保持2道修订 v29迁移与真实入口（v30已放行）', () => {
+  it('全新库：旧key不存在、新key approved 进组卷可提交、计数880=846+0+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -71,19 +70,18 @@ describe('保持2道修订 v29迁移与真实入口', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(844);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(846);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(0);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
-    for (const slug of ['kp-321', 'kp-602']) {
-      const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
-      for (const key of NEW_KEYS) {
-        const id = (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id;
-        expect(ids.has(id), `${slug} ${key}`).toBe(false);
-      }
-    }
+    const kpOf: Record<string, string> = {
+      'variant-hotspot-hallucination-2-v3': 'kp-321',
+      'variant-602-6-v3': 'kp-602',
+    };
     for (const key of NEW_KEYS) {
+      const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: kpOf[key], count: 50 }).map((q: any) => q.id));
       const id = (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id;
-      expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] }), key).toBeNull();
+      expect(ids.has(id), `${kpOf[key]} ${key}`).toBe(true);
+      expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] }), key).not.toBeNull();
     }
     const batch = submitQuizBatch(db, 1, {
       clientId: 'pending2-fresh',
@@ -92,10 +90,10 @@ describe('保持2道修订 v29迁移与真实入口', () => {
         selected: ['A'],
       })),
     });
-    expect(batch.total).toBe(0);
+    expect(batch.total).toBe(2);
   });
 
-  it('升级库：旧2道 pending 转 disputed+retired、新题 pending、历史保留、旧题提交全拒、幂等', () => {
+  it('升级库：旧2道 pending 转 disputed+retired、新题 approved、历史保留、旧题提交全拒、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
@@ -132,28 +130,28 @@ describe('保持2道修订 v29迁移与真实入口', () => {
     }
     for (const key of NEW_KEYS) {
       const rows = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).all(key) as any[];
-      expect(rows, key).toEqual([{ review_status: 'pending', retired: 0 }]);
+      expect(rows, key).toEqual([{ review_status: 'approved', retired: 0 }]);
     }
-    // 升级库计数（本批旧2行保留）：882 = 844 + 2 + 36
+    // 升级库计数（本批旧2行保留）：882 = 846 + 0 + 36
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(882);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(0);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(36);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM review_cards WHERE user_id=1 AND next_review_at LIKE '2030%'`).get() as any).c).toBe(2);
     const idOfKey = (k: string) => (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(k) as any).id;
-    for (const id of [...oldIds, ...NEW_KEYS.map(idOfKey)]) {
+    for (const id of oldIds) {
       expect(answerQuestion(db, 1, { questionId: id, selected: ['A'] })).toBeNull();
     }
     const batch = submitQuizBatch(db, 1, {
       clientId: 'pending2-upgrade',
       answers: [...oldIds, ...NEW_KEYS.map(idOfKey)].map((questionId) => ({ questionId, selected: ['A'] })),
     });
-    expect(batch.total).toBe(0);
-    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(2);
+    expect(batch.total).toBe(2); // 仅新版 2 题计入，旧 retired 拒提交
+    expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(4);
     const overview = quizOverview(db, 1);
-    expect(overview.reviewPriority.wrongQuestions).toBe(0);
-    expect(overview.wrongGroups).toEqual([]);
+    expect(overview.reviewPriority.wrongQuestions).toBe(2); // 新版2题选A均错进错题，旧题历史不计
+    expect(overview.wrongGroups).toHaveLength(2);
   });
 
   it('人工编辑保护：manual 状态不覆盖但 retired 拒提交；rejected/disputed 不变', () => {

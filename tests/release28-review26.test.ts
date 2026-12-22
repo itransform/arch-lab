@@ -5,8 +5,8 @@ import { loadContentPacks, seedContent } from '../src/content/seed.js';
 import { answerQuestion, quizSession } from '../src/domain/learning.js';
 import { startSimulation } from '../src/domain/exam.js';
 
-// 28道修订题复验放行26（#94 Codex verified 定版：放行26、保持2 pending）；
-// 内容与 key 不改，仅 reviewStatus pending->approved + v28 迁移。
+// 28道修订题复验放行26（#94 Codex verified 定版：放行26、保持2 pending，
+// 该 2 道已随 v30 放行）；内容与 key 不改，仅 reviewStatus + v28 迁移。
 const RELEASE26 = [
   'variant-hotspot-hallucination-1-v2', 'variant-hotspot-rag-1-v2', 'variant-hotspot-rag-2-v2',
   'variant-hotspot-rag-3-v2', 'variant-hotspot-datalake-2-v2', 'variant-hotspot-datalake-3-v2',
@@ -19,30 +19,29 @@ const RELEASE26 = [
   'variant-603-2-v3',
   'variant-604-2-v2', 'variant-604-3-v2', 'variant-604-5-v2',
 ];
-const KEEP2 = ['variant-hotspot-hallucination-2-v3', 'variant-602-6-v3'];
+const KEEP2 = ['variant-hotspot-hallucination-2-v3', 'variant-602-6-v3']; // v28 时保持 pending，v30 已放行
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('复验放行26 内容包', () => {
-  it('354 不变、approved 352/pending 2、26 approved、保持2 pending', () => {
+  it('354 不变、approved 354/pending 0、26 approved、原保持2已随 v30 放行', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(352);
-    expect(qs.filter((q) => q.reviewStatus === 'pending').map((q) => q.contentKey).sort())
-      .toEqual([...KEEP2].sort());
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(354);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(0);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE26) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
   });
 });
 
 describe('复验放行26 v28迁移与真实入口', () => {
-  it('全新库：计数 880=844+2+34，26 可提交、保持2不可提交，重复 seed 幂等', () => {
+  it('全新库：计数 880=846+0+34，26 与原保持2均可提交，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(844);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(2);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(846);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(0);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
@@ -50,7 +49,7 @@ describe('复验放行26 v28迁移与真实入口', () => {
       expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
     for (const key of KEEP2) {
-      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).toBeNull();
+      expect(answerQuestion(db, 1, { questionId: idOf(key), selected: ['A'] }), key).not.toBeNull();
     }
   });
 
@@ -104,7 +103,7 @@ describe('复验放行26 v28迁移与真实入口', () => {
     ).toBe(1);
   });
 
-  it('人工保护：人工 rejected/编辑 pending/存疑/停用不被 v28 覆盖，保持2不放行', () => {
+  it('人工保护：人工 rejected/编辑 pending/存疑/停用不被 v28 覆盖', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     const set = (key: string, status: string, manual: number, retired = 0) =>
@@ -127,7 +126,7 @@ describe('复验放行26 v28迁移与真实入口', () => {
     expect(get(RELEASE26[2])).toBe('disputed');
     expect(get(RELEASE26[3])).toBe('pending');
     for (const key of RELEASE26.slice(4)) expect(get(key), key).toBe('approved');
-    for (const key of KEEP2) expect(get(key), key).toBe('pending');
+    for (const key of KEEP2) expect(get(key), key).toBe('approved'); // seed 已 approved，v28 不动
     expect(runMigrations(db)).toEqual([]);
   });
 });
