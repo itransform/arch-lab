@@ -108,4 +108,104 @@ describe('#107 页面接线（静态守卫，真实点击由独立测试浏览�
     expect(exam).toContain('未提交的案例草稿');
     expect(exam).toContain('未保存的论文草稿');
   });
+
+});
+
+describe('#115 退回修复：异步晚响应与一次性请求守卫（静态守卫，延迟 API 由浏览器探针验证）', () => {
+  const app = readFileSync('web/src/App.tsx', 'utf8');
+  const exam = readFileSync('web/src/ExamViews.tsx', 'utf8');
+
+  it('论文保存：快照 baseline、只补 id 保留保存期间新输入、防重复与切换拦截', () => {
+    expect(exam).toContain('const snapshot: EssayFormSnapshot = { ...essayForm }');
+    expect(exam).toContain('setEssayBaseline({ ...snapshot, id: savedId })');
+    expect(exam).toContain('setEssayForm((f) => ({ ...f, id: savedId }))');
+    expect(exam).toContain('essaySavingRef');
+    expect(exam).toContain('正在保存论文，保存完成后再切换');
+    expect(exam).not.toContain('const saved = { ...essayForm, id: res.essay.id }');
+  });
+
+  it('案例提交/AI：代次守卫晚响应、防重复提交、历史仍刷新', () => {
+    expect(exam).toContain('caseGenRef');
+    expect(exam.match(/caseGenRef\.current !== gen/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(exam.match(/caseGenRef\.current === gen/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(exam).toContain('submitBusyRef');
+    expect(exam).toContain('aiFeedbackForActive');
+  });
+
+  it('一次性打开请求：按 nonce 消费清空，离开科目/换账号/登出清空', () => {
+    expect(exam.match(/onConsumeOpenRequest\?\.\(openRequest\.nonce\)/g)?.length).toBe(2);
+    expect(app).toContain('consumeCaseOpenRequest');
+    expect(app).toContain('consumeEssayOpenRequest');
+    expect(app).toContain("if (view !== 'casesubject') setCaseOpenRequest(null)");
+    expect(app).toContain("if (view !== 'essaysubject') setEssayOpenRequest(null)");
+    expect(app).toContain('}, [user?.id]);');
+  });
+});
+
+describe('#115 独立测试退回：加载失败态与一次性请求不悬置（静态守卫，500 由浏览器探针验证）', () => {
+  const app = readFileSync('web/src/App.tsx', 'utf8');
+  const exam = readFileSync('web/src/ExamViews.tsx', 'utf8');
+
+  it('案例 refresh 捕获异常、失败态区别空态、finally 置 loaded 消费请求', () => {
+    expect(exam).toContain('caseLoadError');
+    expect(exam).toContain('案例列表加载失败，未能确认是否有可练案例（不是暂无案例）');
+    expect(exam).toContain('加载失败，暂无法显示案例列表，请重新加载。');
+    expect(exam).toContain('暂无案例材料。');
+    expect(exam).toMatch(/catch \{\s*if \(caseRefreshSeqRef\.current === seq\) setCaseLoadError\(true\);/);
+  });
+
+  it('论文 refresh 捕获异常、失败态区别空态、finally 置 loaded 消费请求', () => {
+    expect(exam).toContain('essayLoadError');
+    expect(exam).toContain('论文主题、稿件与项目卡加载失败，未能确认是否已有稿件（不是暂无稿件）');
+    expect(exam).toMatch(/catch \{\s*if \(essayRefreshSeqRef\.current === seq\) setEssayLoadError\(true\);/);
+  });
+
+  it('案例推荐失败文案属实：不再声称下方案例列表仍可直接选练', () => {
+    expect(app).not.toContain('下方案例列表仍可直接选练');
+    expect(app).toContain('下方案例列表与推荐使用同一数据、同样无法加载');
+    expect(app).toContain('主题与已有稿件列表可能未加载');
+  });
+
+  it('旧 openRequest 跨挂载不重放：消费清空与离开清空同时存在', () => {
+    expect(exam.match(/onConsumeOpenRequest\?\.\(openRequest\.nonce\)/g)?.length).toBe(2);
+    expect(app).toContain('prev?.nonce === nonce ? null : prev');
+    expect(app).toContain("if (view !== 'casesubject') setCaseOpenRequest(null)");
+    expect(app).toContain("if (view !== 'essaysubject') setEssayOpenRequest(null)");
+  });
+});
+
+describe('#115 对抗性自查：同类入口晚响应/重复提交守卫', () => {
+  const app = readFileSync('web/src/App.tsx', 'utf8');
+  const exam = readFileSync('web/src/ExamViews.tsx', 'utf8');
+
+  it('案例 AI 防重复（ref 守卫，不只靠 state）', () => {
+    expect(exam).toContain('aiBusyRef');
+    expect(exam).toContain('if (!active || aiBusyRef.current || submitBusyRef.current) return;');
+  });
+
+  it('论文自评/AI 批改防重复、失败有提示、与保存互斥', () => {
+    expect(exam).toContain('reviewBusyRef');
+    expect(exam).toContain('自评记录失败');
+    expect(exam).toContain('if (essaySavingRef.current || reviewBusyRef.current) return;');
+  });
+
+  it('项目卡保存防重复、快照保存、晚响应不清空保存期间新输入、失败有提示', () => {
+    expect(exam).toContain('cardSavingRef');
+    expect(exam).toContain('const snapshot = { ...cardForm };');
+    expect(exam).toContain('JSON.stringify(f) === JSON.stringify(snapshot)');
+    expect(exam).toContain('项目卡保存失败');
+    expect(exam).not.toContain('setCardForm({ ...cardForm,');
+  });
+
+  it('列表/推荐刷新序号守卫：旧响应不覆盖新刷新', () => {
+    expect(exam).toContain('caseRefreshSeqRef');
+    expect(exam).toContain('essayRefreshSeqRef');
+    expect(app).toContain('recSeq');
+    expect(app).toContain('seq !== recSeq');
+  });
+
+  it('加载失败时打开推荐提示属实，不误报不存在', () => {
+    expect(exam).toContain('案例列表加载失败，无法打开推荐案例');
+    expect(exam).toContain('稿件列表加载失败，无法打开推荐草稿');
+  });
 });

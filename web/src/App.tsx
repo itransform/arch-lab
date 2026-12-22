@@ -1157,31 +1157,40 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
   const [essayRecs, setEssayRecs] = useState<EssayRecommendation[] | null>(null);
   const [recLoadError, setRecLoadError] = useState(false);
   useEffect(() => {
-    void api<Dashboard>('/api/dashboard').then(setDash).catch(() => setDash(null));
-    void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
+    // 科目切换/卸载后晚响应不写回，避免上一科目推荐串到当前科目。
+    let cancelled = false;
+    let recSeq = 0;
+    void api<Dashboard>('/api/dashboard').then((d) => { if (!cancelled) setDash(d); }).catch(() => { if (!cancelled) setDash(null); });
+    void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => { if (!cancelled) setPoints(d.points); }).catch(() => { if (!cancelled) setPoints([]); });
     const loadRecs = () => {
+      const seq = ++recSeq;
+      const stale = () => cancelled || seq !== recSeq;
       if (subject === 'case') {
         void api<{ cases: SubjectCase[] }>('/api/cases')
-          .then((d) => { setSubjectCases(d.cases); setRecLoadError(false); })
-          .catch(() => { setSubjectCases([]); setRecLoadError(true); });
+          .then((d) => { if (!stale()) { setSubjectCases(d.cases); setRecLoadError(false); } })
+          .catch(() => { if (!stale()) { setSubjectCases([]); setRecLoadError(true); } });
       }
       if (subject === 'essay') {
         void Promise.all([
           api<{ topics: string[] }>('/api/essays/meta'),
           api<{ essays: SubjectEssay[] }>('/api/essays'),
         ]).then(([metaRes, essayRes]) => {
+          if (stale()) return;
           setEssayRecs(recommendEssays(
             metaRes.topics,
             essayRes.essays.map((e) => ({ ...e, bodyCount: e.wordCheck.bodyCount })),
           ));
           setRecLoadError(false);
-        }).catch(() => { setEssayRecs([]); setRecLoadError(true); });
+        }).catch(() => { if (!stale()) { setEssayRecs([]); setRecLoadError(true); } });
       }
     };
     loadRecs();
     // 同页案例提交/论文保存后刷新推荐实际记录，避免标示过期。
     window.addEventListener('archlab:subject-recs-refresh', loadRecs);
-    return () => window.removeEventListener('archlab:subject-recs-refresh', loadRecs);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('archlab:subject-recs-refresh', loadRecs);
+    };
   }, [subject]);
   const pred = dash?.prediction.subjects.find((s) => s.subject === meta.predKey);
   const highWeak = points
@@ -1233,7 +1242,7 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
                 <p className="muted">案例加载中。</p>
               ) : subjectCases.length === 0 ? (
                 <p className="muted">{recLoadError
-                  ? '案例推荐加载失败，未跳转；请刷新重试，下方案例列表仍可直接选练。'
+                  ? '案例推荐加载失败，未跳转；下方案例列表与推荐使用同一数据、同样无法加载，请刷新或重新加载重试。'
                   : '暂无可练的已审核案例，不会跳转到综合选择题冒充案例训练；案例审核通过后会出现在这里。'}</p>
               ) : (
                 <div className="subject-recs">
@@ -1256,7 +1265,7 @@ function SubjectPrep({ subject, go, onOpenCase, onOpenEssay }: {
                 <p className="muted">论文主题加载中。</p>
               ) : essayRecs.length === 0 ? (
                 <p className="muted">{recLoadError
-                  ? '论文推荐加载失败，未跳转；请刷新重试，下方写作区仍可直接建稿。'
+                  ? '论文推荐加载失败，未跳转；请刷新重试，下方写作区仍可直接建稿（主题与已有稿件列表可能未加载）。'
                   : '暂无论文主题与稿件，不会跳转到综合选择题冒充论文训练；主题或稿件出现后会在这里推荐。'}</p>
               ) : (
                 <div className="subject-recs">
@@ -1407,12 +1416,33 @@ export default function App() {
       await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : '操作失败'); }
   };
-  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }); setUser(null); };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
   // #107：三科备考推荐定位到同页案例/论文区，hash 保持本科目，不跳综合刷题。
   const [caseOpenRequest, setCaseOpenRequest] = useState<{ caseId: number; nonce: number } | null>(null);
   const [essayOpenRequest, setEssayOpenRequest] = useState<{ target: EssayRecommendation; nonce: number } | null>(null);
   const openNonce = useRef(0);
+  const logout = async () => {
+    setCaseOpenRequest(null);
+    setEssayOpenRequest(null);
+    await api('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+  };
+  // #115 退回修复：一次性打开请求由子组件按 nonce 精确消费清空；
+  // 离开本科目或换账号时清空未消费请求，重新进入不重放旧推荐。
+  const consumeCaseOpenRequest = useCallback((nonce: number) => {
+    setCaseOpenRequest((prev) => (prev?.nonce === nonce ? null : prev));
+  }, []);
+  const consumeEssayOpenRequest = useCallback((nonce: number) => {
+    setEssayOpenRequest((prev) => (prev?.nonce === nonce ? null : prev));
+  }, []);
+  useEffect(() => {
+    if (view !== 'casesubject') setCaseOpenRequest(null);
+    if (view !== 'essaysubject') setEssayOpenRequest(null);
+  }, [view]);
+  useEffect(() => {
+    setCaseOpenRequest(null);
+    setEssayOpenRequest(null);
+  }, [user?.id]);
   useEffect(() => {
     const onHash = () => {
       const hash = window.location.hash.split('?')[0];
@@ -1647,7 +1677,8 @@ export default function App() {
         <section>
           <SubjectPrep subject="case" go={go}
             onOpenCase={(caseId) => setCaseOpenRequest({ caseId, nonce: ++openNonce.current })} />
-          <CaseView focus={focus} openRequest={caseOpenRequest} />
+          <CaseView focus={focus} openRequest={caseOpenRequest}
+            onConsumeOpenRequest={consumeCaseOpenRequest} />
         </section>
       )}
       {view === 'essaysubject' && (
@@ -1659,7 +1690,8 @@ export default function App() {
               <button className="ghost" onClick={() => go('knowledge')}>热点提纲（精讲）</button>
             </div>
           </div>
-          <EssayView focus={focus} openRequest={essayOpenRequest} />
+          <EssayView focus={focus} openRequest={essayOpenRequest}
+            onConsumeOpenRequest={consumeEssayOpenRequest} />
         </section>
       )}
       {view === 'report' && (
