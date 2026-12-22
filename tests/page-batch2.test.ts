@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 describe('页面改版第二批：今日学习+全真模拟', () => {
   it('今日计划步骤直达、预估摘要可点、专注隐藏（#111 去重复任务流入口）', () => {
     const app = readFileSync('web/src/App.tsx', 'utf8');
-    for (const m of ['今日学习计划', '开始 {minutes} 分钟计划', '三科预估摘要']) {
+    for (const m of ['今日学习计划', '继续今日计划', '分钟今日计划', '三科预估摘要']) {
       expect(app).toContain(m);
     }
     expect(app).not.toContain('今日防遗忘流程');

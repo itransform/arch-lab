@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 const app = readFileSync('web/src/App.tsx', 'utf8');
 describe('AL批次二回归', () => {
   it('AL-09 草稿带组卷条件、恢复题量与实卷一致、末题回绕未完成', () => {
-    expect(app).toContain('mode, quizCount, sourceFilter, kpSlug: initialKp');
+    // #121：草稿槽带身份（计划/自主）、日期、模式与组卷条件，恢复不混淆。
+    expect(app).toContain('planId: isPlan ? rec!.id : null');
+    expect(app).toContain('quizMode: over.quizMode ?? quizModeRef.current');
+    expect(app).toContain('sourceFilter: over.sourceFilter ?? sourceFilter');
     expect(app).toContain('已恢复上次草稿');
     expect(app).toContain('questions.findIndex((q) => !practiceResults[q.id])');
   });
