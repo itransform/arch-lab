@@ -13,7 +13,7 @@
 | 功能开发 / 缺陷修复 / 数据升级 | [docs/development-standards.md](docs/development-standards.md) | 开工映射、复现、最小改动、兼容与回退 |
 | 测试 / 验证 / 验收 | [docs/testing-standards.md](docs/testing-standards.md) | 开发自测、独立测试、产品验收的区分与记录 |
 | 题库审核 / 改题 / 放行 | [docs/question-bank-standards.md](docs/question-bank-standards.md) | 逐题核验、换 key、隔离与放行另提 PR |
-| 提交 PR / 交验 / 回应退回 | [docs/pr-checklist.md](docs/pr-checklist.md) | 正文先保存回读、SHA 与检查核对、退回处理 |
+| 提交 PR / 交验 / 回应退回 | [docs/pr-checklist.md](docs/pr-checklist.md) | 先推送后回填正文 HEAD、SHA 与检查核对、退回处理 |
 | 新建 PR 填正文 | [.github/pull_request_template.md](.github/pull_request_template.md) | 唯一 PR 正文模板，逐字段填写 |
 
 题库质量报告工具的口径见既有 [docs/question-quality.md](docs/question-quality.md)，
@@ -38,10 +38,12 @@
 2. Muse 负责实现和开发自测，测试角色独立验证，作者不自批。提交 PR 按
    [PR 模板](.github/pull_request_template.md) 逐字段填写，并按
    [交验清单](docs/pr-checklist.md) 核对后再标 ready-for-review。
-3. Codex 负责需求、产品验收与独立复核：读差异和验证证据，在隔离环境按
-   可用条件复现，在 PR 回复结论、对应 SHA、证据、未验证项和下一步；
-   可管理流程标签、提问题、回复和提交验收意见，不改业务代码，
-   不合并、关闭或发布。
+3. Codex 默认做需求/验收/独立复核，不改 Muse 任务的代码：读差异和
+   验证证据，在隔离环境按可用条件复现，在 PR 回复结论、对应 SHA、证据、
+   未验证项和下一步；可管理流程标签、提问题、回复和提交验收意见。
+   仅当 Codex 自己领取独立任务并任唯一实现者时可开发，此时作者不自批——
+   独立测试与验收由未参与实现的一方承担，Codex 不得 verified 自己的 PR；
+   无负责人明确授权不合并，harness 绿不构成合并授权（关闭、发布同按授权）。
 4. Muse 在开始、提交后、合并前及每次被唤醒时检查新评论，逐项回复退回
    意见，推送修复后重新交验。每次新提交均按最新 HEAD 重新核对，旧结论
    失效。等待验收时可处理无依赖任务，不空等。
@@ -52,6 +54,24 @@
    隔离题目与核实答案分开跟踪。
 6. 当前优先 PC 与题库；微信保留既有问题、暂停新增功能。此为阶段安排，
    以 Issue 最新结论为准，不因写在此处而长期化。
+
+## PR 正文 harness 检查
+
+`scripts/harness-check.mjs` 按模板八个固定二级标题逐字段检查实质内容与
+证据形状，并核对正文 `HEAD:` 行与事件 `pull_request.head.sha` 一致；
+只判表单完整性，不判内容真伪，harness 绿 ≠ 验收通过 ≠ 合并授权。
+
+- **草稿只警告、正式严格**：模式只由 GitHub draft 标志决定。草稿 PR
+  同套检查只警告不失败，可先开 PR 跑 CI；转 ready 后任一字段失败即红。
+  误开非 draft 的 WIP 转回 draft 即可。
+- **先推送、后改正文**：推送后编辑正文回填当前 HEAD 与证据，`edited`
+  事件以同一 head 自动重跑转绿，**不推空提交**。新提交使旧正文 SHA
+  失效是预期行为（synchronize 先红、改正文后绿），不是故障。
+- **只适用新 PR**：本检查只适用其合并后新开的 PR，在途 PR 不追溯、
+  不为 harness 强制 rebase（旧分支跑旧检查）。
+- 正式交验 = harness 绿 + 独立测试结论 + Codex 对当前 HEAD 明确结论 +
+  合并授权，四者缺一不可；`ready-for-review` 标签是交验信号，
+  不驱动 harness 模式。
 
 ## 状态和交接
 
