@@ -40,6 +40,8 @@
   },
   "private": true,
   "scripts": {
+    "harness:precheck": "node scripts/harness-precheck.mjs",
+    "migration:check": "node scripts/migration-check.mjs",
     "report:exam": "node scripts/past-exam-stats.mjs",
     "build": "tsc -p tsconfig.server.json && vite build",
     "dev": "tsx watch src/server/index.ts",
