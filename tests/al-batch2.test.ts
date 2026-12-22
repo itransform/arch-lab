@@ -10,7 +10,8 @@ describe('AL批次二回归', () => {
     expect(app).toContain('questions.findIndex((q) => !practiceResults[q.id])');
   });
   it('AL-10 首页推荐带正确模式、错题拆重做与拓展', () => {
-    expect(app).toContain("go('quiz', undefined, 'smart')");
+    // #111：首页今日计划显式传预算参数，不再裸跳 smart 共用刷题偏好。
+    expect(app).toContain("go('quiz', undefined, 'smart', minutes)");
     expect(app).toContain("go('quiz', undefined, 'wrong')");
     expect(app).toContain('重做原错题');
     expect(app).toContain('同考点拓展');

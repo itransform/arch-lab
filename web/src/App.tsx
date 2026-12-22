@@ -10,6 +10,10 @@ import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 import {
+  decideDraftAction, dueStepNote, parsePlanBudget, planForBudget, shortfallNote,
+  type PlanBudget, type PlanStepKey,
+} from './todayPlan.js';
+import {
   caseRecordLabel, recommendCases, recommendEssays,
   type CaseRecommendationInput, type EssayRecommendation,
 } from './subjectPrep.js';
@@ -166,14 +170,42 @@ function ErrorCategoryPanel({ go }: { go: (v: View, kp?: string, modePreset?: st
   );
 }
 
-function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
+function QuizView({ initialKp, initialMode, focus, username, planBudget: planBudgetProp, go }: {
+  initialKp: string | null; initialMode?: string; focus: boolean; username: string;
+  planBudget?: PlanBudget | null; go: (v: View, kp?: string, modePreset?: string, planBudget?: PlanBudget) => void;
+}) {
   const { confirm, dialog } = useConfirm();
   const draftKey = `archlab-quiz-draft:${username}`;
-  const [mode, setModeState] = useState(initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
-  const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
+  // #111：今日计划由显式参数（prop/URL plan=）传递题量与步骤，不读自主刷题偏好。
+  const [planBudget, setPlanBudget] = useState<PlanBudget | null>(
+    planBudgetProp ?? parsePlanBudget(hashQuery().get('plan')));
+  const plan = planBudget ? planForBudget(planBudget) : null;
+  const planStateKey = `archlab-today-plan:${username}`;
+  const [completedSteps, setCompletedSteps] = useState<PlanStepKey[]>([]);
+  const [planStartedAt, setPlanStartedAt] = useState<number | null>(null);
+  const [planNote, setPlanNote] = useState('');
+  const [draftPrompt, setDraftPrompt] = useState<{ count: number; kind: 'draft' | 'result' } | null>(null);
+  const pendingRestore = useRef<{ kind: 'draft' | 'result'; data: Record<string, unknown> } | null>(null);
+  const savePlanState = useCallback((budget: PlanBudget, steps: PlanStepKey[], startedAt: number | null) => {
+    localStorage.setItem(planStateKey, JSON.stringify({
+      budget, steps, startedAt, day: new Date().toDateString(),
+    }));
+  }, [planStateKey]);
+  const markStep = useCallback((key: PlanStepKey) => {
+    setCompletedSteps((prev) => {
+      const next = prev.includes(key) ? prev : [...prev, key];
+      if (planBudget) savePlanState(planBudget, next, planStartedAt);
+      return next;
+    });
+  }, [planBudget, planStartedAt, savePlanState]);
+  const [mode, setModeState] = useState(plan ? 'smart' : initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
+  const setMode = (m: string) => {
+    setModeState(m);
+    window.location.hash = planBudget ? `#/practice?mode=${m}&plan=${planBudget}` : `#/practice?mode=${m}`;
+  };
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [quizCount, setQuizCount] = useState(() => localStorage.getItem('archlab-session-count') ?? '10');
+  const [quizCount, setQuizCount] = useState(() => plan ? String(plan.count) : localStorage.getItem('archlab-session-count') ?? '10');
   const [expandedDomain, setExpandedDomain] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -212,20 +244,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   useEffect(() => {
     void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => { if (!localStorage.getItem(draftKey)) setQuizMode(d.quizMode); }).catch(() => {});
     void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
-    const savedResult = localStorage.getItem(`${draftKey}:result`);
-    if (savedResult) {
-      try {
-        const d = JSON.parse(savedResult);
-        if (d.questions?.length && d.batch) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
-          setScore({ right: d.batch.correctCount, done: d.batch.total });
-          setIndex(d.index ?? 0); setQuizMode('exam');
-          return;
-        }
-      } catch { /* 结果态损坏则正常组卷 */ }
-    }
-    const saved = localStorage.getItem(draftKey);
-    if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
+    // 草稿/结果恢复统一在下方 restoredDraft 效应处理（含 #111 计划草稿提示）。
   }, []);
   const switchQuizMode = async (m: 'exam' | 'practice') => {
     if (m === quizMode) return;
@@ -236,11 +255,12 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     void load();
   };
 
-  const load = useCallback(async (modeOverride?: string, domainOverride?: string, kpOverride?: string) => {
+  const load = useCallback(async (modeOverride?: string, domainOverride?: string, kpOverride?: string, countOverride?: number) => {
     setError('');
     const effectiveMode = modeOverride ?? mode;
     const effectiveDomain = domainOverride ?? domainSlug;
-    const params = new URLSearchParams({ mode: effectiveMode, count: quizCount, source: sourceFilter });
+    const requestedCount = countOverride ?? (plan ? plan.count : Number(quizCount));
+    const params = new URLSearchParams({ mode: effectiveMode, count: String(requestedCount), source: plan ? 'all' : sourceFilter });
     if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
     if ((effectiveMode === 'kp' || effectiveMode === 'variant' || effectiveMode === 'wrong') && (kpOverride ?? initialKp)) params.set('kpSlug', kpOverride ?? initialKp!);
     try {
@@ -251,46 +271,90 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       localStorage.removeItem(draftKey); localStorage.removeItem(`${draftKey}:result`);
       startedAt.current = Date.now();
+      if (plan) {
+        setPlanNote(shortfallNote(plan.count, data.questions.length));
+        const t = Date.now(); setPlanStartedAt(t); setCompletedSteps([]);
+        savePlanState(plan.budget, [], t);
+      }
     } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
-  }, [mode, domainSlug, initialKp, quizCount, sourceFilter]);
+  }, [mode, domainSlug, initialKp, quizCount, sourceFilter, plan, savePlanState]);
 
   useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
   const restoredDraft = useRef(false);
   useEffect(() => {
     if (restoredDraft.current) return;
     restoredDraft.current = true;
-    const savedResult = localStorage.getItem(`${draftKey}:result`);
-    if (savedResult) {
+    // 恢复今日计划进度（同日同预算才认，过期不冒充今日完成）。
+    const restorePlanState = (budget: PlanBudget | null, fallbackSteps?: PlanStepKey[]) => {
+      if (!budget) return;
       try {
-        const d = JSON.parse(savedResult);
-        if (d.questions?.length && d.batch) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
-          setScore({ right: d.batch.correctCount, done: d.batch.total });
-          setIndex(d.index ?? 0); setQuizMode('exam');
+        const st = JSON.parse(localStorage.getItem(planStateKey) ?? 'null');
+        if (st && st.budget === budget && st.day === new Date().toDateString()) {
+          setCompletedSteps(st.steps ?? fallbackSteps ?? []);
+          setPlanStartedAt(st.startedAt ?? null);
           return;
         }
-      } catch { /* 结果态损坏则正常组卷 */ }
+      } catch { /* 计划状态损坏则按草稿内步骤恢复 */ }
+      if (fallbackSteps) setCompletedSteps(fallbackSteps);
+    };
+    const applyRestore = (kind: 'draft' | 'result', d: Record<string, any>) => {
+      setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0);
+      setQuizMode('exam');
+      if (kind === 'result') {
+        setBatch(d.batch); setScore({ right: d.batch.correctCount, done: d.batch.total });
+      } else {
+        batchClientId.current = d.clientId ?? '';
+        if (d.mode) setModeState(d.mode);
+        if (d.sourceFilter) setSourceFilter(d.sourceFilter);
+        if (d.domainSlug) setDomainSlug(d.domainSlug);
+      }
+      restorePlanState(planBudget, d.planSteps as PlanStepKey[] | undefined);
+      if (!planBudget) {
+        setQuizCount(String(d.questions.length));
+        if (kind === 'draft') setError(`已恢复上次草稿（${d.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
+      } else {
+        setPlanNote(shortfallNote(planForBudget(planBudget).count, d.questions.length));
+      }
+    };
+    pendingRestore.current = null;
+    const tryParse = (raw: string | null) => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
+    const resultData = tryParse(localStorage.getItem(`${draftKey}:result`));
+    const draftData = tryParse(localStorage.getItem(draftKey));
+    const found = resultData?.questions?.length && resultData.batch
+      ? { kind: 'result' as const, data: resultData }
+      : draftData?.questions?.length ? { kind: 'draft' as const, data: draftData } : null;
+    const action = decideDraftAction(
+      found ? { questionCount: found.data.questions.length, planBudget: parsePlanBudget(found.data.planBudget) } : null,
+      planBudget);
+    if (found && action === 'prompt') {
+      // 旧/异预算草稿：提示继续或新开，不静默覆盖、不丢进度。
+      pendingRestore.current = found;
+      setDraftPrompt({ count: found.data.questions.length, kind: found.kind });
+      return;
     }
-    const saved = localStorage.getItem(draftKey);
-    if (saved) {
-      try {
-        const d = JSON.parse(saved);
-        if (d.questions?.length) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {});
-          setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? '';
-          if (d.mode) setModeState(d.mode);
-          setQuizCount(String(d.questions.length));
-          if (d.sourceFilter) setSourceFilter(d.sourceFilter);
-          if (d.domainSlug) setDomainSlug(d.domainSlug);
-          setError(`已恢复上次草稿（${d.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
-          setQuizMode('exam');
-          return;
-        }
-      } catch { /* 草稿损坏则正常组卷 */ }
-    }
+    if (found && action === 'resume') { applyRestore(found.kind, found.data); return; }
+    restorePlanState(planBudget);
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const continueOldDraft = () => {
+    const found = pendingRestore.current;
+    setDraftPrompt(null); pendingRestore.current = null;
+    setPlanBudget(null);
+    window.location.hash = '#/practice?mode=smart';
+    if (!found) { void load('smart'); return; }
+    const d = found.data as Record<string, any>;
+    setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0);
+    setQuizCount(String(d.questions.length)); setQuizMode('exam');
+    if (found.kind === 'result') { setBatch(d.batch); setScore({ right: d.batch.correctCount, done: d.batch.total }); }
+    else batchClientId.current = d.clientId ?? '';
+    setError(`已继续旧局（${d.questions.length} 题），进度保留；今日计划未开局。`);
+  };
+  const startNewPlan = () => {
+    setDraftPrompt(null); pendingRestore.current = null;
+    localStorage.removeItem(draftKey); localStorage.removeItem(`${draftKey}:result`);
+    if (plan) void load('smart', undefined, undefined, plan.count);
+  };
 
   const question = questions[index];
   const submit = useCallback(async () => {
@@ -304,6 +368,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       }),
     });
     setResult(res);
+    if (score.done + 1 >= questions.length) markStep('quiz');
     setPracticeResults((prev) => ({ ...prev, [question.id]: res }));
     setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), done: s.done + 1 }));
     refreshOverview();
@@ -383,6 +448,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     localStorage.setItem(draftKey, JSON.stringify({
       questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
       clientId: batchClientId.current, mode, quizCount, sourceFilter, kpSlug: initialKp, domainSlug,
+      planBudget, planSteps: completedSteps,
     }));
     if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
@@ -398,7 +464,10 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         }) });
       setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
       refreshOverview();
-      localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index }));
+      const stepsAfter = completedSteps.includes('quiz') ? completedSteps : [...completedSteps, 'quiz' as PlanStepKey];
+      setCompletedSteps(stepsAfter);
+      if (planBudget) savePlanState(planBudget, stepsAfter, planStartedAt);
+      localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index, planBudget, planSteps: stepsAfter }));
       localStorage.removeItem(draftKey);
     } catch (err) {
       setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
@@ -444,21 +513,72 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     if (r) return { state: r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
     return { state: (practiceSelected[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
   });
+  const dueCards = overview?.reviewPriority.dueCards;
+  const nextStep = plan?.steps.find((st) => !completedSteps.includes(st.key)
+    && !(st.key === 'due' && dueCards === 0));
+  const elapsedMin = planStartedAt ? Math.max(0, Math.round((Date.now() - planStartedAt) / 60000)) : null;
   return (
     <section>
       {dialog}
-      {!focus && (
+      {draftPrompt && plan && (
+        <div className="panel" role="alertdialog" aria-label="旧草稿提示">
+          <h2>有一局未完成的旧{draftPrompt.kind === 'result' ? '结果' : '草稿'}（{draftPrompt.count} 题）</h2>
+          <p>继续旧局将保留进度；新开 {plan.budget} 分钟今日计划（约 {plan.count} 题）将放弃这局旧草稿。不会静默覆盖，请选择：</p>
+          <div className="toolbar">
+            <button onClick={continueOldDraft}>继续旧局（{draftPrompt.count} 题）</button>
+            <button className="ghost" onClick={startNewPlan}>新开 {plan.budget} 分钟计划（约 {plan.count} 题）</button>
+          </div>
+        </div>
+      )}
+      {plan && !draftPrompt && (
+        <div className="panel" aria-label="今日学习计划">
+          <h2>今日学习计划 · {plan.budget} 分钟</h2>
+          <p className="muted">
+            系统推荐计划，预计用时非硬性限时：超时不自动交卷，可跳过或继续。
+            {elapsedMin !== null && ` 已用约 ${elapsedMin} 分钟（自开局真实计时）。`}
+            {` 已完成步骤 ${completedSteps.length}/${plan.steps.length}，下一步：${nextStep ? nextStep.title : '计划步骤已走完'}。`}
+          </p>
+          <ol className="tasks">
+            {plan.steps.map((st) => (
+              <li key={st.key}>
+                <span>
+                  {completedSteps.includes(st.key) ? '✓' : '○'} {st.title}（预计约 {st.estMinutes} 分钟）
+                  {st.key === 'due' && ` · ${dueCards === undefined ? '到期情况加载中' : dueStepNote(dueCards)}`}
+                  {st.key === 'quiz' && ` · 已答 ${answeredCount}/${questions.length} 题（计划约 ${plan.count} 题）`}
+                </span>
+                {st.key === 'wrong' && (
+                  <button className="ghost small" onClick={() => { markStep('wrong'); go('wrongreview'); }}>去错题回顾</button>
+                )}
+                {st.key === 'lesson' && (
+                  <button className="ghost small" onClick={() => { markStep('lesson'); go('knowledge'); }}>去精讲 / 复述</button>
+                )}
+                {st.key === 'due' && dueCards !== undefined && dueCards > 0 && (
+                  <button className="ghost small" onClick={() => go('wrongreview')}>先清到期卡</button>
+                )}
+              </li>
+            ))}
+          </ol>
+          {planNote && <p className="hint">{planNote}</p>}
+        </div>
+      )}
+      {!plan && <p className="muted">自主刷题：自选模式、来源与题量，与今日学习计划互不影响。</p>}
+      {!focus && !draftPrompt && (
         <div className="toolbar">
           {mode === 'domain' && (
             <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
               options={[{ value: '', label: '全部知识域' },
                 ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
           )}
-          <Select value={sourceFilter} ariaLabel="题目来源" onChange={(v) => setSourceFilter(v)}
-            options={[{ value: 'all', label: '全部来源' }, { value: 'past', label: '真题' }, { value: 'variant', label: '变式题' }]} />
-          <Select value={quizCount} ariaLabel="题量" onChange={(v) => setQuizCount(v)}
-            options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
-          <button className="ghost" onClick={() => void load()}>换一组</button>
+          {!plan && (
+            <Select value={sourceFilter} ariaLabel="题目来源" onChange={(v) => setSourceFilter(v)}
+              options={[{ value: 'all', label: '全部来源' }, { value: 'past', label: '真题' }, { value: 'variant', label: '变式题' }]} />
+          )}
+          {!plan && (
+            <Select value={quizCount} ariaLabel="题量"
+              onChange={(v) => { setQuizCount(v); localStorage.setItem('archlab-session-count', v); }}
+              options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
+          )}
+          <button className="ghost" onClick={() => void load()}>{plan ? `按计划重新组卷（约 ${plan.count} 题）` : '换一组'}</button>
           <div className="segmented" role="group" aria-label="刷题模式">
             <button className={quizMode === 'exam' ? 'active' : ''} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
             <button className={quizMode === 'practice' ? 'active' : ''} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
@@ -473,7 +593,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           </span>
         </div>
       )}
-      {!focus && (
+      {!focus && !plan && !draftPrompt && (
         <div className="mode-cards layout-cards" role="group" aria-label="刷题模式选择">
           {([
             ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
@@ -499,7 +619,9 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           <button onClick={() => void load()}>再来一组</button>
         </div>
       )}
-      {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
+      {!question && questions.length === 0 && !error && !draftPrompt && (
+        <div className="empty-state">{plan ? shortfallNote(plan.count, 0) : '该模式下暂无题目，换个模式或先去导入题库。'}</div>
+      )}
       {question && (
         <div className="quiz-layout layout-three">
         {!focus && overview && (
@@ -933,19 +1055,15 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
   );
 }
 
-function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string, modePreset?: string) => void }) {
-  const [minutes, setMinutes] = useState<number>(() => Number(localStorage.getItem('archlab-session-minutes') ?? 25) || 25);
+function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string, modePreset?: string, planBudget?: PlanBudget) => void }) {
+  const [minutes, setMinutes] = useState<PlanBudget>(() => parsePlanBudget(localStorage.getItem('archlab-session-minutes')) ?? 25);
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   useEffect(() => {
     void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
   }, []);
-  const pick = (m: number) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); localStorage.setItem('archlab-session-count', m === 10 ? '5' : m === 25 ? '10' : '20'); };
-  const plan = minutes === 10
-    ? '10 分钟保底局：5 题组卷，到期复习优先，清不完也没关系。'
-    : minutes === 25
-      ? '25 分钟标准局：10 题组卷 + 错题看解析。'
-      : '60 分钟完整局：20 题组卷，配合回想/精讲/复述。';
-  const guardTotal = data.reviewDue + (data.retestDue ?? 0);
+  // 只记预算偏好；题量/步骤经显式计划参数传递，不写自主刷题题量偏好。
+  const pick = (m: PlanBudget) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); };
+  const plan = planForBudget(minutes);
   const week = data.trend.slice(-7);
   const weekTotal = week.reduce((s, t) => s + t.total, 0);
   const weekCorrect = week.reduce((s, t) => s + t.correct, 0);
@@ -957,20 +1075,24 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   }
   return (
     <div className="panel creative-home">
-      <h3>今日一局</h3>
-      <div className="toolbar" role="group" aria-label="今日一局时长">
-        {[10, 25, 60].map((m) => (
+      <h3>今日学习计划</h3>
+      <p className="muted">按时间预算生成系统推荐计划（预计用时，非硬性限时）；自主刷题在「刷题」页自选模式与题量，两者互不影响。</p>
+      <div className="toolbar" role="group" aria-label="今日学习时间预算">
+        {([10, 25, 60] as PlanBudget[]).map((m) => (
           <button key={m} className={minutes === m ? '' : 'ghost'} onClick={() => pick(m)}>{m} 分钟</button>
         ))}
-        <button onClick={() => go('quiz', undefined, 'smart')}>开局刷题（到期优先）</button>
+        <button onClick={() => go('quiz', undefined, 'smart', minutes)}>开始 {minutes} 分钟计划（约 {plan.count} 题）</button>
       </div>
-      <p className="muted">{plan}</p>
+      <ol className="tasks" aria-label="今日计划步骤">
+        {plan.steps.map((st) => (
+          <li key={st.key}>
+            <span>○ {st.title}（预计约 {st.estMinutes} 分钟）· {st.detail}
+              {st.key === 'due' && ` · ${dueStepNote(data.reviewDue)}`}
+            </span>
+          </li>
+        ))}
+      </ol>
       <div className="creative-grid">
-        <article>
-          <h4>到期守城队列</h4>
-          <p><strong>{guardTotal}</strong> 项待守：记忆卡 {data.reviewDue} 张 · 待复测 {data.retestDue ?? 0} 点</p>
-          <button className="ghost small" onClick={() => go('wrongreview')}>去守城</button>
-        </article>
         <article>
           <h4>本局结算</h4>
           <p>今日已答 <strong>{data.todayAttempts}</strong> 题 · 累计正确率 {pct(data.accuracy)}</p>
@@ -1002,7 +1124,7 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   );
 }
 
-function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePreset?: string) => void; focus: boolean }) {
+function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePreset?: string, planBudget?: PlanBudget) => void; focus: boolean }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
   const refresh = useCallback(async () => {
@@ -1034,23 +1156,6 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePr
         <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
       </div>
       {!focus && <CreativeHome data={data} go={go} />}
-      {data.todayFlow && (
-        <div className="panel">
-          <h3>今日防遗忘流程</h3>
-          <div className="flow-steps">
-            {data.todayFlow.map((f, i) => (
-              <span key={f.key}><span className={f.done ? 'flow-step done' : 'flow-step'}>{f.done ? '✓ ' : ''}{f.title}（{f.count}）</span>{i < data.todayFlow!.length - 1 && ' → '}</span>
-            ))}
-          </div>
-          {data.reviewDue > 0 && <p className="hint">到期复习还没清零，建议先复习再学新内容（不硬锁）。</p>}
-          <div className="toolbar" aria-label="今日任务流直达">
-            <button className="ghost small" onClick={() => go('wrongreview')}>1 到期复习</button>
-            <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>2 错题/薄弱回炉</button>
-            <button className="ghost small" onClick={() => go('knowledge')}>3 新精讲</button>
-            <button className="ghost small" onClick={() => go('quiz', undefined, 'variant')}>4 混合复测</button>
-          </div>
-        </div>
-      )}
       <div className="panel">
         <h3>今日任务</h3>
         <ul className="tasks">
@@ -1417,6 +1522,7 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : '操作失败'); }
   };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
+  const [quizPlanBudget, setQuizPlanBudget] = useState<PlanBudget | null>(() => parsePlanBudget(hashQuery().get('plan')));
   // #107：三科备考推荐定位到同页案例/论文区，hash 保持本科目，不跳综合刷题。
   const [caseOpenRequest, setCaseOpenRequest] = useState<{ caseId: number; nonce: number } | null>(null);
   const [essayOpenRequest, setEssayOpenRequest] = useState<{ target: EssayRecommendation; nonce: number } | null>(null);
@@ -1448,16 +1554,20 @@ export default function App() {
       const hash = window.location.hash.split('?')[0];
       const valid = hash === '' || hash in ROUTE_VIEW || hash.startsWith('#/lessons/');
       setView(viewFromHash());
+      if (hash === '#/practice') setQuizPlanBudget(parsePlanBudget(hashQuery().get('plan')));
       if (!valid) setRouteNotice('链接无效，已回到今日学习。');
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const go = (next: View, kpSlug?: string, modePreset?: string) => { setQuizModePreset(modePreset);
+  const go = (next: View, kpSlug?: string, modePreset?: string, planBudget?: PlanBudget) => {
+    setQuizModePreset(modePreset);
+    setQuizPlanBudget(planBudget ?? null);
     setQuizKp(kpSlug ?? null);
     const target = LEGACY_VIEW[next] ?? next;
     setView(target);
-    const route = VIEW_ROUTE[target];
+    const route = target === 'quiz' && planBudget
+      ? `#/practice?mode=smart&plan=${planBudget}` : VIEW_ROUTE[target];
     if (route && window.location.hash !== route) window.location.hash = route;
     setNavOpen(false);
     setSearch('');
@@ -1636,7 +1746,7 @@ export default function App() {
       )}
       {routeNotice && <p className="hint" role="status">{routeNotice}</p>}
       {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
-      {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} />}
+      {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}-${quizPlanBudget ?? 'free'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} planBudget={quizPlanBudget} go={go} />}
       {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
       {view === 'cards' && <CardsView />}
       {view === 'simulation' && <SimulationView focus={focus} />}
