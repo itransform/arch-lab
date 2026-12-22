@@ -10,6 +10,14 @@ import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 import {
+  canRecordPlanEvidence, decideEntry, dueDoneCount, dueStepNote, elapsedMinutes, initialStepStates, localDay,
+  answerClientId, parsePlanBudget, planForBudget, quizProgress, RequestGate, shortfallNote,
+  shouldApplyAnswerResult, shouldNavigateToPracticeAfterLoad, shouldReplaceDraft, SubmitGate, submitReceiptTarget,
+  summarizePlan, transitionStep,
+  type EntryAction, type PlanBudget, type PlanStepKey, type StepEvent, type StepStates, type StepStatus,
+  type SubmitIdentity,
+} from './todayPlan.js';
+import {
   caseRecordLabel, recommendCases, recommendEssays,
   type CaseRecommendationInput, type EssayRecommendation,
 } from './subjectPrep.js';
@@ -166,36 +174,224 @@ function ErrorCategoryPanel({ go }: { go: (v: View, kp?: string, modePreset?: st
   );
 }
 
-function QuizView({ initialKp, initialMode, focus, username }: { initialKp: string | null; initialMode?: string; focus: boolean; username: string }) {
+// ---------- 今日计划持久化（#121：计划槽/自主槽隔离） ----------
+interface PlanRecord {
+  id: string; day: string; budget: PlanBudget; steps: StepStates;
+  startedAt: number; quizMode: 'exam' | 'practice'; questionIds: number[];
+}
+interface SlotRecord {
+  kind: 'draft' | 'result'; day: string | null;
+  planId: string | null; planBudget: PlanBudget | null;
+  questions: QuizQuestion[]; answers: Record<number, string[]>;
+  practiceResults: Record<number, AnswerResult>; practiceSelected: Record<number, string[]>;
+  index: number; clientId: string; mode: string; quizMode: 'exam' | 'practice';
+  sourceFilter: string; domainSlug: string; kpSlug: string | null;
+  batch: { correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] } | null;
+}
+const planStateKeyOf = (u: string) => `archlab-today-plan:${u}`;
+const planSlotKeyOf = (u: string) => `archlab-today-plan-draft:${u}`;
+const freeSlotKeyOf = (u: string) => `archlab-quiz-draft:${u}`;
+function parseStored(raw: string | null): any {
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function readPlanRecord(username: string): PlanRecord | null {
+  const st = parseStored(localStorage.getItem(planStateKeyOf(username)));
+  if (!st || !parsePlanBudget(st.budget)) return null;
+  if (st.id && st.steps && !Array.isArray(st.steps)) {
+    return {
+      id: String(st.id), day: String(st.day ?? ''), budget: parsePlanBudget(st.budget)!,
+      steps: st.steps as StepStates, startedAt: Number(st.startedAt) || Date.now(),
+      quizMode: st.quizMode === 'practice' ? 'practice' : 'exam',
+      questionIds: Array.isArray(st.questionIds) ? st.questionIds : [],
+    };
+  }
+  // 旧形态 {budget, steps: PlanStepKey[], startedAt, day: toDateString}：
+  // 旧 ✓ 可能来自点击假完成，只降为进行中待真实回执/自报确认，不冒充完成。
+  const dayDate = st.day ? new Date(st.day) : null;
+  const steps = initialStepStates(parsePlanBudget(st.budget)!, null);
+  for (const k of (Array.isArray(st.steps) ? st.steps : []) as PlanStepKey[]) {
+    if (steps[k]) steps[k] = { ...steps[k], status: 'in-progress' };
+  }
+  return {
+    id: `legacy-plan-${username}`, day: dayDate && !Number.isNaN(dayDate.getTime()) ? localDay(dayDate) : '',
+    budget: parsePlanBudget(st.budget)!, steps,
+    startedAt: Number(st.startedAt) || Date.now(), quizMode: 'exam', questionIds: [],
+  };
+}
+function normalizeSlot(d: any, kind: 'draft' | 'result'): SlotRecord | null {
+  if (!d || !Array.isArray(d.questions) || d.questions.length === 0) return null;
+  return {
+    kind: d.kind === 'result' || kind === 'result' ? 'result' : 'draft',
+    day: typeof d.day === 'string' ? d.day : null,
+    planId: d.planId ? String(d.planId) : null,
+    planBudget: parsePlanBudget(d.planBudget),
+    questions: d.questions, answers: d.answers ?? {},
+    practiceResults: d.practiceResults ?? {}, practiceSelected: d.practiceSelected ?? {},
+    index: Math.min(Math.max(0, Number(d.index) || 0), d.questions.length - 1),
+    clientId: String(d.clientId ?? ''), mode: String(d.mode ?? 'smart'),
+    quizMode: d.quizMode === 'practice' ? 'practice' : 'exam',
+    sourceFilter: String(d.sourceFilter ?? 'all'), domainSlug: String(d.domainSlug ?? ''),
+    kpSlug: d.kpSlug ?? null, batch: d.batch ?? null,
+  };
+}
+function readSlots(username: string): { plan: SlotRecord | null; free: SlotRecord | null } {
+  const plan = normalizeSlot(parseStored(localStorage.getItem(planSlotKeyOf(username))), 'draft');
+  const freeDraft = normalizeSlot(parseStored(localStorage.getItem(freeSlotKeyOf(username))), 'draft');
+  const freeResult = normalizeSlot(parseStored(localStorage.getItem(`${freeSlotKeyOf(username)}:result`)), 'result');
+  // 旧单槽里带 planBudget 的记录归计划槽（无日期=旧局），不当自主草稿。
+  const legacyPlan = [freeResult, freeDraft].find((s) => s && s.planBudget !== null) ?? null;
+  const free = [freeResult, freeDraft].find((s) => s && s.planBudget === null) ?? null;
+  return { plan: plan ?? legacyPlan, free };
+}
+function slotProgress(slot: SlotRecord | null): { answered: number; graded: number; total: number } {
+  if (!slot) return { answered: 0, graded: 0, total: 0 };
+  const p = quizProgress(slot.questions.map((q) => q.id), slot.answers,
+    Object.keys(slot.practiceResults).map(Number), !!slot.batch);
+  return { answered: p.answered, graded: p.graded, total: p.total };
+}
+/** 组卷请求代次按账号共享：跨导航/换预算后旧慢响应失效。 */
+const loadGates = new Map<string, RequestGate>();
+function gateFor(username: string): RequestGate {
+  let g = loadGates.get(username);
+  if (!g) { g = new RequestGate(); loadGates.set(username, g); }
+  return g;
+}
+/** 判分/交卷提交锁按账号共享：跨导航离开/返回仍与换组/切模式互斥（#121 第二轮 P1）。 */
+const submitGates = new Map<string, SubmitGate>();
+function submitGateFor(username: string): SubmitGate {
+  let g = submitGates.get(username);
+  if (!g) { g = new SubmitGate(); submitGates.set(username, g); }
+  return g;
+}
+const STEP_LABEL: Record<StepStatus, string> = {
+  'not-started': '○ 未开始', 'in-progress': '◐ 进行中', done: '✓ 已完成',
+  skipped: '— 已跳过', empty: '∅ 空态',
+};
+
+
+/**
+ * 本会话已恢复的当前计划 id（按账号隔离，sessionStorage）：
+ * 继续昨日旧局后其 due/lesson 真实回执按 id 匹配落账到旧局（不计今日）；
+ * 未恢复的旧局、或已切自主刷题后，不顺手记账。
+ */
+const activePlanKeyOf = (u: string) => `archlab-active-plan:${u}`;
+/** 真实动作回执写入计划（记忆卡复习/精讲已学）：今日计划或当前恢复的旧局（id 匹配）。 */
+function recordPlanEvidence(username: string, apply: (steps: StepStates) => StepStates): void {
+  const rec = readPlanRecord(username);
+  if (!rec || !canRecordPlanEvidence(rec, localDay(), sessionStorage.getItem(activePlanKeyOf(username)))) return;
+  const steps = apply(rec.steps);
+  if (steps !== rec.steps) {
+    localStorage.setItem(planStateKeyOf(username), JSON.stringify({ ...rec, steps }));
+  }
+}
+
+function QuizView({ initialKp, initialMode, focus, username, planBudget: planBudgetProp, go }: {
+  initialKp: string | null; initialMode?: string; focus: boolean; username: string;
+  planBudget?: PlanBudget | null; go: (v: View, kp?: string, modePreset?: string, planBudget?: PlanBudget) => void;
+}) {
   const { confirm, dialog } = useConfirm();
-  const draftKey = `archlab-quiz-draft:${username}`;
-  const [mode, setModeState] = useState(initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
-  const setMode = (m: string) => { setModeState(m); window.location.hash = `#/practice?mode=${m}`; };
+  const today = localDay();
+  const [planBudget, setPlanBudget] = useState<PlanBudget | null>(
+    planBudgetProp ?? parsePlanBudget(hashQuery().get('plan')));
+  const plan = planBudget ? planForBudget(planBudget) : null;
+  const [planRecord, setPlanRecordState] = useState<PlanRecord | null>(null);
+  const planRecordRef = useRef<PlanRecord | null>(null);
+  const [planNote, setPlanNote] = useState('');
+  const [prompt, setPrompt] = useState<{
+    action: EntryAction; plan: PlanRecord | null; planSlot: SlotRecord | null; freeSlot: SlotRecord | null;
+    requestedBudget: PlanBudget | null;
+  } | null>(null);
+  const [loadBusy, setLoadBusy] = useState(false);
+  const [submitBusy, setSubmitBusy] = useState(() => submitGateFor(username).busy);
+  useEffect(() => submitGateFor(username).subscribe(() => {
+    const gate = submitGateFor(username);
+    setSubmitBusy(gate.busy);
+    if (gate.busy || !mountedRef.current) return;
+    // 跳出再回来期间晚回执已只写捕获槽：锁释放后回读同身份槽刷新判分/交卷结果，
+    // 身份对不上（已是另一组）绝不串写当前界面。
+    const slots = readSlots(username);
+    const stored = planBudgetRef.current !== null ? slots.plan : slots.free;
+    if (!stored || stored.clientId !== batchClientId.current) return;
+    const storedIds = stored.questions.map((q) => q.id);
+    const currentIds = questionsRef.current.map((q) => q.id);
+    if (storedIds.length !== currentIds.length || storedIds.some((id, i) => id !== currentIds[i])) return;
+    if (JSON.stringify(stored.practiceResults) !== JSON.stringify(practiceResultsRef.current)) {
+      setPracticeResults(stored.practiceResults); practiceResultsRef.current = stored.practiceResults;
+      const cur = stored.practiceResults[currentIds[indexRef.current]];
+      if (cur) setResult(cur);
+    }
+    if (stored.batch && JSON.stringify(stored.batch) !== JSON.stringify(batchRef.current)) {
+      setBatch(stored.batch); batchRef.current = stored.batch;
+      setScore({ right: stored.batch.correctCount, done: stored.batch.total });
+    }
+  }), [username]);
+  // 组卷慢响应守卫：跨导航离开/切账号会卸载本页，成功后只持久化不写 hash 拽回。
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const updatePlanRecord = useCallback((rec: PlanRecord | null) => {
+    planRecordRef.current = rec;
+    setPlanRecordState(rec);
+    if (rec) {
+      localStorage.setItem(planStateKeyOf(username), JSON.stringify(rec));
+      // 当前恢复/新开的计划（含昨日旧局）标记为本会话活跃计划，供 due/lesson 回执按 id 落账。
+      sessionStorage.setItem(activePlanKeyOf(username), rec.id);
+    }
+  }, [username]);
+  const transitionPlanStep = useCallback((key: PlanStepKey, event: StepEvent) => {
+    const rec = planRecordRef.current;
+    if (!rec) return;
+    const steps = transitionStep(rec.steps, key, event);
+    if (steps !== rec.steps) updatePlanRecord({ ...rec, steps });
+  }, [updatePlanRecord]);
+
+  const [mode, setModeState] = useState(plan ? 'smart' : initialMode ?? hashQuery().get('mode') ?? (initialKp ? 'kp' : 'mixed'));
+  const modeRef = useRef(mode); modeRef.current = mode;
   const [domainSlug, setDomainSlug] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [quizCount, setQuizCount] = useState(() => localStorage.getItem('archlab-session-count') ?? '10');
+  const [quizCount, setQuizCount] = useState(() => plan ? String(plan.count) : localStorage.getItem('archlab-session-count') ?? '10');
   const [expandedDomain, setExpandedDomain] = useState('');
   const [domains, setDomains] = useState<{ slug: string; name: string; question_count: number }[]>([]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const questionsRef = useRef<QuizQuestion[]>([]); questionsRef.current = questions;
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0); indexRef.current = index;
   const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [practiceResults, setPracticeResults] = useState<Record<number, AnswerResult>>({});
+  const practiceResultsRef = useRef<Record<number, AnswerResult>>({}); practiceResultsRef.current = practiceResults;
   const [practiceSelected, setPracticeSelected] = useState<Record<number, string[]>>({});
+  const practiceSelectedRef = useRef<Record<number, string[]>>({}); practiceSelectedRef.current = practiceSelected;
   const [overview, setOverview] = useState<{
     domains: { slug: string; name: string; total: number; done: number; accuracy: number | null; attempts?: number }[];
     weakTop5: { slug: string; name: string; mastery: number; attempts?: number }[];
     points?: { slug: string; name: string; domainSlug: string; total: number; done: number; mastery: number; retestDue: number }[];
     reviewPriority: { dueCards: number; wrongQuestions: number };
   } | null>(null);
+  const dueRef = useRef<number | null>(null);
+  const applyOverview = useCallback((d: typeof overview) => {
+    setOverview(d);
+    if (!d) return;
+    dueRef.current = d.reviewPriority.dueCards;
+    const rec = planRecordRef.current;
+    if (rec) {
+      // 当前恢复的计划（含昨日旧局）回读到期落账：目标未定则定目标/空态；已清空当次目标才完成。
+      transitionPlanStep('due', { type: 'due-observed', currentDue: d.reviewPriority.dueCards });
+    }
+  }, [transitionPlanStep]);
   useEffect(() => {
-    api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => setOverview(null));
-  }, []);
-  // 判分后重拉 overview：右侧复习优先级/领域进度/薄弱 TOP5 与落账同步，
-  // 避免练习逐题判分后停留在进页快照（#79 D2）。失败保留旧值，不清空面板。
+    api<typeof overview>('/api/quiz/overview').then(applyOverview).catch(() => setOverview(null));
+  }, [applyOverview]);
   const refreshOverview = useCallback(() => {
-    void api<typeof overview>('/api/quiz/overview').then(setOverview).catch(() => {});
-  }, []);
+    void api<typeof overview>('/api/quiz/overview').then(applyOverview).catch(() => {});
+  }, [applyOverview]);
   const [score, setScore] = useState({ right: 0, done: 0 });
   const [error, setError] = useState('');
   const [aiText, setAiText] = useState('');
@@ -205,117 +401,530 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   const [aiBusy, setAiBusy] = useState(false);
   const startedAt = useRef(Date.now());
   const [quizMode, setQuizMode] = useState<'exam' | 'practice'>('exam');
+  const quizModeRef = useRef<'exam' | 'practice'>('exam'); quizModeRef.current = quizMode;
   const [answers, setAnswers] = useState<Record<number, string[]>>({});
-  const [batch, setBatch] = useState<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] } | null>(null);
+  const answersRef = useRef<Record<number, string[]>>({}); answersRef.current = answers;
+  const [batch, setBatch] = useState<SlotRecord['batch']>(null);
+  const batchRef = useRef<SlotRecord['batch']>(null); batchRef.current = batch;
   const [aiStatus, setAiStatus] = useState<{ configured: boolean; model: string | null; remainingToday: number | null } | null>(null);
   const batchClientId = useRef('');
-  useEffect(() => {
-    void api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode').then((d) => { if (!localStorage.getItem(draftKey)) setQuizMode(d.quizMode); }).catch(() => {});
-    void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
-    const savedResult = localStorage.getItem(`${draftKey}:result`);
-    if (savedResult) {
-      try {
-        const d = JSON.parse(savedResult);
-        if (d.questions?.length && d.batch) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
-          setScore({ right: d.batch.correctCount, done: d.batch.total });
-          setIndex(d.index ?? 0); setQuizMode('exam');
-          return;
-        }
-      } catch { /* 结果态损坏则正常组卷 */ }
+  const prefPromise = useRef<Promise<'exam' | 'practice'> | null>(null);
+  const ensureQuizModePref = useCallback((): Promise<'exam' | 'practice'> => {
+    if (!prefPromise.current) {
+      prefPromise.current = api<{ quizMode: 'exam' | 'practice' }>('/api/preferences/quiz-mode')
+        .then((d) => d.quizMode).catch(() => 'exam' as const);
     }
-    const saved = localStorage.getItem(draftKey);
-    if (saved) { try { const d = JSON.parse(saved); if (d.questions?.length) { setQuestions(d.questions); setAnswers(d.answers ?? {}); setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? ''; } } catch { /* ignore */ } }
+    return prefPromise.current;
   }, []);
-  const switchQuizMode = async (m: 'exam' | 'practice') => {
-    if (m === quizMode) return;
-    setQuizMode(m);
-    try { await api('/api/preferences/quiz-mode', { method: 'PUT', body: JSON.stringify({ quizMode: m }) }); } catch { /* ignore */ }
-    // 切换模式换新一组，避免同一组题在两种模式下重复计数。
-    setResult(null); setBatch(null); setAnswers({}); setScore({ right: 0, done: 0 });
-    void load();
-  };
+  useEffect(() => {
+    void api<typeof aiStatus>('/api/ai/status').then(setAiStatus).catch(() => {});
+  }, []);
 
-  const load = useCallback(async (modeOverride?: string, domainOverride?: string, kpOverride?: string) => {
+  const planBudgetRef = useRef<PlanBudget | null>(planBudget); planBudgetRef.current = planBudget;
+  const persistSlot = useCallback((over: Partial<SlotRecord> = {}) => {
+    const rec = planRecordRef.current;
+    const isPlan = !!rec && planBudgetRef.current !== null;
+    const slot: SlotRecord = {
+      kind: (over.batch ?? batchRef.current) ? 'result' : 'draft',
+      day: isPlan ? rec!.day : today,
+      planId: isPlan ? rec!.id : null,
+      planBudget: isPlan ? rec!.budget : null,
+      questions: over.questions ?? questionsRef.current,
+      answers: over.answers ?? answersRef.current,
+      practiceResults: over.practiceResults ?? practiceResultsRef.current,
+      practiceSelected: over.practiceSelected ?? practiceSelectedRef.current,
+      index: over.index ?? indexRef.current,
+      clientId: over.clientId ?? batchClientId.current,
+      mode: over.mode ?? modeRef.current,
+      quizMode: over.quizMode ?? quizModeRef.current,
+      sourceFilter: over.sourceFilter ?? sourceFilter,
+      domainSlug: over.domainSlug ?? domainSlug,
+      kpSlug: over.kpSlug ?? initialKp,
+      batch: over.batch ?? batchRef.current,
+    };
+    if (slot.questions.length === 0) return;
+    if (isPlan) {
+      localStorage.setItem(planSlotKeyOf(username), JSON.stringify(slot));
+    } else {
+      localStorage.setItem(freeSlotKeyOf(username), JSON.stringify(slot));
+      localStorage.removeItem(`${freeSlotKeyOf(username)}:result`);
+    }
+  }, [username, today, sourceFilter, domainSlug, initialKp]);
+  const syncQuizStep = useCallback((qs: QuizQuestion[], ans: Record<number, string[]>,
+    gradedIds: number[], submitted: boolean) => {
+    const p = quizProgress(qs.map((q) => q.id), ans, gradedIds, submitted);
+    transitionPlanStep('quiz', {
+      type: 'quiz-progress', graded: p.graded, answered: p.answered, total: p.total, submitted,
+    });
+    return p;
+  }, [transitionPlanStep]);
+
+  // ---- 判分/交卷晚回执（#121 第二轮 P1）：捕获组身份+槽快照，只写捕获槽 ----
+  interface CapturedSubmit {
+    identity: SubmitIdentity;
+    slot: SlotRecord;
+  }
+  const captureSubmit = useCallback((): CapturedSubmit => {
+    if (!batchClientId.current) {
+      batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    const rec = planBudgetRef.current !== null ? planRecordRef.current : null;
+    const slot: SlotRecord = {
+      kind: batchRef.current ? 'result' : 'draft',
+      day: rec ? rec.day : today,
+      planId: rec ? rec.id : null,
+      planBudget: rec ? rec.budget : null,
+      questions: questionsRef.current,
+      answers: answersRef.current,
+      practiceResults: practiceResultsRef.current,
+      practiceSelected: practiceSelectedRef.current,
+      index: indexRef.current,
+      clientId: batchClientId.current,
+      mode: modeRef.current,
+      quizMode: quizModeRef.current,
+      sourceFilter, domainSlug, kpSlug: initialKp,
+      batch: batchRef.current,
+    };
+    // 提交前先持久化 clientId：响应丢失后重试/刷新仍用同一幂等键，不重复落账。
+    if (slot.questions.length > 0) {
+      localStorage.setItem(rec ? planSlotKeyOf(username) : freeSlotKeyOf(username), JSON.stringify(slot));
+      if (!rec) localStorage.removeItem(`${freeSlotKeyOf(username)}:result`);
+    }
+    return {
+      identity: {
+        username, clientId: slot.clientId, planId: slot.planId,
+        questionIds: slot.questions.map((q) => q.id),
+      },
+      slot,
+    };
+  }, [username, today, sourceFilter, domainSlug, initialKp]);
+  const currentSubmitIdentity = useCallback((): SubmitIdentity => ({
+    username,
+    clientId: batchClientId.current,
+    planId: planBudgetRef.current !== null ? (planRecordRef.current?.id ?? null) : null,
+    questionIds: questionsRef.current.map((q) => q.id),
+  }), [username]);
+  /**
+   * 晚回执只写捕获槽：已存槽仍是捕获组才合并回执；已存槽已换成另一组
+   * （跨标签页等）则不覆盖新组，服务端落账保留、本地不串写。
+   * 计划步按捕获 planId 落账到已存计划记录，不改当前计划/日期。
+   */
+  const writeCapturedReceipt = useCallback((
+    captured: CapturedSubmit,
+    over: Partial<SlotRecord>,
+    quiz: { answers: Record<number, string[]>; gradedIds: number[]; submitted: boolean },
+  ) => {
+    const slots = readSlots(username);
+    const stored = captured.identity.planId ? slots.plan : slots.free;
+    const storedMatches = !!stored
+      && stored.clientId === captured.identity.clientId
+      && stored.planId === captured.identity.planId
+      && stored.questions.length === captured.identity.questionIds.length
+      && stored.questions.every((q, i) => q.id === captured.identity.questionIds[i]);
+    if (!stored || storedMatches) {
+      const base = storedMatches ? stored! : captured.slot;
+      const next: SlotRecord = {
+        ...base, ...over,
+        kind: (over.batch ?? base.batch) ? 'result' : 'draft',
+        clientId: captured.identity.clientId,
+        planId: captured.identity.planId,
+        questions: base.questions,
+      };
+      localStorage.setItem(
+        captured.identity.planId ? planSlotKeyOf(username) : freeSlotKeyOf(username),
+        JSON.stringify(next));
+      if (!captured.identity.planId) localStorage.removeItem(`${freeSlotKeyOf(username)}:result`);
+    }
+    if (captured.identity.planId) {
+      const rec = readPlanRecord(username);
+      if (rec && rec.id === captured.identity.planId) {
+        const p = quizProgress(captured.identity.questionIds, quiz.answers, quiz.gradedIds, quiz.submitted);
+        const steps = transitionStep(rec.steps, 'quiz', {
+          type: 'quiz-progress', graded: p.graded, answered: p.answered, total: p.total, submitted: quiz.submitted,
+        });
+        if (steps !== rec.steps) {
+          localStorage.setItem(planStateKeyOf(username), JSON.stringify({ ...rec, steps }));
+          if (planRecordRef.current?.id === rec.id) {
+            planRecordRef.current = { ...rec, steps };
+            setPlanRecordState(planRecordRef.current);
+          }
+        }
+      }
+    }
+  }, [username]);
+
+  interface LoadOpts {
+    identity?: { kind: 'plan'; budget: PlanBudget } | { kind: 'free' };
+    confirmed?: boolean;
+    preservePlan?: PlanRecord;
+    quizModeOverride?: 'exam' | 'practice';
+    onSuccess?: () => void;
+  }
+  const load = useCallback(async (
+    modeOverride?: string, domainOverride?: string, kpOverride?: string,
+    countOverride?: number, opts: LoadOpts = {},
+  ): Promise<boolean> => {
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能换组或新开一局；等回执落账后再操作，当前进度不会丢。');
+      return false;
+    }
+    const identity = opts.identity
+      ?? (planBudgetRef.current ? { kind: 'plan' as const, budget: planBudgetRef.current } : { kind: 'free' as const });
+    const gate = gateFor(username);
+    const seq = gate.begin();
+    setLoadBusy(true);
     setError('');
-    const effectiveMode = modeOverride ?? mode;
+    const effectiveMode = identity.kind === 'plan' ? 'smart' : (modeOverride ?? modeRef.current);
     const effectiveDomain = domainOverride ?? domainSlug;
-    const params = new URLSearchParams({ mode: effectiveMode, count: quizCount, source: sourceFilter });
+    const switchingToFree = identity.kind === 'free' && planBudgetRef.current !== null;
+    const requestedCount = countOverride
+      ?? (identity.kind === 'plan' ? planForBudget(identity.budget).count
+        : switchingToFree ? Number(localStorage.getItem('archlab-session-count') ?? '10')
+        : Number(quizCount));
+    const params = new URLSearchParams({
+      mode: effectiveMode, count: String(requestedCount),
+      source: identity.kind === 'plan' ? 'all' : sourceFilter,
+    });
     if (effectiveMode === 'domain' && effectiveDomain) params.set('domainSlug', effectiveDomain);
-    if ((effectiveMode === 'kp' || effectiveMode === 'variant' || effectiveMode === 'wrong') && (kpOverride ?? initialKp)) params.set('kpSlug', kpOverride ?? initialKp!);
+    if ((effectiveMode === 'kp' || effectiveMode === 'variant' || effectiveMode === 'wrong') && (kpOverride ?? initialKp)) {
+      params.set('kpSlug', kpOverride ?? initialKp!);
+    }
     try {
       const data = await api<{ questions: QuizQuestion[] }>(`/api/quiz/session?${params}`);
-      setQuestions(data.questions);
-      setIndex(0); setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
-      setAnswers({}); setBatch(null); setPracticeResults({}); setPracticeSelected({});
-      batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.removeItem(draftKey); localStorage.removeItem(`${draftKey}:result`);
+      if (!gate.isCurrent(seq)) return false; // 旧慢响应不覆盖新选择
+      if (!shouldReplaceDraft({ confirmed: opts.confirmed ?? true, success: true, actualCount: data.questions.length })) {
+        // 空池：保留旧草稿/旧计划可继续，显示短缺可重试，不伪造题目。
+        setError(identity.kind === 'plan'
+          ? `${shortfallNote(planForBudget(identity.budget).count, 0)} 旧进度已保留，可继续旧局或重试组卷。`
+          : '当前题池暂无可练题目，旧进度已保留，可继续旧局或换个模式重试。');
+        return false;
+      }
+      const qs = data.questions;
+      const clientId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      batchClientId.current = clientId;
+      let qm = opts.quizModeOverride ?? quizModeRef.current;
+      if (!opts.quizModeOverride && !opts.preservePlan && questionsRef.current.length === 0) {
+        qm = await ensureQuizModePref();
+        if (!gate.isCurrent(seq)) return false;
+      }
+      if (identity.kind === 'plan') {
+        const rec: PlanRecord = opts.preservePlan
+          ? { ...opts.preservePlan, questionIds: qs.map((q) => q.id) }
+          : {
+              id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+              day: today, budget: identity.budget,
+              steps: initialStepStates(identity.budget, dueRef.current),
+              startedAt: Date.now(), quizMode: qm, questionIds: qs.map((q) => q.id),
+            };
+        qm = rec.quizMode;
+        setPlanBudget(identity.budget);
+        planBudgetRef.current = identity.budget;
+        updatePlanRecord(rec);
+        setPlanNote(shortfallNote(planForBudget(identity.budget).count, qs.length));
+        // 慢响应期间已跨导航离开/切账号：计划与草稿照常持久化，但不写 hash 把人拽回刷题页。
+        if (shouldNavigateToPracticeAfterLoad(window.location.hash, mountedRef.current)) {
+          window.location.hash = `#/practice?mode=smart&plan=${identity.budget}`;
+        }
+      } else {
+        setPlanBudget(null);
+        planBudgetRef.current = null;
+        planRecordRef.current = null;
+        setPlanRecordState(null);
+        setPlanNote('');
+        sessionStorage.removeItem(activePlanKeyOf(username));
+        if (shouldNavigateToPracticeAfterLoad(window.location.hash, mountedRef.current)) {
+          window.location.hash = `#/practice?mode=${effectiveMode}`;
+        }
+      }
+      setModeState(effectiveMode);
+      setQuizMode(qm); quizModeRef.current = qm;
+      setQuestions(qs); questionsRef.current = qs;
+      setIndex(0); indexRef.current = 0;
+      setSelected([]); setResult(null); setScore({ right: 0, done: 0 });
+      setAnswers({}); answersRef.current = {};
+      setBatch(null); batchRef.current = null;
+      setPracticeResults({}); practiceResultsRef.current = {};
+      setPracticeSelected({}); practiceSelectedRef.current = {};
       startedAt.current = Date.now();
-    } catch (err) { setError(err instanceof Error ? err.message : '加载失败'); }
-  }, [mode, domainSlug, initialKp, quizCount, sourceFilter]);
+      // 组卷成功即持久化（不等答第一题）：跨导航/刷新/退出同账号恢复同组同 id。
+      if (switchingToFree) setQuizCount(String(requestedCount));
+      persistSlot({
+        questions: qs, answers: {}, practiceResults: {}, practiceSelected: {},
+        index: 0, clientId, mode: effectiveMode, quizMode: qm, batch: null,
+        domainSlug: effectiveDomain, kpSlug: kpOverride ?? initialKp,
+      });
+      setPrompt(null);
+      // 计划（含恢复旧局补组卷）组卷后回读到期落账；已离开/切账号则不以他人会话回读。
+      if (identity.kind === 'plan' && mountedRef.current) refreshOverview();
+      opts.onSuccess?.();
+      return true;
+    } catch (err) {
+      if (!gate.isCurrent(seq)) return false;
+      setError(`组卷失败：${err instanceof Error ? err.message : '网络异常'}。旧进度已保留，可继续旧局或重试。`);
+      return false;
+    } finally {
+      gate.finish(seq);
+      if (!gate.busy) setLoadBusy(false);
+    }
+  }, [username, domainSlug, initialKp, quizCount, sourceFilter, today, ensureQuizModePref, updatePlanRecord, persistSlot, refreshOverview]);
+
+  const unfinished = useCallback((): boolean => {
+    const qs = questionsRef.current;
+    if (qs.length === 0) return false;
+    const p = quizProgress(qs.map((q) => q.id), answersRef.current,
+      Object.keys(practiceResultsRef.current).map(Number), !!batchRef.current);
+    if (batchRef.current || p.complete) {
+      // 已交卷/已全判分属已完成历史；计划仍有进行中步骤时换组也要确认。
+      const rec = planRecordRef.current;
+      return !!rec && planBudgetRef.current !== null
+        && Object.values(rec.steps).some((s) => s.status === 'in-progress');
+    }
+    return p.answered > 0 || p.graded > 0
+      || (!!planRecordRef.current && planBudgetRef.current !== null
+        && Object.values(planRecordRef.current.steps).some((s) => s.status === 'done' || s.status === 'in-progress'));
+  }, []);
+
+  /** 换组/换模式/再来一组统一入口：未完成先确认，确认后组卷成功才替换。 */
+  const requestLoad = useCallback(async (
+    modeOverride?: string, domainOverride?: string, kpOverride?: string, opts: LoadOpts = {},
+  ): Promise<boolean> => {
+    if (loadBusy) return false;
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能换组；等回执落账后再换组，当前进度不会丢。');
+      return false;
+    }
+    if (!opts.confirmed && unfinished()) {
+      const ok = await confirm({
+        title: '换一组？',
+        message: '当前局尚未完成。确认后将组新一组，组卷成功才替换当前进度；组卷失败或题池为空时旧进度保留。',
+        confirmLabel: '确认换组',
+      });
+      if (!ok) return false;
+    }
+    const preserve = !opts.preservePlan && planBudgetRef.current !== null
+      && planRecordRef.current && questionsRef.current.length === 0
+      ? planRecordRef.current : opts.preservePlan;
+    return load(modeOverride, domainOverride, kpOverride, undefined,
+      { ...opts, confirmed: true, preservePlan: preserve });
+  }, [load, loadBusy, unfinished, confirm, username]);
+
+  const switchQuizMode = async (m: 'exam' | 'practice') => {
+    if (m === quizMode || loadBusy) return;
+    if (submitGateFor(username).busy) {
+      setError('判分/交卷进行中，暂不能切模式；等回执落账后再操作，当前进度不会丢。');
+      return;
+    }
+    if (planBudget) {
+      // 计划内模式不改自主偏好、不清进度：未答前可切换本局模式，已有进度则固定。
+      const p = quizProgress(questions.map((q) => q.id), answers,
+        Object.keys(practiceResults).map(Number), !!batch);
+      if (p.answered > 0 || p.graded > 0 || batch) {
+        setError(`本局计划固定为${quizMode === 'exam' ? '考试' : '练习'}模式（不改自主刷题偏好）；已有进度不能中途换模式，避免重复计分。想换模式请确认换组新开计划。`);
+        return;
+      }
+      setQuizMode(m); quizModeRef.current = m;
+      const rec = planRecordRef.current;
+      if (rec) updatePlanRecord({ ...rec, quizMode: m });
+      persistSlot({ quizMode: m });
+      return;
+    }
+    // 自主：先组新组成功才写偏好与切换，失败保留旧局与旧偏好。
+    await requestLoad(undefined, undefined, undefined, {
+      quizModeOverride: m,
+      onSuccess: () => {
+        void api('/api/preferences/quiz-mode', { method: 'PUT', body: JSON.stringify({ quizMode: m }) }).catch(() => {});
+      },
+    });
+  };
 
   useEffect(() => { void api<{ domains: typeof domains }>('/api/domains').then((d) => setDomains(d.domains)); }, []);
+
+  const applySlot = useCallback((slot: SlotRecord, rec: PlanRecord | null) => {
+    setQuestions(slot.questions); questionsRef.current = slot.questions;
+    setAnswers(slot.answers); answersRef.current = slot.answers;
+    setPracticeResults(slot.practiceResults); practiceResultsRef.current = slot.practiceResults;
+    setPracticeSelected(slot.practiceSelected); practiceSelectedRef.current = slot.practiceSelected;
+    setIndex(slot.index); indexRef.current = slot.index;
+    setQuizMode(slot.quizMode); quizModeRef.current = slot.quizMode;
+    setModeState(slot.mode); setSourceFilter(slot.sourceFilter); setDomainSlug(slot.domainSlug);
+    setBatch(slot.batch); batchRef.current = slot.batch;
+    batchClientId.current = slot.clientId;
+    const graded = Object.values(slot.practiceResults);
+    setScore(slot.batch
+      ? { right: slot.batch.correctCount, done: slot.batch.total }
+      : { right: graded.filter((r) => r.correct).length, done: graded.length });
+    setResult(slot.practiceResults[slot.questions[slot.index]?.id] ?? null);
+    setSelected(slot.quizMode === 'exam'
+      ? (slot.answers[slot.questions[slot.index]?.id] ?? [])
+      : (slot.practiceSelected[slot.questions[slot.index]?.id] ?? []));
+    if (rec) {
+      setPlanBudget(rec.budget); planBudgetRef.current = rec.budget;
+      updatePlanRecord(rec);
+      setPlanNote(shortfallNote(planForBudget(rec.budget).count, slot.questions.length));
+      syncQuizStep(slot.questions, slot.answers, Object.keys(slot.practiceResults).map(Number), !!slot.batch);
+      // 恢复后回读到期落账（含昨日旧局：提示后才继续时挂载期回读已错过计划）。
+      refreshOverview();
+      if (rec.day !== today) setError(`已继续 ${rec.day || '旧'} 的旧局（${slot.questions.length} 题），不计入今日计划。`);
+    } else {
+      setPlanBudget(null); planBudgetRef.current = null;
+      planRecordRef.current = null; setPlanRecordState(null);
+      sessionStorage.removeItem(activePlanKeyOf(username));
+      setQuizCount(String(slot.questions.length));
+      if (slot.day && slot.day !== today) setError(`已继续 ${slot.day} 的旧局（${slot.questions.length} 题），进度保留。`);
+      else if (!slot.batch) setError(`已恢复上次草稿（${slot.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
+    }
+    setPrompt(null);
+  }, [today, username, updatePlanRecord, syncQuizStep, refreshOverview]);
+
   const restoredDraft = useRef(false);
   useEffect(() => {
     if (restoredDraft.current) return;
     restoredDraft.current = true;
-    const savedResult = localStorage.getItem(`${draftKey}:result`);
-    if (savedResult) {
-      try {
-        const d = JSON.parse(savedResult);
-        if (d.questions?.length && d.batch) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {}); setBatch(d.batch);
-          setScore({ right: d.batch.correctCount, done: d.batch.total });
-          setIndex(d.index ?? 0); setQuizMode('exam');
-          return;
-        }
-      } catch { /* 结果态损坏则正常组卷 */ }
+    const rec = readPlanRecord(username);
+    const slots = readSlots(username);
+    // 计划槽与计划记录对齐：槽为准补记录，记录为准补预算/日。
+    let planRec = rec;
+    if (slots.plan && slots.plan.planBudget) {
+      if (!planRec || (slots.plan.planId && planRec.id !== slots.plan.planId)) {
+        planRec = {
+          id: slots.plan.planId ?? `legacy-plan-${username}`,
+          day: slots.plan.day ?? '', budget: slots.plan.planBudget,
+          steps: initialStepStates(slots.plan.planBudget, null),
+          startedAt: Date.now(), quizMode: slots.plan.quizMode,
+          questionIds: slots.plan.questions.map((q) => q.id),
+        };
+      }
     }
-    const saved = localStorage.getItem(draftKey);
-    if (saved) {
-      try {
-        const d = JSON.parse(saved);
-        if (d.questions?.length) {
-          setQuestions(d.questions); setAnswers(d.answers ?? {});
-          setIndex(d.index ?? 0); batchClientId.current = d.clientId ?? '';
-          if (d.mode) setModeState(d.mode);
-          setQuizCount(String(d.questions.length));
-          if (d.sourceFilter) setSourceFilter(d.sourceFilter);
-          if (d.domainSlug) setDomainSlug(d.domainSlug);
-          setError(`已恢复上次草稿（${d.questions.length} 题），题量与实卷一致；想另开新局点「换一组」。`);
-          setQuizMode('exam');
-          return;
-        }
-      } catch { /* 草稿损坏则正常组卷 */ }
+    const requested = planBudgetRef.current
+      ? { kind: 'plan' as const, budget: planBudgetRef.current }
+      : { kind: 'free' as const };
+    const action = decideEntry({
+      today, requested,
+      plan: planRec ? { budget: planRec.budget, day: planRec.day, questionCount: slots.plan?.questions.length ?? 0 } : null,
+      free: slots.free ? { day: slots.free.day, questionCount: slots.free.questions.length } : null,
+    });
+    if (action === 'resume-plan' && planRec) {
+      if (slots.plan) applySlot(slots.plan, planRec);
+      else {
+        // 有计划无题组：恢复同 id/步骤/开始时间补组卷，不重置。
+        setPlanBudget(planRec.budget); planBudgetRef.current = planRec.budget;
+        updatePlanRecord(planRec);
+        void load('smart', undefined, undefined, planForBudget(planRec.budget).count,
+          { identity: { kind: 'plan', budget: planRec.budget }, confirmed: true, preservePlan: planRec });
+      }
+      return;
     }
-    void load();
+    if (action === 'resume-free' && slots.free) { applySlot(slots.free, null); return; }
+    if (action === 'new-plan' && requested.kind === 'plan') {
+      void load('smart', undefined, undefined, planForBudget(requested.budget).count,
+        { identity: requested, confirmed: true });
+      return;
+    }
+    if (action === 'new-free') { void load(undefined, undefined, undefined, undefined, { identity: { kind: 'free' }, confirmed: true }); return; }
+    setPrompt({
+      action, plan: planRec, planSlot: slots.plan, freeSlot: slots.free,
+      requestedBudget: requested.kind === 'plan' ? requested.budget : null,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const continuePlanFromPrompt = () => {
+    if (submitGateFor(username).busy) { setError('判分/交卷进行中，等回执落账后再继续。'); return; }
+    if (!prompt?.plan) return;
+    const rec = prompt.plan;
+    window.location.hash = `#/practice?mode=smart&plan=${rec.budget}`;
+    if (prompt.planSlot) applySlot(prompt.planSlot, rec);
+    else {
+      setPlanBudget(rec.budget); planBudgetRef.current = rec.budget;
+      updatePlanRecord(rec); setPrompt(null);
+      void load('smart', undefined, undefined, planForBudget(rec.budget).count,
+        { identity: { kind: 'plan', budget: rec.budget }, confirmed: true, preservePlan: rec });
+    }
+  };
+  const continueFreeFromPrompt = () => {
+    if (submitGateFor(username).busy) { setError('判分/交卷进行中，等回执落账后再继续。'); return; }
+    if (!prompt?.freeSlot) return;
+    window.location.hash = '#/practice?mode=smart';
+    applySlot(prompt.freeSlot, null);
+  };
+  const startPlanFromPrompt = () => {
+    const budget = prompt?.requestedBudget ?? planBudgetRef.current;
+    if (!budget) return;
+    void load('smart', undefined, undefined, planForBudget(budget).count,
+      { identity: { kind: 'plan', budget }, confirmed: true });
+  };
+  const startFreeFromPrompt = () => {
+    void load(undefined, undefined, undefined, undefined, { identity: { kind: 'free' }, confirmed: true });
+  };
 
   const question = questions[index];
   const submit = useCallback(async () => {
     if (!question || selected.length === 0 || result) return;
-    const res = await api<AnswerResult>('/api/quiz/answer', {
-      method: 'POST',
-      body: JSON.stringify({
-        questionId: question.id, selected,
-        durationMs: Date.now() - startedAt.current,
-        source: mode === 'variant' || mode === 'kp' ? 'variant' : 'practice',
-      }),
-    });
-    setResult(res);
-    setPracticeResults((prev) => ({ ...prev, [question.id]: res }));
-    setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), done: s.done + 1 }));
-    refreshOverview();
-  }, [question, selected, result, mode, refreshOverview]);
+    if (practiceResultsRef.current[question.id]) return; // 本组已判分不重复提交
+    const captured = captureSubmit();
+    const gate = submitGateFor(username);
+    const seq = gate.tryBegin(captured.identity);
+    if (seq === null) return; // 连点/已有提交在途：同步拦截，不重复落账
+    const questionId = question.id;
+    const chosen = [...selected];
+    try {
+      const res = await api<AnswerResult>('/api/quiz/answer', {
+        method: 'POST',
+        body: JSON.stringify({
+          questionId, selected: chosen,
+          durationMs: Date.now() - startedAt.current,
+          source: captured.slot.mode === 'variant' || captured.slot.mode === 'kp' ? 'variant' : 'practice',
+          // 同组同题确定性幂等键：连点/响应丢失重试服务端只落账一次。
+          clientId: answerClientId(captured.identity.clientId, questionId),
+        }),
+      });
+      const target = submitReceiptTarget(captured.identity,
+        mountedRef.current ? currentSubmitIdentity() : null);
+      if (target === 'current') {
+        // 防线一：同组回执还要核当前题 id，当前题已变只写 practiceResults/槽，
+        // 不把 A 题解析挂到未判分 B 题（落账与计分照常，跳回 A 按记录显示）。
+        if (shouldApplyAnswerResult(questionId, questionsRef.current[indexRef.current]?.id)) {
+          setResult(res);
+        }
+        const nextResults = { ...practiceResultsRef.current, [questionId]: res };
+        setPracticeResults(nextResults); practiceResultsRef.current = nextResults;
+        const p = syncQuizStep(questionsRef.current, answersRef.current,
+          Object.keys(nextResults).map(Number), false);
+        setScore({
+          right: Object.values(nextResults).filter((r) => r.correct).length,
+          done: p.graded,
+        });
+        persistSlot({ practiceResults: nextResults });
+      } else {
+        // 已离开/身份已变：回执只写捕获槽与捕获计划步，不覆盖当前组。
+        const nextResults = { ...captured.slot.practiceResults, [questionId]: res };
+        writeCapturedReceipt(captured, { practiceResults: nextResults }, {
+          answers: captured.slot.answers,
+          gradedIds: Object.keys(nextResults).map(Number), submitted: false,
+        });
+      }
+      refreshOverview();
+    } catch (err) {
+      if (mountedRef.current
+        && submitReceiptTarget(captured.identity, currentSubmitIdentity()) === 'current') {
+        setError(`判分失败：${err instanceof Error ? err.message : '网络异常'}。已选答案保留，可点「提交答案」重试，不会重复计数。`);
+      }
+    } finally {
+      gate.finish(seq);
+    }
+  }, [question, selected, result, username, captureSubmit, currentSubmitIdentity,
+    writeCapturedReceipt, refreshOverview, syncQuizStep, persistSlot]);
 
   const next = useCallback(() => {
-    const unfinished = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
-    const wrap = unfinished >= 0 ? unfinished : questions.findIndex((q) => !practiceResults[q.id]);
+    if (submitGateFor(username).busy) return; // 判分/交卷在途禁止跳题（含键盘 Enter/空格）
+    const unfinishedIdx = questions.findIndex((q, i) => i > index && !practiceResults[q.id]);
+    const wrap = unfinishedIdx >= 0 ? unfinishedIdx : questions.findIndex((q) => !practiceResults[q.id]);
     const target = wrap >= 0 ? wrap : index + 1;
-    setSelected(practiceSelected[questions[target]?.id] ?? []); setIndex(target); setResult(practiceResults[questions[target]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
+    setSelected(practiceSelected[questions[target]?.id] ?? []); setIndex(target); indexRef.current = target;
+    setResult(practiceResults[questions[target]?.id] ?? null); setAiText(''); setAiMock(false); setFlagOpen(false); setFlagReason('');
     startedAt.current = Date.now();
-  }, [index, practiceResults, practiceSelected, questions]);
+    if (target < questions.length) persistSlot({ index: target });
+  }, [index, practiceResults, practiceSelected, questions, persistSlot, username]);
   const aiExplain = async () => {
     if (!question) return;
     setAiBusy(true);
@@ -356,13 +965,18 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
         } else if (e.key === 'Enter') {
           e.preventDefault();
           if (batch) next();
-          else if (index < questions.length - 1) setIndex(index + 1);
+          else if (!submitGateFor(username).busy && index < questions.length - 1) { setIndex(index + 1); indexRef.current = index + 1; }
         }
         return;
       }
-      if (!result && (letters.includes(key) || /^[1-6]$/.test(key))) {
+      if (!result && !submitGateFor(username).busy && (letters.includes(key) || /^[1-6]$/.test(key))) {
         const letter = /^[1-6]$/.test(key) ? letters[Number(key) - 1] : key;
-        if (letters.indexOf(letter) < question.options.length) { setSelected([letter]); setPracticeSelected((prev) => ({ ...prev, [question.id]: [letter] })); }
+        if (letters.indexOf(letter) < question.options.length) {
+          setSelected([letter]);
+          const ps = { ...practiceSelectedRef.current, [question.id]: [letter] };
+          setPracticeSelected(ps); practiceSelectedRef.current = ps;
+          persistSlot({ practiceSelected: ps });
+        }
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (result) next(); else void submit();
@@ -375,33 +989,58 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question, result, submit, next, quizMode, batch, index, questions, answers]);
 
-  const answeredCount = questions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+  const progress = quizProgress(questions.map((q) => q.id), answers,
+    Object.keys(practiceResults).map(Number), !!batch);
+  const answeredCount = progress.answered;
   const chooseExam = (letter: string) => {
-    if (!question || batch) return;
+    if (!question || batch || submitGateFor(username).busy) return;
     const nextAnswers = { ...answers, [question.id]: [letter] };
-    setAnswers(nextAnswers); setSelected([letter]);
-    localStorage.setItem(draftKey, JSON.stringify({
-      questions, answers: nextAnswers, index: Math.min(index + 1, questions.length - 1),
-      clientId: batchClientId.current, mode, quizCount, sourceFilter, kpSlug: initialKp, domainSlug,
-    }));
-    if (index < questions.length - 1) setTimeout(() => { setIndex(index + 1); setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
+    setAnswers(nextAnswers); answersRef.current = nextAnswers; setSelected([letter]);
+    const nextIndex = Math.min(index + 1, questions.length - 1);
+    syncQuizStep(questions, nextAnswers, Object.keys(practiceResults).map(Number), false);
+    persistSlot({ answers: nextAnswers, index: nextIndex });
+    if (index < questions.length - 1) setTimeout(() => { if (submitGateFor(username).busy) return; setIndex(index + 1); indexRef.current = index + 1; setSelected(nextAnswers[questions[index + 1].id] ?? []); }, 180);
   };
   const submitBatch = async () => {
-    const unanswered = questions.length - answeredCount;
-    if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答（第 ${questions.map((q, i) => ((answers[q.id]?.length ?? 0) > 0 ? null : i + 1)).filter(Boolean).join('、')} 题）。交卷后不可修改，未答题目不计分，将揭示全部解析。`, confirmLabel: '交卷' }))) return;
-    if (!batchClientId.current) batchClientId.current = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    if (batchRef.current) return; // 已交卷不重复提交
+    const captured = captureSubmit();
+    const gate = submitGateFor(username);
+    const seq = gate.tryBegin(captured.identity);
+    if (seq === null) return; // 连点交卷/已有判分在途：同步拦截
     try {
+      const capturedQuestions = captured.slot.questions;
+      const capturedAnswers = captured.slot.answers;
+      const unanswered = capturedQuestions.length
+        - capturedQuestions.filter((q) => (capturedAnswers[q.id]?.length ?? 0) > 0).length;
+      if (unanswered > 0 && !(await confirm({ title: '确认交卷', message: `还有 ${unanswered} 题未答（第 ${capturedQuestions.map((q, i) => ((capturedAnswers[q.id]?.length ?? 0) > 0 ? null : i + 1)).filter(Boolean).join('、')} 题）。交卷后不可修改，未答题目不计分，将揭示全部解析。${captured.identity.planId ? '计划刷题步未答全不计完成，可跳过本步或换组重做。' : ''}`, confirmLabel: '交卷' }))) return;
       const res = await api<{ correctCount: number; total: number; results: (AnswerResult & { questionId: number })[] }>(
         '/api/quiz/batch', { method: 'POST', body: JSON.stringify({
-          clientId: batchClientId.current,
-          answers: questions.map((q) => ({ questionId: q.id, selected: answers[q.id] ?? [] })),
+          clientId: captured.identity.clientId,
+          answers: capturedQuestions.map((q) => ({ questionId: q.id, selected: capturedAnswers[q.id] ?? [] })),
         }) });
-      setBatch(res); setScore({ right: res.correctCount, done: res.total }); setError('');
+      const target = submitReceiptTarget(captured.identity,
+        mountedRef.current ? currentSubmitIdentity() : null);
+      if (target === 'current') {
+        setBatch(res); batchRef.current = res;
+        setScore({ right: res.correctCount, done: res.total }); setError('');
+        syncQuizStep(capturedQuestions, capturedAnswers,
+          Object.keys(practiceResultsRef.current).map(Number), true);
+        persistSlot({ batch: res, answers: capturedAnswers });
+      } else {
+        // 已离开/身份已变：批次结果只写捕获槽与捕获计划步，不串进当前组。
+        writeCapturedReceipt(captured, { batch: res, answers: capturedAnswers }, {
+          answers: capturedAnswers,
+          gradedIds: Object.keys(captured.slot.practiceResults).map(Number), submitted: true,
+        });
+      }
       refreshOverview();
-      localStorage.setItem(`${draftKey}:result`, JSON.stringify({ questions, answers, batch: res, index }));
-      localStorage.removeItem(draftKey);
     } catch (err) {
-      setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「重试交卷」不会重复计数。`);
+      if (mountedRef.current
+        && submitReceiptTarget(captured.identity, currentSubmitIdentity()) === 'current') {
+        setError(`交卷失败：${err instanceof Error ? err.message : '网络异常'}。答案已保存在本机，点「交卷」重试不会重复计数。`);
+      }
+    } finally {
+      gate.finish(seq);
     }
   };
   const toggleBookmark = async () => {
@@ -421,7 +1060,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   };
 
   const jumpTo = (i: number) => {
-    setIndex(i);
+    if (submitGateFor(username).busy) return; // 判分/交卷在途统一禁跳题
+    setIndex(i); indexRef.current = i;
     setAiText(''); setAiMock(false); setFlagOpen(false);
     if (quizMode === 'exam') {
       setSelected(answers[questions[i]?.id] ?? []);
@@ -431,6 +1071,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
       setSelected(practiceSelected[questions[i]?.id] ?? []);
     }
     startedAt.current = Date.now();
+    persistSlot({ index: i });
   };
   const cardItems: AnswerCardItem[] = questions.map((q) => {
     if (quizMode === 'exam') {
@@ -444,36 +1085,151 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
     if (r) return { state: r.correct ? 'correct' as const : 'wrong' as const, bookmarked: q.bookmarked };
     return { state: (practiceSelected[q.id]?.length ?? 0) > 0 ? 'answered' as const : 'unanswered' as const, bookmarked: q.bookmarked };
   });
+  const dueCards = overview?.reviewPriority.dueCards;
+  const steps = planRecord?.steps ?? {};
+  const summary = plan && planRecord ? summarizePlan(planRecord, progress) : null;
+  const nextStep = plan?.steps.find((st) => {
+    const s = steps[st.key]?.status ?? 'not-started';
+    return s === 'not-started' || s === 'in-progress';
+  });
+  const elapsed = planRecord ? elapsedMinutes(planRecord.startedAt, nowTick) : null;
+  const promptPlanProgress = slotProgress(prompt?.planSlot ?? null);
+  const promptFreeProgress = slotProgress(prompt?.freeSlot ?? null);
   return (
     <section>
       {dialog}
-      {!focus && (
+      {prompt && (
+        <div className="panel" role="alertdialog" aria-label="草稿身份提示">
+          <h2>先确认要继续哪一局</h2>
+          {prompt.plan && (
+            <p>
+              已有{prompt.plan.day === today ? '今日' : `${prompt.plan.day || '旧'}（旧局，不计今日）`}
+              {prompt.plan.budget} 分钟计划（约 {planForBudget(prompt.plan.budget).count} 题，
+              题组 {promptPlanProgress.total} 题，已答/已判分 {Math.max(promptPlanProgress.answered, promptPlanProgress.graded)}/{promptPlanProgress.total}）。
+              {prompt.requestedBudget && prompt.requestedBudget !== prompt.plan.budget
+                ? `新开 ${prompt.requestedBudget} 分钟计划将在组卷成功后替换它，失败则保留。`
+                : '自主刷题与计划草稿隔离，互不覆盖。'}
+            </p>
+          )}
+          {prompt.freeSlot && (
+            <p>
+              已有{prompt.freeSlot.day === today ? '今日' : `${prompt.freeSlot.day ?? '旧'}（旧局）`}自主刷题草稿
+              （{promptFreeProgress.total} 题，已答/已判分 {Math.max(promptFreeProgress.answered, promptFreeProgress.graded)}/{promptFreeProgress.total}）。
+              开始计划不会覆盖它，计划与自主草稿隔离保存。
+            </p>
+          )}
+          {error && <p className="error">{error}</p>}
+          <div className="toolbar">
+            {prompt.plan && (
+              <button disabled={loadBusy || submitBusy} onClick={continuePlanFromPrompt}>
+                继续{prompt.plan.day === today ? '今日' : '旧'}计划（{prompt.plan.budget} 分钟）
+              </button>
+            )}
+            {prompt.freeSlot && (
+              <button disabled={loadBusy || submitBusy} onClick={continueFreeFromPrompt}>继续自主旧局（{promptFreeProgress.total} 题）</button>
+            )}
+            {prompt.requestedBudget && (
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startPlanFromPrompt}>
+                {loadBusy ? '组卷中…' : `新开 ${prompt.requestedBudget} 分钟计划（约 ${planForBudget(prompt.requestedBudget).count} 题）`}
+              </button>
+            )}
+            {!prompt.requestedBudget && (
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startFreeFromPrompt}>
+                {loadBusy ? '组卷中…' : '新开自主刷题（计划保留）'}
+              </button>
+            )}
+            {prompt.action === 'prompt-old-free' && prompt.requestedBudget && (
+              <button className="ghost" disabled={loadBusy || submitBusy} onClick={startFreeFromPrompt}>新开自主刷题</button>
+            )}
+          </div>
+        </div>
+      )}
+      {plan && planRecord && !prompt && (
+        <div className="panel" aria-label="今日学习计划">
+          <h2>{planRecord.day === today ? '今日学习计划' : `${planRecord.day || '旧'}旧局计划（不计今日）`} · {plan.budget} 分钟</h2>
+          <p className="muted">
+            系统推荐计划，预计用时非硬性限时：超时不自动交卷，可跳过或继续。
+            本局固定{quizMode === 'exam' ? '考试模式（整组交卷）' : '练习模式（逐题判分）'}，不改自主刷题偏好。
+            {elapsed !== null && ` 开局至今经过约 ${elapsed} 分钟（含离开时间，非实际学习时长）。`}
+            {summary && ` 步骤完成 ${summary.done}/${summary.total}（跳过 ${summary.skipped}、空态 ${summary.empty}），下一步：${nextStep ? nextStep.title : '计划步骤已走完'}。`}
+          </p>
+          <ol className="tasks">
+            {plan.steps.map((st) => {
+              const state = steps[st.key] ?? { status: 'not-started' as StepStatus };
+              return (
+                <li key={st.key}>
+                  <span>
+                    {STEP_LABEL[state.status]}{state.selfReported ? '（自报）' : ''} {st.title}（预计约 {st.estMinutes} 分钟）
+                    {st.key === 'due' && ` · ${state.status === 'empty'
+                      ? '无到期复习，本步为空'
+                      : state.dueTarget == null
+                        ? (dueCards === undefined ? '到期情况加载中' : dueStepNote(dueCards))
+                        : `当次目标 ${state.dueTarget} 张，已真实复习 ${dueDoneCount(state)}/${state.dueTarget} 张${dueCards !== undefined ? `，当前到期 ${dueCards} 张` : ''}`}`}
+                    {st.key === 'quiz' && ` · ${quizMode === 'practice'
+                      ? `已判分 ${progress.graded}/${progress.total}`
+                      : `已答 ${progress.answered}/${progress.total}${batch ? '（已交卷）' : ''}`} 题（计划约 ${plan.count} 题）${state.submittedPartial ? '，未答全不计完成' : ''}`}
+                  </span>
+                  {st.key === 'due' && state.status !== 'done' && state.status !== 'empty' && state.status !== 'skipped' && (
+                    <button className="ghost small" onClick={() => { transitionPlanStep('due', { type: 'start' }); go('wrongreview'); }}>
+                      {state.status === 'in-progress' ? '继续清到期卡' : '先清到期卡'}
+                    </button>
+                  )}
+                  {st.key === 'wrong' && state.status !== 'done' && state.status !== 'skipped' && (
+                    <button className="ghost small" onClick={() => { transitionPlanStep('wrong', { type: 'start' }); go('wrongreview'); }}>去错题回顾</button>
+                  )}
+                  {st.key === 'lesson' && state.status !== 'done' && state.status !== 'skipped' && (
+                    <button className="ghost small" onClick={() => { transitionPlanStep('lesson', { type: 'start' }); go('knowledge'); }}>去精讲 / 复述</button>
+                  )}
+                  {(st.key === 'wrong' || st.key === 'lesson') && state.status === 'in-progress' && (
+                    <button className="ghost small" onClick={() => transitionPlanStep(st.key, { type: 'self-report' })}>
+                      我已完成{st.key === 'wrong' ? '回顾' : '复述'}（自报）
+                    </button>
+                  )}
+                  {state.status !== 'done' && state.status !== 'skipped' && state.status !== 'empty' && (
+                    <button className="ghost small" onClick={() => transitionPlanStep(st.key, { type: 'skip' })}>跳过本步</button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {planNote && <p className="hint">{planNote}</p>}
+        </div>
+      )}
+      {!plan && !prompt && <p className="muted">自主刷题：自选模式、来源与题量，与今日学习计划互不影响；今日计划草稿隔离保存，可回首页继续。</p>}
+      {!focus && !prompt && (
         <div className="toolbar">
-          {mode === 'domain' && (
-            <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { setDomainSlug(v); void load('domain', v); }}
+          {mode === 'domain' && !plan && (
+            <Select value={domainSlug} ariaLabel="知识域" onChange={(v) => { void requestLoad('domain', v).then((ok) => { if (ok) setDomainSlug(v); }); }}
               options={[{ value: '', label: '全部知识域' },
                 ...domains.map((d) => ({ value: d.slug, label: `${d.name}（${d.question_count} 题）` }))]} />
           )}
-          <Select value={sourceFilter} ariaLabel="题目来源" onChange={(v) => setSourceFilter(v)}
-            options={[{ value: 'all', label: '全部来源' }, { value: 'past', label: '真题' }, { value: 'variant', label: '变式题' }]} />
-          <Select value={quizCount} ariaLabel="题量" onChange={(v) => setQuizCount(v)}
-            options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
-          <button className="ghost" onClick={() => void load()}>换一组</button>
+          {!plan && (
+            <Select value={sourceFilter} ariaLabel="题目来源" onChange={(v) => setSourceFilter(v)}
+              options={[{ value: 'all', label: '全部来源' }, { value: 'past', label: '真题' }, { value: 'variant', label: '变式题' }]} />
+          )}
+          {!plan && (
+            <Select value={quizCount} ariaLabel="题量"
+              onChange={(v) => { setQuizCount(v); localStorage.setItem('archlab-session-count', v); }}
+              options={['5', '10', '20', '30'].map((n) => ({ value: n, label: `${n} 题` }))} />
+          )}
+          <button className="ghost" disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>
+            {submitBusy ? '判分/交卷中…' : loadBusy ? '组卷中…' : plan ? `按计划重新组卷（约 ${plan.count} 题）` : '换一组'}
+          </button>
           <div className="segmented" role="group" aria-label="刷题模式">
-            <button className={quizMode === 'exam' ? 'active' : ''} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
-            <button className={quizMode === 'practice' ? 'active' : ''} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
+            <button className={quizMode === 'exam' ? 'active' : ''} disabled={loadBusy || submitBusy} onClick={() => void switchQuizMode('exam')}>考试模式（整组交卷）</button>
+            <button className={quizMode === 'practice' ? 'active' : ''} disabled={loadBusy || submitBusy} onClick={() => void switchQuizMode('practice')}>练习模式（逐题反馈）</button>
           </div>
           <span className="muted">
             {quizMode === 'exam'
               ? `已答 ${answeredCount} · 未答 ${questions.length - answeredCount}`
-              : `本轮 ${score.done}/${questions.length} · 答对 ${score.right}`}
+              : `本轮已判分 ${progress.graded}/${questions.length} · 答对 ${score.right}`}
           </span>
           <span className="muted">
             AI：{aiStatus?.configured ? `已接入 ${aiStatus.model ?? ''}` : '演示模式 · 未接入模型（去 AI 设置配置）'}
           </span>
         </div>
       )}
-      {!focus && (
+      {!focus && !plan && !prompt && (
         <div className="mode-cards layout-cards" role="group" aria-label="刷题模式选择">
           {([
             ['smart', '智能推荐', '未做 + 低掌握 + 到期回炉'],
@@ -481,41 +1237,50 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
             ['wrong', '错题攻坚', '最近答错的题'],
             ['random', '随机刷题', '已审核题随机'],
           ] as [string, string, string][]).map(([m, label, desc]) => (
-            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'}
-              onClick={() => { setMode(m); void load(m); }}>
+            <button key={m} className={mode === m ? 'mode-card active' : 'mode-card'} disabled={loadBusy || submitBusy}
+              onClick={() => void requestLoad(m)}>
               <strong>{label}</strong><span className="muted">{desc}</span>
             </button>
           ))}
-          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} onClick={() => { setMode('bookmark'); void load('bookmark'); }}>
+          <button className={mode === 'bookmark' ? 'mode-card active' : 'mode-card'} disabled={loadBusy || submitBusy}
+            onClick={() => void requestLoad('bookmark')}>
             <strong>我的收藏</strong><span className="muted">收藏的题集中刷</span>
           </button>
         </div>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && !prompt && <p className="error">{error}</p>}
       {!question && questions.length > 0 && (
         <div className="panel">
           <h2>本轮完成</h2>
-          <p>共 {questions.length} 题，已完成 {score.done} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。</p>
-          <button onClick={() => void load()}>再来一组</button>
+          <p>共 {questions.length} 题，已判分 {progress.graded} 题，答对 {score.right} 题。答错的题已进入记忆卡复习队列。{plan ? '计划刷题步已保留完成记录。' : ''}</p>
+          <button disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>再来一组</button>
         </div>
       )}
-      {!question && questions.length === 0 && !error && <div className="empty-state">该模式下暂无题目，换个模式或先去导入题库。</div>}
-      {question && (
+      {!question && questions.length === 0 && !error && !prompt && (
+        <div className="empty-state">{loadBusy ? '组卷中…' : plan ? shortfallNote(plan.count, 0) : '该模式下暂无题目，换个模式或先去导入题库。'}</div>
+      )}
+      {question && !prompt && (
         <div className="quiz-layout layout-three">
         {!focus && overview && (
           <aside className="domain-progress" aria-label="领域进度">
             <strong>领域进度</strong>
+            {plan && <p className="muted">计划固定智能组卷，领域专项请走自主刷题（计划草稿保留）。</p>}
             {overview.domains.map((d) => (
               <div key={d.slug}>
                 <button className="domain-row" aria-expanded={expandedDomain === d.slug}
-                  onClick={() => { setExpandedDomain(expandedDomain === d.slug ? '' : d.slug); if (mode === 'domain' && domainSlug === d.slug) { setMode('smart'); setDomainSlug(''); void load('smart', ''); } else { setMode('domain'); setDomainSlug(d.slug); void load('domain', d.slug); } }}>
+                  onClick={() => {
+                    setExpandedDomain(expandedDomain === d.slug ? '' : d.slug);
+                    if (plan) return;
+                    if (mode === 'domain' && domainSlug === d.slug) { void requestLoad('smart', '').then((ok) => { if (ok) setDomainSlug(''); }); }
+                    else { void requestLoad('domain', d.slug).then((ok) => { if (ok) setDomainSlug(d.slug); }); }
+                  }}>
                   <span>{expandedDomain === d.slug ? '▾ ' : '▸ '}{d.name}</span>
                   <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : (d.attempts ?? d.done) < 5 ? '样本少' : `${Math.round(d.accuracy * 100)}%`}</span>
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>
                 </button>
                 {expandedDomain === d.slug && (overview.points ?? []).filter((pt) => pt.domainSlug === d.slug).map((pt) => (
-                  <button key={pt.slug} className="domain-row kp-row"
-                    onClick={() => { setMode('kp'); void load('kp', undefined, pt.slug); }}>
+                  <button key={pt.slug} className="domain-row kp-row" disabled={!!plan || loadBusy || submitBusy}
+                    onClick={() => void requestLoad('kp', undefined, pt.slug)}>
                     <span>{pt.name}{pt.retestDue ? ' · 待复测' : ''}</span>
                     <span className="muted">{pt.done}/{pt.total} · 掌握度 {Math.round(pt.mastery * 100)}%</span>
                   </button>
@@ -559,7 +1324,16 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 ? isAnswer ? 'option correct' : isSelected ? 'option wrong' : 'option'
                 : isSelected ? 'option selected' : 'option';
               return (
-                <button key={letter} className={cls} disabled={quizMode === 'exam' ? !!batch : !!result} onClick={() => quizMode === 'exam' ? chooseExam(letter) : (setSelected([letter]), setPracticeSelected((prev) => ({ ...prev, [question.id]: [letter] })))}>
+                <button key={letter} className={cls} disabled={submitBusy || (quizMode === 'exam' ? !!batch : !!result)} onClick={() => {
+                  if (submitBusy) return;
+                  if (quizMode === 'exam') chooseExam(letter);
+                  else {
+                    setSelected([letter]);
+                    const ps = { ...practiceSelectedRef.current, [question.id]: [letter] };
+                    setPracticeSelected(ps); practiceSelectedRef.current = ps;
+                    persistSlot({ practiceSelected: ps });
+                  }
+                }}>
                   <strong>{letter}.</strong> {option}
                 </button>
               );
@@ -567,8 +1341,8 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           </div>
           {quizMode === 'exam' && !batch ? (
             <div className="toolbar">
-              <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
-              <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
+              <button className="ghost" disabled={submitBusy || index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
+              <button className="ghost" disabled={submitBusy || index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
               <span className="muted">交卷前不显示对错，可翻回改答案；AI 解析交卷后可用。</span>
             </div>
           ) : quizMode === 'exam' && batch ? (
@@ -579,18 +1353,21 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 ? <><p>{r.correct ? '答对了。' : (answers[question.id]?.length ?? 0) === 0 ? `本题未答，正确答案 ${r.answer.join('、')}。` : `答错了，正确答案 ${r.answer.join('、')}。`}{r.queuedForReview && ' 已加入记忆卡。'}</p><StructuredExplanation result={r} />{!r.correct && <ErrorCategoryPicker questionId={question.id} />}</>
                 : <p>本题未答，解析暂未返回，请点题号重试或再来一组。</p>; })()}
               <div className="toolbar">
-                <button className="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
-                <button className="ghost" disabled={index >= questions.length - 1} onClick={() => setIndex(index + 1)}>下一题</button>
+                <button className="ghost" disabled={submitBusy || index === 0} onClick={() => jumpTo(index - 1)}>上一题</button>
+                <button className="ghost" disabled={submitBusy || index >= questions.length - 1} onClick={() => jumpTo(index + 1)}>下一题</button>
                 <button className="ghost" disabled={aiBusy} onClick={() => void aiExplain()}>{aiBusy ? '思考中…' : 'AI 解析'}</button>
-                <button onClick={() => void load()}>再来一组</button>
+                <button disabled={loadBusy || submitBusy} onClick={() => void requestLoad()}>再来一组</button>
                 {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
-                  <button className="ghost" onClick={() => setIndex(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
+                  <button className="ghost" disabled={submitBusy} onClick={() => jumpTo(questions.findIndex((q) => (answers[q.id]?.length ?? 0) === 0))}>只补未答题</button>
+                )}
+                {questions.some((q) => (answers[q.id]?.length ?? 0) === 0) && (
+                  <span className="muted">未答题已随交卷揭示解析{plan ? '，计划步未计完成，可跳过本步或换组重做' : ''}。</span>
                 )}
               </div>
               {aiText && <div>{aiMock && <span className="badge warn">演示数据 · 未接入模型（Mock）</span>}<pre className="ai-text">{aiText}</pre></div>}
             </div>
           ) : !result ? (
-            <button onClick={() => void submit()} disabled={selected.length === 0}>提交答案（Enter）</button>
+            <button onClick={() => void submit()} disabled={selected.length === 0 || submitBusy}>{submitBusy ? '判分中…' : '提交答案（Enter）'}</button>
           ) : (
             <div className={result.correct ? 'result ok' : 'result bad'}>
               <p>
@@ -607,7 +1384,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                     AI 错因标签
                   </button>
                 )}
-                <button onClick={next}>下一题（Enter / 空格）</button>
+                <button onClick={next} disabled={submitBusy}>下一题（Enter / 空格）</button>
               </div>
               {aiText && (
                 <div className={aiMock ? 'ai-mock' : undefined}>
@@ -624,9 +1401,10 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
           <aside className="weak-panel" aria-label="复习优先级与薄弱考点">
             <strong>复习优先级</strong>
             <p className="muted">
-              <button className="link-button" onClick={() => { setMode('smart'); void load('smart'); }}>到期记忆卡 {overview.reviewPriority.dueCards}（智能推荐回炉）</button>
+              <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('smart')}>到期记忆卡 {overview.reviewPriority.dueCards}（智能推荐回炉）</button>
               {' · '}
-              <button className="link-button" onClick={() => { setMode('wrong'); void load('wrong'); }}>待攻坚错题 {overview.reviewPriority.wrongQuestions}</button>
+              <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('wrong')}>待攻坚错题 {overview.reviewPriority.wrongQuestions}</button>
+              {plan && '（计划内固定组卷，专项走自主刷题）'}
             </p>
             <strong>薄弱考点 TOP5</strong>
             {overview.weakTop5.length === 0
@@ -635,7 +1413,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
                 <ul className="tasks">
                   {overview.weakTop5.map((w) => (
                     <li key={w.slug}>
-                      <button className="link-button" onClick={() => { setMode('kp'); void load('kp', undefined, w.slug); }}>
+                      <button className="link-button" disabled={!!plan || loadBusy || submitBusy} onClick={() => void requestLoad('kp', undefined, w.slug)}>
                         {w.name} · 掌握度 {Math.round(w.mastery * 100)}%{w.attempts !== undefined ? ` · 样本 ${w.attempts} 次` : ''}
                       </button>
                     </li>
@@ -644,10 +1422,11 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
               )}
           </aside>
         )}
-        <AnswerCard items={cardItems} current={index} onJump={jumpTo}
+        <AnswerCard items={cardItems} current={index} onJump={jumpTo} jumpDisabled={submitBusy}
           extra={batch ? <p className="muted"><span className="badge">已交卷</span> 得分 {batch.correctCount}/{batch.total}</p> : undefined}
           onSubmit={quizMode === 'exam' && !batch ? () => void submitBatch() : undefined}
-          submitLabel={`交卷（已答 ${answeredCount}/${questions.length}）`} />
+          submitDisabled={submitBusy}
+          submitLabel={submitBusy ? '交卷中…' : `交卷（已答 ${answeredCount}/${questions.length}）`} />
         </div>
         </div>
       )}
@@ -655,7 +1434,7 @@ function QuizView({ initialKp, initialMode, focus, username }: { initialKp: stri
   );
 }
 
-function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
+function KnowledgeView({ username, onVariant }: { username: string; onVariant: (kpSlug: string) => void }) {
   const [tab, setTabState] = useState<'map' | 'path' | 'outline'>(
     (['map', 'path', 'outline'].includes(hashQuery().get('view') ?? '') ? hashQuery().get('view') : 'path') as 'map' | 'path' | 'outline');
   const setTab = (t: 'map' | 'path' | 'outline') => { setTabState(t); window.location.hash = `#/lessons?view=${t}`; };
@@ -684,6 +1463,8 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
     if (!lesson) return;
     const res = await api<{ studyCount: number; advanced: boolean; nextReviewAt: string | null }>(
       `/api/lessons/${lesson.slug}/studied`, { method: 'POST' });
+    // 精讲已学落账是真实回执：计划精讲步已开始才自动完成，未开始不假完成。
+    recordPlanEvidence(username, (steps) => transitionStep(steps, 'lesson', { type: 'evidence' }));
     setStudiedMsg(res.advanced
       ? `已记录学习（第 ${res.studyCount} 次），记忆卡下次复习：${res.nextReviewAt ?? ''}`
       : '今天已经学过了，排期不重复推进。去做变式题检验一下吧。');
@@ -791,7 +1572,7 @@ function KnowledgeView({ onVariant }: { onVariant: (kpSlug: string) => void }) {
   );
 }
 
-function CardsView() {
+function CardsView({ username }: { username: string }) {
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -808,6 +1589,11 @@ function CardsView() {
     const res = await api<{ intervalDays: number }>(`/api/cards/${card.id}/review`, {
       method: 'POST', body: JSON.stringify({ grade: g }),
     });
+    // 真实复习成功回执：记录卡 id，达当次目标或到期清空才完成到期步。
+    const remaining = Math.max(1, cards.length - index - 1); // 本页末尾不等于全局清空，完成靠目标数/回读
+    recordPlanEvidence(username, (steps) => transitionStep(
+      transitionStep(steps, 'due', { type: 'start' }),
+      'due', { type: 'due-reviewed', reviewedIds: [card.id], currentDue: remaining }));
     setMsg(`已排期：${res.intervalDays} 天后再复习。`);
     setIndex((i) => i + 1); setRevealed(false);
   };
@@ -933,19 +1719,29 @@ function WrongGroups({ go }: { go: (view: View, kpSlug?: string, modePreset?: st
   );
 }
 
-function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string, modePreset?: string) => void }) {
-  const [minutes, setMinutes] = useState<number>(() => Number(localStorage.getItem('archlab-session-minutes') ?? 25) || 25);
+function CreativeHome({ data, username, go }: { data: Dashboard; username: string; go: (v: View, kp?: string, modePreset?: string, planBudget?: PlanBudget) => void }) {
+  const [minutes, setMinutes] = useState<PlanBudget>(() => parsePlanBudget(localStorage.getItem('archlab-session-minutes')) ?? 25);
+  // 首页计划「经过约 N 分钟」每 30s 刷新（与刷题页同口径），顺带重读计划记录。
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   useEffect(() => {
     void api<{ points: KnowledgePoint[] }>('/api/knowledge/map').then((d) => setPoints(d.points)).catch(() => setPoints([]));
   }, []);
-  const pick = (m: number) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); localStorage.setItem('archlab-session-count', m === 10 ? '5' : m === 25 ? '10' : '20'); };
-  const plan = minutes === 10
-    ? '10 分钟保底局：5 题组卷，到期复习优先，清不完也没关系。'
-    : minutes === 25
-      ? '25 分钟标准局：10 题组卷 + 错题看解析。'
-      : '60 分钟完整局：20 题组卷，配合回想/精讲/复述。';
-  const guardTotal = data.reviewDue + (data.retestDue ?? 0);
+  // 只记预算偏好；题量/步骤经显式计划参数传递，不写自主刷题题量偏好。
+  const pick = (m: PlanBudget) => { setMinutes(m); localStorage.setItem('archlab-session-minutes', String(m)); };
+  const plan = planForBudget(minutes);
+  const today = localDay();
+  const existing = readPlanRecord(username);
+  const slots = readSlots(username);
+  const existingToday = existing && existing.day === today ? existing : null;
+  const existingOld = existing && existing.day !== today ? existing : null;
+  const shown = existingToday ?? existingOld;
+  const shownProgress = slotProgress(slots.plan);
+  const shownSummary = shown ? summarizePlan(shown, shownProgress.total ? shownProgress : null) : null;
   const week = data.trend.slice(-7);
   const weekTotal = week.reduce((s, t) => s + t.total, 0);
   const weekCorrect = week.reduce((s, t) => s + t.correct, 0);
@@ -957,20 +1753,68 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   }
   return (
     <div className="panel creative-home">
-      <h3>今日一局</h3>
-      <div className="toolbar" role="group" aria-label="今日一局时长">
-        {[10, 25, 60].map((m) => (
+      <h3>今日学习计划</h3>
+      <p className="muted">按时间预算生成系统推荐计划（预计用时，非硬性限时）；自主刷题在「刷题」页自选模式与题量，草稿隔离、互不影响。</p>
+      {existingOld && (
+        <p className="hint">
+          有一局 {existingOld.day || '旧'} 的 {existingOld.budget} 分钟旧计划未走完（不计今日完成，
+          步骤完成 {shownSummary?.done}/{shownSummary?.total}，题组 {Math.max(shownProgress.answered, shownProgress.graded)}/{shownProgress.total}）。
+          可继续旧局，或新开今日计划（组卷成功才替换旧局）。
+        </p>
+      )}
+      {existingToday && shownSummary && (
+        <p className="hint">
+          今日 {existingToday.budget} 分钟计划进行中：步骤完成 {shownSummary.done}/{shownSummary.total}
+          （跳过 {shownSummary.skipped}、空态 {shownSummary.empty}），
+          刷题 {shownSummary.quizDone}/{shownSummary.quizTotal}，
+          开局至今经过约 {elapsedMinutes(existingToday.startedAt, nowTick) ?? 0} 分钟（含离开时间）。
+        </p>
+      )}
+      {!existing && slots.free && (
+        <p className="hint">有一局自主刷题草稿（{slots.free.questions.length} 题），开始计划时将提示继续旧局或新开计划，草稿隔离不覆盖。</p>
+      )}
+      <div className="toolbar" role="group" aria-label="今日学习时间预算">
+        {([10, 25, 60] as PlanBudget[]).map((m) => (
           <button key={m} className={minutes === m ? '' : 'ghost'} onClick={() => pick(m)}>{m} 分钟</button>
         ))}
-        <button onClick={() => go('quiz', undefined, 'smart')}>开局刷题（到期优先）</button>
+        {existingToday && minutes === existingToday.budget ? (
+          <button onClick={() => go('quiz', undefined, 'smart', minutes)}>继续今日计划（{minutes} 分钟）</button>
+        ) : (
+          <button onClick={() => go('quiz', undefined, 'smart', minutes)}>
+            {existing ? `新开 ${minutes} 分钟今日计划（约 ${plan.count} 题，将先确认）` : `开始 ${minutes} 分钟计划（约 ${plan.count} 题）`}
+          </button>
+        )}
+        {existingOld && (
+          <button className="ghost" onClick={() => go('quiz', undefined, 'smart', existingOld.budget)}>
+            继续旧局（{existingOld.budget} 分钟，不计今日）
+          </button>
+        )}
+        {existingToday && minutes !== existingToday.budget && (
+          <button className="ghost" onClick={() => go('quiz', undefined, 'smart', existingToday.budget)}>
+            继续今日计划（{existingToday.budget} 分钟）
+          </button>
+        )}
       </div>
-      <p className="muted">{plan}</p>
+      <ol className="tasks" aria-label="今日计划步骤">
+        {(shown && minutes === shown.budget ? planForBudget(shown.budget) : plan).steps.map((st) => {
+          const state = shown && minutes === shown.budget ? shown.steps[st.key] : undefined;
+          return (
+            <li key={st.key}>
+              <span>
+                {state ? `${STEP_LABEL[state.status]}${state.selfReported ? '（自报）' : ''}` : '○ 未开始'} {st.title}（预计约 {st.estMinutes} 分钟）· {st.detail}
+                {st.key === 'due' && ` · ${state?.status === 'empty'
+                  ? '无到期复习，本步为空'
+                  : state?.dueTarget != null
+                    ? `当次目标 ${state.dueTarget} 张，已真实复习 ${dueDoneCount(state)}/${state.dueTarget} 张，当前到期 ${data.reviewDue} 张`
+                    : dueStepNote(data.reviewDue)}`}
+                {st.key === 'quiz' && shown && minutes === shown.budget
+                  && ` · 已答/已判分 ${Math.max(shownProgress.answered, shownProgress.graded)}/${shownProgress.total} 题`}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
       <div className="creative-grid">
-        <article>
-          <h4>到期守城队列</h4>
-          <p><strong>{guardTotal}</strong> 项待守：记忆卡 {data.reviewDue} 张 · 待复测 {data.retestDue ?? 0} 点</p>
-          <button className="ghost small" onClick={() => go('wrongreview')}>去守城</button>
-        </article>
         <article>
           <h4>本局结算</h4>
           <p>今日已答 <strong>{data.todayAttempts}</strong> 题 · 累计正确率 {pct(data.accuracy)}</p>
@@ -1002,7 +1846,7 @@ function CreativeHome({ data, go }: { data: Dashboard; go: (v: View, kp?: string
   );
 }
 
-function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePreset?: string) => void; focus: boolean }) {
+function DashboardView({ go, focus, username }: { go: (view: View, kpSlug?: string, modePreset?: string, planBudget?: PlanBudget) => void; focus: boolean; username: string }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [examDate, setExamDate] = useState('');
   const refresh = useCallback(async () => {
@@ -1033,24 +1877,7 @@ function DashboardView({ go, focus }: { go: (view: View, kpSlug?: string, modePr
         <article><h2>平均掌握度</h2><strong>{pct(data.averageMastery)}</strong></article>
         <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
       </div>
-      {!focus && <CreativeHome data={data} go={go} />}
-      {data.todayFlow && (
-        <div className="panel">
-          <h3>今日防遗忘流程</h3>
-          <div className="flow-steps">
-            {data.todayFlow.map((f, i) => (
-              <span key={f.key}><span className={f.done ? 'flow-step done' : 'flow-step'}>{f.done ? '✓ ' : ''}{f.title}（{f.count}）</span>{i < data.todayFlow!.length - 1 && ' → '}</span>
-            ))}
-          </div>
-          {data.reviewDue > 0 && <p className="hint">到期复习还没清零，建议先复习再学新内容（不硬锁）。</p>}
-          <div className="toolbar" aria-label="今日任务流直达">
-            <button className="ghost small" onClick={() => go('wrongreview')}>1 到期复习</button>
-            <button className="ghost small" onClick={() => go('quiz', undefined, 'wrong')}>2 错题/薄弱回炉</button>
-            <button className="ghost small" onClick={() => go('knowledge')}>3 新精讲</button>
-            <button className="ghost small" onClick={() => go('quiz', undefined, 'variant')}>4 混合复测</button>
-          </div>
-        </div>
-      )}
+      {!focus && <CreativeHome data={data} username={username} go={go} />}
       <div className="panel">
         <h3>今日任务</h3>
         <ul className="tasks">
@@ -1417,6 +2244,7 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : '操作失败'); }
   };
   const [quizModePreset, setQuizModePreset] = useState<string | undefined>(undefined);
+  const [quizPlanBudget, setQuizPlanBudget] = useState<PlanBudget | null>(() => parsePlanBudget(hashQuery().get('plan')));
   // #107：三科备考推荐定位到同页案例/论文区，hash 保持本科目，不跳综合刷题。
   const [caseOpenRequest, setCaseOpenRequest] = useState<{ caseId: number; nonce: number } | null>(null);
   const [essayOpenRequest, setEssayOpenRequest] = useState<{ target: EssayRecommendation; nonce: number } | null>(null);
@@ -1448,16 +2276,20 @@ export default function App() {
       const hash = window.location.hash.split('?')[0];
       const valid = hash === '' || hash in ROUTE_VIEW || hash.startsWith('#/lessons/');
       setView(viewFromHash());
+      if (hash === '#/practice') setQuizPlanBudget(parsePlanBudget(hashQuery().get('plan')));
       if (!valid) setRouteNotice('链接无效，已回到今日学习。');
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const go = (next: View, kpSlug?: string, modePreset?: string) => { setQuizModePreset(modePreset);
+  const go = (next: View, kpSlug?: string, modePreset?: string, planBudget?: PlanBudget) => {
+    setQuizModePreset(modePreset);
+    setQuizPlanBudget(planBudget ?? null);
     setQuizKp(kpSlug ?? null);
     const target = LEGACY_VIEW[next] ?? next;
     setView(target);
-    const route = VIEW_ROUTE[target];
+    const route = target === 'quiz' && planBudget
+      ? `#/practice?mode=smart&plan=${planBudget}` : VIEW_ROUTE[target];
     if (route && window.location.hash !== route) window.location.hash = route;
     setNavOpen(false);
     setSearch('');
@@ -1635,10 +2467,10 @@ export default function App() {
         <button onClick={() => go('report')}>去改密码</button></div>
       )}
       {routeNotice && <p className="hint" role="status">{routeNotice}</p>}
-      {view === 'dashboard' && <DashboardView go={go} focus={focus} />}
-      {view === 'quiz' && <QuizView key={`${quizKp ?? ''}-${quizModePreset ?? 'mixed'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} />}
-      {view === 'knowledge' && <KnowledgeView onVariant={(slug) => go('quiz', slug)} />}
-      {view === 'cards' && <CardsView />}
+      {view === 'dashboard' && <DashboardView go={go} focus={focus} username={user.username} />}
+      {view === 'quiz' && <QuizView key={`${user.username}-${quizKp ?? ''}-${quizModePreset ?? 'mixed'}-${quizPlanBudget ?? 'free'}`} initialKp={quizKp} initialMode={quizModePreset} focus={focus} username={user.username} planBudget={quizPlanBudget} go={go} />}
+      {view === 'knowledge' && <KnowledgeView username={user.username} onVariant={(slug) => go('quiz', slug)} />}
+      {view === 'cards' && <CardsView username={user.username} />}
       {view === 'simulation' && <SimulationView focus={focus} />}
       {view === 'case' && <CaseView focus={focus} />}
       {view === 'essay' && <EssayView focus={focus} />}
@@ -1657,7 +2489,7 @@ export default function App() {
           </div>
           <ErrorCategoryPanel go={go} />
           <WrongGroups go={go} />
-          <CardsView />
+          <CardsView username={user.username} />
         </section>
       )}
       {view === 'comprehensive' && (
