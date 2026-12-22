@@ -66,8 +66,8 @@ describe('内容包种子导入', () => {
     const first = seedContent(db);
     expect(first).toEqual({
       domains: 12,
-      points: 61,
-      lessons: 61,
+      points: 65,
+      lessons: 65,
       prerequisites: 59,
       questions: 880, // 354 变式（全部 approved）+ 526 真题
       pastExamQuestions: 526,
@@ -158,7 +158,7 @@ describe('知识精讲与学习路径', () => {
     expect(stages[4].points.every((p) => p.examFrequency >= 5)).toBe(true);
     expect(recommended.length).toBeGreaterThan(0);
     expect(recommended.every((p) => p.ready && !p.studied)).toBe(true);
-    expect(knowledgePoints(db, admin.id)).toHaveLength(61);
+    expect(knowledgePoints(db, admin.id)).toHaveLength(65);
   });
 
   it('学懂了推进排期，同日连点不重复推进', () => {
@@ -227,7 +227,7 @@ describe('API 冒烟', () => {
     };
     expect(dash.attemptsTotal).toBe(1);
     expect(dash.approvedQuestions).toBe(846); // 354 变式 + 492 已审核真题（506-14 存疑隔离）
-    expect(dash.totalLessons).toBe(61);
+    expect(dash.totalLessons).toBe(65);
 
     const diagram = await call('/api/diagrams/atam-utility-tree.svg', undefined, cookie);
     expect(diagram.status).toBe(200);

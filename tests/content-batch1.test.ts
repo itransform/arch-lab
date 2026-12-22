@@ -19,7 +19,7 @@ describe('内容批次第一批', () => {
       expect(variants.filter((q) => q.reviewStatus === 'approved'), slug).toHaveLength(6);
       expect(variants.filter((q) => q.reviewStatus === 'pending'), slug).toHaveLength(0);
     }
-    expect(packs.knowledge.points).toHaveLength(61);
+    expect(packs.knowledge.points).toHaveLength(65); // 61 + 映射二期 P1 四细目
     expect(packs.knowledge.domains).toHaveLength(12);
   });
 
@@ -32,7 +32,7 @@ describe('内容批次第一批', () => {
     expect(lesson.why).toContain('例题演算');
     expect(lesson.examFocus).toContain('变式提示');
     const points = knowledgePoints(db, user.id);
-    expect(points).toHaveLength(61);
+    expect(points).toHaveLength(65);
     expect(points.some((p) => p.domainName === '应用数学')).toBe(true);
     expect(points.some((p) => p.domainName === '信息系统基础')).toBe(true);
   });

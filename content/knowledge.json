@@ -794,6 +794,54 @@
       "examFrequency": 3,
       "essence": "ADM 开发方法与业务/数据/应用/技术四层架构。",
       "sortOrder": 61
+    },
+    {
+      "slug": "kp-412",
+      "legacyId": 412,
+      "name": "软件设计活动",
+      "domainSlug": "software-engineering",
+      "abbreviation": "设计活动",
+      "stage": 4,
+      "frequencyLabel": "低频（占位·非考频统计）",
+      "examFrequency": 2,
+      "essence": "数据、结构、接口（人机界面）、过程四类设计活动的划分与产出。",
+      "sortOrder": 62
+    },
+    {
+      "slug": "kp-607",
+      "legacyId": 607,
+      "name": "中间件",
+      "domainSlug": "architecture",
+      "abbreviation": "中间件",
+      "stage": 3,
+      "frequencyLabel": "中频（占位·非考频统计）",
+      "examFrequency": 3,
+      "essence": "中间件的定位、基本功能（连接通信、交易管理、负载均衡与高可用）与典型形态。",
+      "sortOrder": 63
+    },
+    {
+      "slug": "kp-507",
+      "legacyId": 507,
+      "name": "系统分析与设计",
+      "domainSlug": "information-systems",
+      "abbreviation": "系统分析设计",
+      "stage": 2,
+      "frequencyLabel": "低频（占位·非考频统计）",
+      "examFrequency": 2,
+      "essence": "信息系统开发阶段衔接：决策分析产出、系统设计输入与参与者。",
+      "sortOrder": 64
+    },
+    {
+      "slug": "kp-413",
+      "legacyId": 413,
+      "name": "模块独立性：耦合与内聚",
+      "domainSlug": "software-engineering",
+      "abbreviation": "耦合内聚",
+      "stage": 4,
+      "frequencyLabel": "中频（占位·非考频统计）",
+      "examFrequency": 3,
+      "essence": "耦合与内聚分级、排序与低耦合高内聚设计原则。",
+      "sortOrder": 65
     }
   ],
   "prerequisites": [
@@ -1785,6 +1833,54 @@
       "diagramRef": null,
       "diagramCaption": "",
       "sourceNote": "自编精讲（五大目标内容缺口批次大纲补点），按软考大纲章节事实原创撰写。"
+    },
+    {
+      "kpSlug": "kp-412",
+      "title": "软件设计活动精讲",
+      "definition": "软件设计把需求规格转化为可实现的蓝图，经典划分是四个既独立又相互联系的活动：数据设计、体系结构（结构）设计、接口（人机界面）设计、过程设计。",
+      "why": "原理：数据设计定义数据结构与存储组织；结构设计划分模块/构件及其关系；接口设计定义人机界面与模块间接口；过程设计细化每个模块内部的算法与处理流程。四者回答的问题不同——存什么、怎么分、怎么交互、怎么算。教材表述有变体（结构/体系结构、接口/人机界面），判题先认四活动集合再对空。注意与软件过程模型（瀑布/敏捷）区分：过程设计是设计活动，过程模型是开发组织方式，同名不同义。",
+      "examFocus": "考试怎么考：四活动连题填空；给活动描述判归属；与用例设计、程序设计等干扰项辨析。",
+      "pitfalls": "过程设计|模块内算法流程，非开发过程模型；人机界面设计|接口设计的教材变体表述；数据设计|数据结构与存储，非数据库范式",
+      "mnemonic": "数、构、界、程：存什么、怎么分、怎么交互、怎么算。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-412；绑定 past-2020-autumn-31/32 四活动连题），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+    },
+    {
+      "kpSlug": "kp-607",
+      "title": "中间件精讲",
+      "definition": "中间件是位于操作系统与应用软件之间、为分布式应用提供通用服务的软件层，屏蔽异构平台与网络细节，让应用专注业务逻辑。",
+      "why": "原理：基本功能包括为客户端与服务器提供连接和通信、提供交易管理机制保证交易一致性、提供应用的负载均衡和高可用性，以及安全控制、消息传递等。典型形态有消息中间件、交易处理中间件、对象请求代理、应用服务器等。ESB 是 SOA 场景下中间件的一种集成形态，不能代表中间件全部功能；负载均衡算法本身归流量治理，但题干问中间件功能清单时按本体判。",
+      "examFocus": "考试怎么考：基本功能连题填空；中间件与操作系统/应用软件的层次定位；与 ESB、消息队列的包含关系辨析。",
+      "pitfalls": "ESB|中间件的一种形态，非同义词；交易管理|中间件功能本体，非 Saga/TCC 分布式事务方案；连接通信|屏蔽异构与网络细节",
+      "mnemonic": "连得上、交易稳、负载平：连接通信、交易管理、负载均衡高可用。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-607；绑定 past-2020-autumn-36/37/38 中间件功能三连题），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+    },
+    {
+      "kpSlug": "kp-507",
+      "title": "系统分析与设计精讲",
+      "definition": "信息系统开发按阶段推进：分析阶段弄清业务问题与需求，决策分析形成并批准系统建议书（system proposal），系统设计阶段以此为关键输入细化技术方案。",
+      "why": "原理：阶段衔接靠批准的产出物传递——系统设计的关键输入是各方征集的事实、建议、意见与决策分析阶段批准的 system proposal，而非设计阶段才产出的 system architecture。设计时分析师会引入系统用户（system users）参与，解决业务数据与位置等问题；system owner、project manager 是治理角色，不替代用户参与。英文题按内容判，不设英语类。",
+      "examFocus": "考试怎么考：英文填空测阶段输入物与参与者；system proposal 与 system architecture 的先后辨析。",
+      "pitfalls": "system proposal|决策分析批准、设计输入；system architecture|设计产出而非输入；system users|设计参与者，治理角色不替代",
+      "mnemonic": "建议书先批、设计后做，用户进场定数据位置。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-507；绑定 past-2020-autumn-74/75 系统设计英文连题，按内容归类不设英语类），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
+    },
+    {
+      "kpSlug": "kp-413",
+      "title": "模块独立性：耦合与内聚精讲",
+      "definition": "耦合衡量模块间相互依赖的紧密程度，内聚衡量模块内部元素结合的紧密程度；模块独立性追求低耦合、高内聚。",
+      "why": "原理：耦合由低到高为无直接耦合、数据耦合、标记（特征）耦合、控制耦合、外部耦合、公共耦合、内容耦合；原则是尽量使用数据耦合、少用控制与特征耦合、限制公共环境耦合范围、完全不用内容耦合。内聚由低到高为偶然、逻辑、时间、过程、通信、顺序、功能内聚，功能内聚最高（元素共同完成单一功能），顺序内聚是前一元素输出为后一元素输入。标记耦合与特征耦合为同义异名。",
+      "examFocus": "考试怎么考：耦合/内聚排序；给描述判类型（如必须按特定次序执行为过程内聚）；低耦合原则四句辨析。",
+      "pitfalls": "内容耦合|最高、完全不用；数据耦合|最低、尽量使用；功能内聚|最高；顺序内聚|输出喂输入，非时间相关",
+      "mnemonic": "耦合越低越独立，内聚越高越专一；功能居首、偶然垫底。",
+      "diagramRef": null,
+      "diagramCaption": "",
+      "sourceNote": "自编精讲（映射二期 P1，Codex 定版新建 kp-413；绑定 past-2021-autumn-31/32 与 past-2025-spring-5 耦合内聚分级题；past-2024-autumn-36 迁入未定版、本批不动），按软考大纲章节事实原创撰写。frequencyLabel/examFrequency 为占位、非考频统计，待按大纲与真题标注核定；diagramRef 待补图。"
     }
   ]
 }
