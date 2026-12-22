@@ -1,6 +1,6 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
-// #112 案例/论文显式专项入口与短练习闭环：纯函数、两阶段接口、outline 兼容、v32 迁移。
+// #112 案例/论文显式专项入口与短练习闭环：纯函数、两阶段接口、outline 兼容、v33 迁移（含 v32 停出组合升级）。
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   submitCaseDrill, updateEssay,
 } from '../src/domain/exam.js';
 import { createUser } from '../src/domain/users.js';
+import { answerQuestion, submitQuizBatch } from '../src/domain/learning.js';
 import {
   caseDirections, caseDraftKey, filterCases, filterEssayTopics, hasUnsavedEssayDraft,
   latestCaseDraft, parseCaseDraft, pickEssayTopic, recommendEssays, subjectEntryState,
@@ -188,14 +189,14 @@ describe('#112 论文提纲兼容字段', () => {
   });
 });
 
-describe('#112 v31→v32 旧库升级', () => {
+describe('#112 v32→v33 旧库升级', () => {
   it('旧稿件提纲为空、旧演练仍计入汇总，迁移幂等', () => {
     const db = new Database(':memory:');
-    // 只应用 v1..v31 造旧库，再写入旧数据
+    // 只应用 v1..v32（已含 #114 停出）造旧库，再写入旧数据，隔离测 v33
     db.exec(`CREATE TABLE schema_migrations (
       version INTEGER PRIMARY KEY, name TEXT NOT NULL,
       applied_at TEXT NOT NULL DEFAULT (datetime('now')));`);
-    for (const m of MIGRATIONS.filter((x) => x.version <= 31)) {
+    for (const m of MIGRATIONS.filter((x) => x.version <= 32)) {
       db.exec(m.sql);
       db.prepare('INSERT INTO schema_migrations (version, name) VALUES (?, ?)').run(m.version, m.name);
     }
@@ -210,7 +211,7 @@ describe('#112 v31→v32 旧库升级', () => {
       VALUES (?, ?, '["答"]', 20, 25, '[]')`).run(user.id, caseId);
 
     const applied = runMigrations(db);
-    expect(applied).toEqual([32]);
+    expect(applied).toEqual([33]);
     expect(runMigrations(db)).toEqual([]); // 幂等
 
     const essays = listEssays(db, user.id);
@@ -223,6 +224,93 @@ describe('#112 v31→v32 旧库升级', () => {
     db.close();
   });
 
+
+  it('#112+#114 v31→[32,33] 组合升级：停出/人工保护/历史/计数与字段同批成立', () => {
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE schema_migrations (
+      version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now')));`);
+    for (const m of MIGRATIONS.filter((x) => x.version <= 31)) {
+      db.exec(m.sql);
+      db.prepare('INSERT INTO schema_migrations (version, name) VALUES (?, ?)').run(m.version, m.name);
+    }
+    const user = createUser(db, { username: 'combo112', password: 'password-1', role: 'admin' });
+    // 旧 5 key：4 道普通 approved + 205-2 人工编辑 approved（状态保护、仍 retired）
+    const oldKeys = ['variant-304-1', 'variant-306-1', 'variant-310-1', 'variant-307-1', 'variant-205-2'];
+    const oldIds = oldKeys.map((key) => Number(db.prepare(
+      `INSERT INTO questions (stem, options_json, answer_json, content_key, review_status, manually_edited)
+       VALUES ('旧题', '["甲","乙","丙","丁"]', '["A"]', ?, 'approved', ?)`,
+    ).run(key, key === 'variant-205-2' ? 1 : 0).lastInsertRowid));
+    db.prepare(`INSERT INTO attempts (user_id, question_id, selected_json, correct) VALUES (?, ?, '["B"]', 0)`)
+      .run(user.id, oldIds[0]);
+    db.prepare('INSERT INTO bookmarks (user_id, question_id) VALUES (?, ?)').run(user.id, oldIds[0]);
+    db.prepare(`INSERT INTO review_cards (user_id, question_id, front, back, next_review_at)
+      VALUES (?, ?, 'f', 'b', '2030-01-01')`).run(user.id, oldIds[0]);
+    db.prepare(`INSERT INTO essays (user_id, title, body, abstract, topic, status)
+      VALUES (?, '旧稿', '旧正文', '', '论甲', 'draft')`).run(user.id);
+    db.prepare(`INSERT INTO case_materials (title, scenario_md, questions_json, review_status)
+      VALUES ('旧案例', '材料', ?, 'approved')`)
+      .run(JSON.stringify([{ prompt: '问', reference: '要点', points: 25 }]));
+    const caseId = (db.prepare('SELECT id FROM case_materials').get() as { id: number }).id;
+    db.prepare(`INSERT INTO case_drills (user_id, case_id, answers_json, self_score, max_score, error_tags_json)
+      VALUES (?, ?, '["答"]', 20, 25, '[]')`).run(user.id, caseId);
+
+    // 真实顺序：旧库先跑迁移，再 seed 新内容包（连跑两次不重复、不复活旧 key）
+    expect(runMigrations(db)).toEqual([32, 33]);
+    expect(runMigrations(db)).toEqual([]);
+    seedContent(db);
+    seedContent(db);
+
+    const mig = db.prepare(
+      'SELECT version, name FROM schema_migrations WHERE version IN (32, 33) ORDER BY version',
+    ).all();
+    expect(mig).toEqual([
+      { version: 32, name: 'retire-issue114-stopout5-old-keys' },
+      { version: 33, name: 'subject-entry-outline-and-case-self-review' },
+    ]);
+    const rowOf = (key: string) => db.prepare(
+      'SELECT id, review_status, retired FROM questions WHERE content_key = ?',
+    ).all(key) as { id: number; review_status: string; retired: number }[];
+    for (const key of oldKeys.slice(0, 4)) {
+      expect(rowOf(key), key).toMatchObject([{ review_status: 'disputed', retired: 1 }]);
+    }
+    // 人工编辑行状态不覆盖，但 retired 仍拒提交
+    expect(rowOf('variant-205-2')).toMatchObject([{ review_status: 'approved', retired: 1 }]);
+    const newKeys = oldKeys.map((k) => `${k}-v2`);
+    for (const key of newKeys) {
+      expect(rowOf(key), key).toMatchObject([{ review_status: 'pending', retired: 0 }]);
+    }
+    // 计数逐行算（manual 在场不套 841/39）：885 = 841 可练 + 5 pending
+    // + 38 disputed（34 原争议 + 本批 4）+ 1 manual approved/retired
+    const count = (where: string) => (db.prepare(
+      `SELECT COUNT(*) c FROM questions WHERE ${where}`,
+    ).get() as { c: number }).c;
+    expect(count('1=1')).toBe(885);
+    expect(count("review_status='approved' AND retired=0")).toBe(841);
+    expect(count("review_status='pending'")).toBe(5);
+    expect(count("review_status='disputed'")).toBe(38);
+    expect(count("review_status='approved' AND retired=1")).toBe(1);
+    // 历史保留不改判；真实入口全拒且不新增 attempts
+    expect((db.prepare('SELECT COUNT(*) c FROM attempts WHERE correct=0').get() as { c: number }).c).toBe(1);
+    expect((db.prepare('SELECT COUNT(*) c FROM bookmarks').get() as { c: number }).c).toBe(1);
+    expect((db.prepare('SELECT COUNT(*) c FROM review_cards').get() as { c: number }).c).toBe(1);
+    for (const id of oldIds) {
+      expect(answerQuestion(db, user.id, { questionId: id, selected: ['A'] })).toBeNull();
+    }
+    const batch = submitQuizBatch(db, user.id, {
+      clientId: 'combo112-v31-v33',
+      answers: [...oldIds, ...newKeys.map((k) => rowOf(k)[0].id)]
+        .map((questionId) => ({ questionId, selected: ['A'] })),
+    });
+    expect(batch.total).toBe(0);
+    expect((db.prepare('SELECT COUNT(*) c FROM attempts').get() as { c: number }).c).toBe(1);
+    // v33 字段侧同批成立
+    expect(listEssays(db, user.id)[0].outline).toBe('');
+    expect(caseDrillSummary(db, user.id).totalDrills).toBe(1);
+    expect(caseDrillSummary(db, user.id).averageScoreRate).toBeCloseTo(20 / 25);
+    db.close();
+  });
+
   it('新库全量迁移后两列存在且默认值正确', () => {
     const db = openDatabase(':memory:');
     const essayCols = db.prepare('PRAGMA table_info(essays)').all() as { name: string }[];
@@ -230,7 +318,7 @@ describe('#112 v31→v32 旧库升级', () => {
     expect(essayCols.map((c) => c.name)).toContain('outline');
     expect(drillCols.map((c) => c.name)).toContain('self_reviewed');
     const version = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number };
-    expect(version.v).toBe(32);
+    expect(version.v).toBe(33);
     db.close();
   });
 });
