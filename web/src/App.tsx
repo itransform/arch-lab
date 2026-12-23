@@ -9,6 +9,8 @@ import { NavIcon, type IconName } from './icons.js';
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
+import { KnowledgeLibrary, Highlight } from './KnowledgeLibrary.js';
+import { defaultLibraryFilters, splitPitfalls, type LibraryEntry } from './knowledge-library-model.js';
 import {
   canRecordPlanEvidence, decideEntry, dueDoneCount, dueStepNote, elapsedMinutes, initialStepStates, localDay,
   answerClientId, parsePlanBudget, planForBudget, quizProgress, RequestGate, shortfallNote,
@@ -1446,29 +1448,81 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
 }
 
 function KnowledgeView({ username, onVariant }: { username: string; onVariant: (kpSlug: string) => void }) {
-  const [tab, setTabState] = useState<'map' | 'path' | 'outline'>(
-    (['map', 'path', 'outline'].includes(hashQuery().get('view') ?? '') ? hashQuery().get('view') : 'path') as 'map' | 'path' | 'outline');
-  const setTab = (t: 'map' | 'path' | 'outline') => { setTabState(t); window.location.hash = `#/lessons?view=${t}`; };
+  type KnowledgeTab = 'library' | 'map' | 'path' | 'outline';
+  const tabFromHash = (): KnowledgeTab => {
+    const value = hashQuery().get('view');
+    return value === 'map' || value === 'path' || value === 'outline' ? value : 'library';
+  };
+  const slugFromHash = () => {
+    const value = window.location.hash.match(/^#\/lessons\/([^?]+)(?:\?.*)?$/)?.[1];
+    if (!value) return null;
+    try { return decodeURIComponent(value); } catch { return value; }
+  };
+  const [tab, setTabState] = useState<KnowledgeTab>(tabFromHash);
+  const [detailSlug, setDetailSlug] = useState<string | null>(slugFromHash);
+  const [libraryFilters, setLibraryFilters] = useState(defaultLibraryFilters);
+  const listScroll = useRef(0);
+  const returnToList = (t = tab) => {
+    setTabState(t); setDetailSlug(null);
+    window.location.hash = `#/lessons?view=${t}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0,listScroll.current)));
+  };
+  const setTab = (t: KnowledgeTab) => { listScroll.current = 0; returnToList(t); };
   const [points, setPoints] = useState<KnowledgePoint[]>([]);
   const [stages, setStages] = useState<{ stage: number; name: string; points: KnowledgePoint[] }[]>([]);
   const [recommended, setRecommended] = useState<KnowledgePoint[]>([]);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [studiedMsg, setStudiedMsg] = useState('');
   const [freqFilter, setFreqFilter] = useState('all');
+  const [libraryIndex,setLibraryIndex] = useState<LibraryEntry[]>([]);
+  const [libraryStatus,setLibraryStatus] = useState<'loading'|'ready'|'error'>('loading');
+  const [detailStatus,setDetailStatus] = useState<'loading'|'ready'|'error'>('loading');
+  const [detailRetry,setDetailRetry] = useState(0);
+  const [indexRetry,setIndexRetry] = useState(0);
+  const [mapStatus,setMapStatus] = useState<'loading'|'ready'|'error'>('loading');
+  const [mapRetry,setMapRetry] = useState(0);
 
-  const refresh = useCallback(async () => {
-    const [map, path] = await Promise.all([
-      api<{ points: KnowledgePoint[] }>('/api/knowledge/map'),
-      api<{ stages: typeof stages; recommended: KnowledgePoint[] }>('/api/knowledge/path'),
-    ]);
-    setPoints(map.points); setStages(path.stages); setRecommended(path.recommended);
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const [map, path] = await Promise.all([
+        api<{ points: KnowledgePoint[] }>('/api/knowledge/map', { signal }),
+        api<{ stages: typeof stages; recommended: KnowledgePoint[] }>('/api/knowledge/path', { signal }),
+      ]);
+      if (signal?.aborted) return;
+      setPoints(map.points); setStages(path.stages); setRecommended(path.recommended); setMapStatus('ready');
+    } catch { if (!signal?.aborted) setMapStatus('error'); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
-
-  useEffect(() => { const slug = window.location.hash.match(/^#\/lessons\/(.+)$/)?.[1]; if (slug) void openLesson(decodeURIComponent(slug.split('?')[0])); }, []);
-  const openLesson = async (slug: string) => { window.location.hash = `#/lessons/${slug}`;
-    const data = await api<{ lesson: Lesson }>(`/api/lessons/${slug}`);
-    setLesson(data.lesson); setStudiedMsg('');
+  useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort(); }, [refresh,mapRetry,username]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLibraryStatus('loading');
+    void api<{ entries: LibraryEntry[] }>('/api/knowledge/library',{ signal:controller.signal })
+      .then(data=>{if(!controller.signal.aborted){setLibraryIndex(data.entries);setLibraryStatus('ready');}})
+      .catch(()=>{if(!controller.signal.aborted)setLibraryStatus('error');});
+    return ()=>controller.abort();
+  },[indexRetry,username]);
+  useEffect(() => {
+    const onHash = () => {
+      const slug = slugFromHash();
+      setDetailSlug(slug);
+      if (!slug && window.location.hash.startsWith('#/lessons')) setTabState(tabFromHash());
+    };
+    window.addEventListener('hashchange',onHash);
+    return ()=>window.removeEventListener('hashchange',onHash);
+  },[]);
+  useEffect(() => {
+    if (!detailSlug) {setLesson(null);return;}
+    const controller = new AbortController();
+    setDetailStatus('loading');setLesson(null);setStudiedMsg('');
+    void api<{ lesson: Lesson }>(`/api/lessons/${encodeURIComponent(detailSlug)}`,{ signal:controller.signal })
+      .then(data=>{if(!controller.signal.aborted){setLesson(data.lesson);setDetailStatus('ready');}})
+      .catch(()=>{if(!controller.signal.aborted)setDetailStatus('error');});
+    return ()=>controller.abort();
+  },[detailSlug,detailRetry,username]);
+  const openLesson = (slug: string) => {
+    if (!detailSlug) listScroll.current=window.scrollY;
+    setDetailSlug(slug); window.location.hash=`#/lessons/${encodeURIComponent(slug)}?view=${tab}`;
+    window.scrollTo(0,0);
   };
   const markStudied = async () => {
     if (!lesson) return;
@@ -1500,11 +1554,12 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
     <section>
       <div className="toolbar">
         <div className="segmented" role="tablist" aria-label="知识精讲视图">
+          <button className={tab === 'library' ? 'active' : ''} onClick={() => setTab('library')}>知识库</button>
           <button className={tab === 'path' ? 'active' : ''} onClick={() => { setTab('path'); setLesson(null); }}>学习路径</button>
           <button className={tab === 'map' ? 'active' : ''} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
           <button className={tab === 'outline' ? 'active' : ''} onClick={() => { setTab('outline'); setLesson(null); }}>大纲视图</button>
         </div>
-        <Select value={freqFilter} ariaLabel="按频率筛选" onChange={setFreqFilter}
+        <Select value={tab === 'library' ? libraryFilters.frequency : freqFilter} ariaLabel="按频率筛选" onChange={value=>{setFreqFilter(value);setLibraryFilters(prev=>({...prev,frequency:value}));}}
           options={[
             { value: 'all', label: '全部频率' }, { value: 'high', label: '高频' },
             { value: 'medium', label: '中频' }, { value: 'low', label: '低频' },
@@ -1515,22 +1570,22 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
           <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>
         )}
       </div>
-      {lesson ? (
-        <article className="panel lesson layout-reading">
-          <button className="ghost small" onClick={() => setLesson(null)}>← 返回列表</button>
+      {detailSlug ? (
+        lesson?.slug === detailSlug ? <article className="panel lesson layout-reading kl-reading">
+          <button className="ghost small" onClick={() => returnToList()}>← 返回列表</button>
           <h2>{lesson.title}</h2>
           <p className="muted">{lesson.domainName} · 第 {lesson.stage} 阶段</p>
-          <p className="definition">{lesson.definition}</p>
+          <p className="definition"><Highlight text={lesson.definition ?? ''} query={libraryFilters.query}/></p>
           {lesson.diagramRef && (
             <figure>
               <img className="diagram" src={`/api/diagrams/${lesson.diagramRef}`} alt={lesson.diagramCaption} title="点击放大/缩小" onClick={(e) => e.currentTarget.classList.toggle('zoomed')} />
               <figcaption className="muted">{lesson.diagramCaption}</figcaption>
             </figure>
           )}
-          <h3>为什么（原理）</h3><p>{lesson.why}</p>
-          <h3>考试怎么考</h3><p>{lesson.examFocus}</p>
+          <h3>为什么（原理）</h3><p><Highlight text={lesson.why ?? ''} query={libraryFilters.query}/></p>
+          <h3>考试怎么考</h3><p><Highlight text={lesson.examFocus ?? ''} query={libraryFilters.query}/></p>
           <h3>易混对比</h3>
-          <ul>{lesson.pitfalls.split('；').filter(Boolean).map((item) => <li key={item}>{item.replace('|', '：')}</li>)}</ul>
+          <ul className="kl-pitfalls">{splitPitfalls(lesson.pitfalls ?? '').map((item,i) => <li key={i}><Highlight text={item} query={libraryFilters.query}/></li>)}</ul>
           <p className="mnemonic">口诀：{lesson.mnemonic}</p>
           {lesson.sourceNote && <p className="muted">来源标注：{lesson.sourceNote}</p>}
           {lesson.essayOutline && (
@@ -1547,7 +1602,11 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
             <button className="ghost" onClick={() => onVariant(lesson.slug)}>做变式题检验</button>
           </div>
           {studiedMsg && <p className="hint">{studiedMsg}</p>}
-        </article>
+        </article> : <div className="panel"><button className="ghost small" onClick={()=>returnToList()}>← 返回列表</button>{detailStatus === 'error' ? <p role="alert">知识条目无法加载。 <button onClick={()=>setDetailRetry(n=>n+1)}>重新加载</button></p> : <p role="status">正在加载知识条目…</p>}</div>
+      ) : tab === 'library' ? (
+        <KnowledgeLibrary points={points} index={libraryIndex} filters={libraryFilters}
+          setFilters={setLibraryFilters} openLesson={openLesson} status={mapStatus==='error'||libraryStatus==='error'?'error':mapStatus==='ready'&&libraryStatus==='ready'?'ready':'loading'}
+          retry={()=>{setMapStatus('loading');setLibraryStatus('loading');setMapRetry(n=>n+1);setIndexRetry(n=>n+1);}} />
       ) : tab === 'path' ? (
         stages.map((s) => (
           <div key={s.stage} className="stage-block">
