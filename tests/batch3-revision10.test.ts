@@ -31,11 +31,11 @@ const KEEP_PENDING: string[] = []; // hallucination-2-v3 已随 v30 放行
 const RELEASED_KEYS = NEW_KEYS;
 
 describe('批3需修订10道改写 内容包', () => {
-  it('354 不变、346/8、新key 复验状态、旧key不在包、答案A2/B2/C3/D3、唯一最长0/10、解析逐项引用', () => {
+  it('354 不变、343/11、新key 复验状态、旧key不在包、答案A2/B2/C3/D3、唯一最长0/10、解析逐项引用', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(343);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(11);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -73,7 +73,7 @@ describe('批3需修订10道改写 内容包', () => {
 });
 
 describe('批3需修订10道 v26迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数880=838+8+34、幂等', () => {
+  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数880=835+11+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -82,8 +82,8 @@ describe('批3需修订10道 v26迁移与真实入口', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(838);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     for (const slug of ['kp-321', 'kp-322', 'kp-323', 'kp-324']) {
       const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
@@ -145,9 +145,9 @@ describe('批3需修订10道 v26迁移与真实入口', () => {
         { review_status: KEEP_PENDING.includes(key) ? 'pending' : 'approved', retired: 0 },
       ]);
     }
-    // 升级库计数（本批旧10行保留）：890 = 838 + 8 + 44
+    // 升级库计数（本批旧10行保留）：890 = 835 + 11 + 44
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(890);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(44);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(10);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(10);

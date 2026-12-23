@@ -109,11 +109,11 @@ describe('映射二期P1 内容包', () => {
     expect(unclassified.filter((q) => q.reviewStatus === 'disputed')).toHaveLength(12);
     // 未定版迁入不动
     expect(byKey.get('past-2024-autumn-36')?.kpSlug).toBe('kp-106');
-    // 总量口径（#114 停出批后 approved 838、pending 8）
+    // 总量口径（#114 停出批后 approved 835、pending 11）
     const all = [...packs.questions.questions, ...past];
     expect(all).toHaveLength(880);
-    expect(all.filter((q) => q.reviewStatus === 'approved')).toHaveLength(838);
-    expect(all.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
+    expect(all.filter((q) => q.reviewStatus === 'approved')).toHaveLength(835);
+    expect(all.filter((q) => q.reviewStatus === 'pending')).toHaveLength(11);
     expect(all.filter((q) => q.reviewStatus === 'disputed')).toHaveLength(34);
   });
 });
@@ -128,7 +128,7 @@ describe('映射二期P1 全新库与组卷入口', () => {
     expect(first.questions).toBe(880);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
     const count = (sql: string) => (db.prepare(sql).get() as any).c as number;
-    expect(count(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`)).toBe(838);
+    expect(count(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`)).toBe(835);
     expect(count(`SELECT COUNT(*) c FROM questions WHERE kp_id IS NULL`)).toBe(17);
     expect(count(`SELECT COUNT(*) c FROM questions WHERE kp_id IS NULL AND review_status='approved'`)).toBe(5);
     const points = knowledgePoints(db, 1);
@@ -212,7 +212,7 @@ describe('映射二期P1 旧库升级（seed 同步，无新迁移）', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE kp_id IS NULL`).get() as any).c).toBe(18);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(838);
+    ).toBe(835);
     // 历史保留：作答/收藏各 3，记忆卡排期不变且 kp 跟随题目
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts`).get() as any).c).toBe(3);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks`).get() as any).c).toBe(3);
