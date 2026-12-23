@@ -17,6 +17,23 @@ import type { Db } from '../db/database.js';
  * 答题记录、记忆卡等个人数据完全不受影响。
  */
 
+// #152 这12道原key仅深化解析。既有审批状态/停用是用户决定，
+// 对这批旧行只刷新仍可练且未人工编辑的内容；其他批次沿用原 upsert。
+const approvedExplanationRefreshKeys = [
+  'past-2024-autumn-8',
+  'past-2024-autumn-33',
+  'past-2024-autumn-35',
+  'past-2024-autumn-44',
+  'past-2024-autumn-46',
+  'past-2024-autumn-57',
+  'past-2024-autumn-70',
+  'past-2025-autumn-21',
+  'past-2025-autumn-40',
+  'past-2025-autumn-63',
+  'past-2025-spring-4',
+  'past-2025-spring-44',
+] as const;
+
 export interface KnowledgePack {
   version: number;
   domains: { slug: string; name: string; sortOrder: number }[];
@@ -251,7 +268,9 @@ export function seedContent(
          answer_json = excluded.answer_json, explanation = excluded.explanation,
          kp_id = excluded.kp_id, image_ref = excluded.image_ref,
          updated_at = datetime('now')
-       WHERE questions.manually_edited = 0`,
+       WHERE questions.manually_edited = 0
+         AND (questions.content_key NOT IN (${approvedExplanationRefreshKeys.map(key => "'"+key+"'").join(',')})
+              OR (questions.review_status = 'approved' AND questions.retired = 0))`,
     );
     const tombstoned = new Set(
       (db.prepare('SELECT content_key FROM content_tombstones').all() as { content_key: string }[])

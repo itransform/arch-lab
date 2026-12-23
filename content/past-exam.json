@@ -6179,7 +6179,7 @@
       "answer": [
         "C"
       ],
-      "explanation": "易用性质量属性场景关注用户在使用系统时的容易程度，包括：1. 系统的学习曲线、2. 完成操作的效率、3. 对系统使用过程的满意程度。\"环境修复能力\"不属于易用性关心的方面，答案选C。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：易用性关注特定用户在特定情境是否能有效、高效且满意地使用系统。A满意程度、B学习难易和时间、D操作效率均为易用性常见观察维度。C若指环境或系统故障后恢复运行，主要属于可靠性中的可恢复性；但用户撤销误操作、从使用错误恢复也可改善易用性，不能将所有恢复一概排除。依据 ISO/IEC25010:2011 §§4.2.4–4.2.5 https://www.iso.org/obp/ui/?_escaped_fragment_=iso%3Astd%3Aiso-iec%3A25010%3Aed-1%3Av1%3Aen 与 SEI Achieving Usability Through Software Architecture https://www.sei.cmu.edu/documents/651/2001_005_001_13859.pdf#page=32 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第8题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -6708,7 +6708,7 @@
       "answer": [
         "A"
       ],
-      "explanation": "体系结构需求一般来自3个方面：系统的质量目标、系统的商业目标和系统开发人员的商业目标。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：架构驱动设计的该分类下，系统质量目标约束响应时间、可靠性、可修改性等，系统商业目标涉及产品价值和市场窗口，开发者商业目标涉及成本、复用和交付收益；A完整，B将框架功能和环境商业目标混入，C把开发者商业目标换成质量目标，D把系统质量目标换成功能需求。该分类并不排除功能需求的重要性。SEI 99-TR-007 §2.1 p4 https://www.sei.cmu.edu/documents/1201/1999_005_001_16742.pdf#page=16 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第33题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -6754,7 +6754,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "软件复用过程的主要阶段按顺序分为：构造/获取可复用的软件资产、管理可复用资产和使用可复用资产。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：先构造或获取可复用资产，再分类、管理版本质量，最后检索适配集成进产品。A包装、B分析、C分解均可能属于形成资产的局部活动，D覆盖自建和取得两种来源；阶段可迭代而非绝对单向。GAO/IMTEC-93-16 pp4–5 记载 DARPA STARS 复用框架，中文三阶段为题面概括 https://www.gao.gov/assets/imtec-93-16.pdf#page=6 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第35题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -6961,7 +6961,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "软件重用可分为横向重用和纵向重用。横向重用是指重用不同应用领域中的软件元素，例如数据结构、分类算法和人机界面构件等，标准函数是典型的横向重用机制。纵向重用是指在一类具有较多公共性的应用领域之间进行软件重用。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：横向复用跨应用领域共享通用资产，例如业务系统共用排序算法或界面构件；纵向复用在同一或相近领域共享共性，如金融账户模型。A结构重用描述对象或实现方式，不能表达跨领域分类；C不是此横/纵分类名称。按覆盖业务领域判断而非是否复制代码。GAO/IMTEC-93-16 pp4–5 https://www.gao.gov/assets/imtec-93-16.pdf#page=6 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第44题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -7007,7 +7007,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "N版本程序设计增加了三个新的阶段：相异成分规范评审、相异性确认和背对背测试。\n\n1. 相异成分评审：各工作组独立工作，不允许交流，保证相异性\n2. 相异性确认：在详细设计后进行，评估各版本的相异性\n3. 背对背测试：使用同样测试数据对N个版本进行测试，比较结果",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：N版本在共同功能规范下采用尽可能相异的设计与实现；相异成分规范评审确定应采用不同实现的部分，确认实际相异性，背对背测试以相同输入比较输出及差异。A相同性确认、B面对面测试、C相同成分及相同性确认均不符。独立开发不保证失效完全独立，共享需求错误仍可能引起共同失效。Avizienis/Lyu Assuring Design Diversity in N-Version Software §§2.3–2.6 https://www.cse.cuhk.edu.hk/lyu/_media/publications/mlyu_ieeecomputersocietypress1992_assuring.pdf#page=6 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第46题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -7260,7 +7260,7 @@
       "answer": [
         "A"
       ],
-      "explanation": "基于度量的评估方法三个基本活动：1. 建立质量属性和度量之间的映射原则；2. 从软件架构文档中获取度量信息；3. 根据映射原则分析推导出系统的质量属性。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：先将质量属性映射为可检验指标（例如变更影响范围、耦合或工作量），从模型文档得测量值，再依映射与假设分析预计质量达成度；B架构决策、D架构元素是输入或影响对象，C功能需求描述系统应做什么。指标是推断依据而非质量保证，常需场景、实验与运行验证。SEI Toward Measures for Software Architectures p14 https://www.sei.cmu.edu/documents/2105/2006_004_001_14684.pdf#page=14 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第57题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -7444,7 +7444,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "软件复用过程的主要阶段按顺序分为：\n1. 分析可复用资产（识别哪些资产可以复用）\n2. 构造/获取可复用的软件资产（创建或获取可复用资产）\n3. 管理可复用资产（对资产进行分类、存储、维护）\n4. 使用可复用资产（在实际开发中使用这些资产）",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：题面独立列出前置分析，识别复用机会，然后构造/获取资产、分类文档化与版本质量管理、最后检索适配使用。A先使用再取得，B先使用再管理，C先管理该批尚未形成资产，均不符此阶段划分。实际已有资产库可迭代维护；与第35题口径一致，此题多列前置分析。GAO/IMTEC-93-16 pp4–5 https://www.gao.gov/assets/imtec-93-16.pdf#page=6 。",
       "provenance": "past_exam",
       "sourceNote": "2024年下半年第70题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -9585,7 +9585,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "远程数据管理结构将数据层和数据处理层放在服务器端，其余放在客户机端（胖客户端模式）。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：经典客户机/服务器功能划分中，远程数据管理把界面、显示控制和应用逻辑放在客户机，数据与数据库处理在服务器。A分布式表示在两端分配表示功能；B分布式应用涉及业务处理分配；C分布式数据与应用涉及数据管理也分布在两端，而题中服务器集中处理数据；故D。这是经典部署分类，不代表所有C/S都为胖客户端。IBM VisualAge Generator Design Guide 第8–9页及Figure1 https://public.dhe.ibm.com/software/websphere/awdtools/visgen/library/hptdge45.pdf#page=25 。",
       "provenance": "past_exam",
       "sourceNote": "2025年下半年第21题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -10000,7 +10000,7 @@
       "answer": [
         "C"
       ],
-      "explanation": "构件组装分为三个层次：定制（Customization）、集成（Integration）和扩展（Extension）。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：构件裁剪模型的复杂度层次为定制（设置既有构件参数）、集成（接口组合或重组既有构件）、扩展（开发新构件补足能力）。例如配置图表参数、接入查询构件、实现缺失导出构件。A/B遗漏定制和扩展，D遗漏定制且演化属于更广泛持续变化。按Mørch等2004模型C最贴切，不意味着任何装配必须顺序走完三步。原论文 Component-Based Technologies for End-User Development p60 https://swiki.cs.colorado.edu/dlc-2006/uploads/63/component-based%20technologies%20for%20end-user%20development.pdf#page=3 （教材原页未取得）。",
       "provenance": "past_exam",
       "sourceNote": "2025年下半年第40题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -10530,7 +10530,7 @@
       "answer": [
         "D"
       ],
-      "explanation": "RTOS最重要的特征是确保高优先级任务能及时获取CPU资源。大多数RTOS采用基于优先级的抢占式调度。A错误，RTOS重视实时性而非公平性；B错误，时间片轮转不是RTOS的主要调度方式。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：实时调度重视时限和可预测响应；优先级抢占模式中高优先级任务就绪可抢占较低优先级任务。A公平可为次要目标，不能凌驾关键期限；B同级轮转可用但并非所有RTOS都采用；C静态优先级常见，仍有动态优先级或截止期调度。是否满足期限还需分析执行时间、阻塞与负载，抢占不保证实时性。μC/OS-II文档 https://micrium.atlassian.net/wiki/spaces/osiidoc/pages/163855/Real-Time%2BSystems%2BConcepts 、FreeRTOS官方调度 https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling ，经典工程做法，非市场比例统计。",
       "provenance": "past_exam",
       "sourceNote": "2025年下半年第63题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -10783,7 +10783,7 @@
       "answer": [
         "A"
       ],
-      "explanation": "注意是至少需要。半双工通讯允许通信双方都能发送和接收信息,但不能同时进行 (即一方发送时,另一方只能接收,反之亦然)。这种通信方式通过时间共享一个逻辑通道来实现双向数据传输。\n\n逻辑通道指的是通信路径的逻辑划分 (如通过协议或时分复用实现),而非物理介质。在半双工中,一个逻辑通道就足以支持双向交替通信,因为它可以被动态地切换方向。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：半双工允许双向交替而非同时双向传输，最低可用一个共享逻辑通道切换方向，例如对讲机按键发言、松开接收；B分别两通道不是最低要求，C/D限定有线而半双工也可无线实现。逻辑通道和物理介质不同，题面采用经典共享通道模型而非限制所有实现。RFC3366 §1.1 https://www.rfc-editor.org/rfc/rfc3366.html#section-1.1 。",
       "provenance": "past_exam",
       "sourceNote": "2025年上半年第4题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
@@ -11407,7 +11407,7 @@
       "answer": [
         "C"
       ],
-      "explanation": "单元测试针对的是编码阶段,但测试依据是其上一个阶段,也就是详细设计阶段。注意审题。",
+      "explanation": "原创解析（AI 辅助，未经官方原卷答案核验；保留当前标答）：传统测试层级中单元测试核对独立模块内部逻辑、接口与详细设计行为，例如从函数输入范围、分支推导正常/边界/异常测试。A概要设计偏模块划分及协作，通常用于集成测试；B需求分析产出软件需求是系统测试重要依据；D用户需求关注验收的业务目标。现实单元测试可由需求、契约或TDD导出，并非必须等待详细设计；题面是传统层级对应。NASA SWEHB SWE-062 Unit Test §3 https://swehb.nasa.gov/spaces/SWEHBVD/pages/102695446/SWE-062%2B-%2BUnit%2BTest 。",
       "provenance": "past_exam",
       "sourceNote": "2025年上半年第44题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
       "reviewStatus": "approved",
