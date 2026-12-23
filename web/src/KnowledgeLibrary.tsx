@@ -1,6 +1,7 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
 import { useMemo } from 'react';
+import { Select } from './Select.js';
 import { CHAPTERS, CHAPTER_SOURCE, defaultLibraryFilters, filterLibrary, highlightParts, isExtension,
   matchingExcerpt, relatedChapters, type LibraryEntry, type LibraryFilters, type LibraryPoint } from './knowledge-library-model.js';
 import './knowledge-library.css';
@@ -33,13 +34,10 @@ export function KnowledgeLibrary({ points,index,filters,setFilters,openLesson,st
     <section className="panel kl-filters" aria-label="知识库检索筛选">
       <label className="kl-search"><span>全文检索</span><input type="search" aria-label="知识库全文检索" placeholder="查定义、考试考法、易混点，例如 CAP、隔离级别" maxLength={120} value={filters.query} onChange={e=>update('query',e.target.value)} /></label>
       <div className="kl-row">
-        <label>教材章节<select aria-label="教材章节" value={filters.chapter} onChange={e=>update('chapter',e.target.value)}>
-          <option value="all">全部章节</option>{CHAPTERS.map(ch=><option key={ch.id} value={ch.id}>第{ch.id}章 {ch.name}（{chapterCounts.get(ch.id)} 点{!chapterCounts.get(ch.id)?' · 待补':''}）</option>)}
-          <option value="other">拓展 / 待定位</option>
-        </select></label>
-        <label>学习进度<select aria-label="学习进度" value={filters.progress} onChange={e=>update('progress',e.target.value as LibraryFilters['progress'])}>
-          <option value="all">全部进度</option><option value="studied">已学</option><option value="unlearned">未学</option><option value="retest">待复测</option>
-        </select></label>
+        <div className="kl-control"><span>教材章节</span><Select ariaLabel="教材章节" value={filters.chapter} onChange={value=>update('chapter',value)}
+          options={[{value:'all',label:'全部章节'}, ...CHAPTERS.map(ch=>({value:String(ch.id),label:`第${ch.id}章 ${ch.name}（${chapterCounts.get(ch.id)} 点${!chapterCounts.get(ch.id)?' · 待补':''}）`})),{value:'other',label:'拓展 / 待定位'}]} /></div>
+        <div className="kl-control"><span>学习进度</span><Select ariaLabel="学习进度" value={filters.progress} onChange={value=>update('progress',value as LibraryFilters['progress'])}
+          options={[{value:'all',label:'全部进度'},{value:'studied',label:'已学'},{value:'unlearned',label:'未学'},{value:'retest',label:'待复测'}]} /></div>
         <button className="ghost" onClick={()=>setFilters(defaultLibraryFilters())}>清空筛选</button>
       </div>
       <p className="muted kl-note">章节是依据<a href={CHAPTER_SOURCE} target="_blank" rel="noreferrer">教程第 2 版公开目录</a>整理的相关导航（可多章对应），不代表官方大纲覆盖或考频。实际对照与核验仍在进行。</p>
