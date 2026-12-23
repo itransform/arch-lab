@@ -1022,6 +1022,16 @@ interface Essay {
   reviews: { id: number; kind: string; score: number; comment: string }[];
 }
 
+// #142 主题级训练 rubric（/api/essays/meta 新增兼容字段；旧 API 无此字段时为空）。
+interface EssayTopicRubric {
+  topic: string; kpSlug: string | null; status: 'ready' | 'pending';
+  scopeNote: string | null; trainingPrompt: string | null;
+  outline: { title: string; guide: string }[];
+  scoringAnchors: { key: string; title: string; points: number; high: string; medium: string; low: string }[];
+  alternatives: string[]; fatalMisconceptions: string[];
+  sources: { claim: string; citation: string; locator: string; url: string | null }[];
+}
+
 export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
   focus: boolean;
   openRequest?: (EssayEntryRequest & { nonce: number }) | null;
@@ -1032,6 +1042,8 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
   const [essays, setEssays] = useState<Essay[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
   const [templates, setTemplates] = useState<{ key: string; name: string; sections: { title: string; guide: string }[] }[]>([]);
+  const [topicRubrics, setTopicRubrics] = useState<EssayTopicRubric[]>([]);
+  const [rubricDisclaimer, setRubricDisclaimer] = useState('');
   const [cardForm, setCardForm] = useState({ title: '', industry: '', scale: '', role: '', techStack: '', highlights: '', challenges: '', metrics: '' });
   const emptyEssayForm: EssayFormSnapshot = {
     id: null, title: '', topic: '', outline: '', abstract: '', body: '', projectCardId: '',
@@ -1077,10 +1089,11 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
       const [c, e, meta] = await Promise.all([
         api<{ cards: ProjectCard[] }>('/api/project-cards'),
         api<{ essays: Essay[] }>('/api/essays'),
-        api<{ topics: string[]; templates: typeof templates }>('/api/essays/meta'),
+        api<{ topics: string[]; templates: typeof templates; topicRubrics?: EssayTopicRubric[]; rubricDisclaimer?: string }>('/api/essays/meta'),
       ]);
       if (essayRefreshSeqRef.current !== seq) return; // 旧响应不覆盖新刷新
       setCards(c.cards); setEssays(e.essays); setTopics(meta.topics); setTemplates(meta.templates);
+      setTopicRubrics(meta.topicRubrics ?? []); setRubricDisclaimer(meta.rubricDisclaimer ?? '');
       setEssayLoadError(false);
     } catch {
       if (essayRefreshSeqRef.current === seq) setEssayLoadError(true);
@@ -1314,6 +1327,9 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
   }, [openRequest, essays, essaysLoaded, switchEssayForm, drawTopic, essaySnapshot,
     onConsumeOpenRequest, essayLoadError]);
 
+  // #142：按当前表单 topic 精确匹配，切换主题即换 rubric，不串主题；
+  // 历史/未知 topic 无匹配时保留原文、只提示待补充，不强制变更稿件。
+  const currentRubric = topicRubrics.find((r) => r.topic === essayForm.topic) ?? null;
   const writtenTopics = new Set(essays.map((e) => e.topic).filter(Boolean));
   const filteredTopics = filterEssayTopics(topics, writtenTopics, topicKeyword, topicStatus);
   const outlineDisabled = topics.length === 0;
@@ -1386,6 +1402,63 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
           当前主题：<strong>{essayForm.topic || '尚未选择'}</strong>
           {essayForm.id ? ' · 已关联保存的稿件' : ' · 未保存，保存提纲后建稿'}
         </p>
+        {essayForm.topic && (
+          <div className="panel" aria-label="主题训练问法与评分锚">
+            {currentRubric?.status === 'ready' ? (
+              <>
+                <h4>主题训练问法与 75 分自评锚{currentRubric.kpSlug ? `（${currentRubric.kpSlug}）` : ''}</h4>
+                {currentRubric.scopeNote && <p className="muted">{currentRubric.scopeNote}</p>}
+                <p>{currentRubric.trainingPrompt}</p>
+                {rubricDisclaimer && <p className="muted">{rubricDisclaimer}</p>}
+                <details open>
+                  <summary>建议提纲（摘要/背景/本人职责/问题约束/架构选择与权衡/实施验证/反思）</summary>
+                  <ol>
+                    {currentRubric.outline.map((sec) => (
+                      <li key={sec.title}><strong>{sec.title}</strong>：{sec.guide}</li>
+                    ))}
+                  </ol>
+                </details>
+                <details open>
+                  <summary>75 分自评锚（分项合计 {currentRubric.scoringAnchors.reduce((sum, a) => sum + a.points, 0)} 分）</summary>
+                  <ul>
+                    {currentRubric.scoringAnchors.map((a) => (
+                      <li key={a.key}>
+                        <strong>{a.title}（{a.points} 分）</strong>
+                        <br />高：{a.high}
+                        <br />中：{a.medium}
+                        <br />低：{a.low}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                <details>
+                  <summary>合理替代组织方式（选任一不扣分）</summary>
+                  <ul>{currentRubric.alternatives.map((alt) => <li key={alt}>{alt}</li>)}</ul>
+                </details>
+                <details>
+                  <summary>致命误解（自查）</summary>
+                  <ul>{currentRubric.fatalMisconceptions.map((m) => <li key={m}>{m}</li>)}</ul>
+                </details>
+                <details>
+                  <summary>可核原始来源</summary>
+                  <ul>
+                    {currentRubric.sources.map((src) => (
+                      <li key={src.claim}>
+                        {src.claim}——{src.citation}，{src.locator}
+                        {src.url && <>（<a href={src.url} target="_blank" rel="noreferrer">原文</a>）</>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            ) : (
+              <p className="muted">
+                本主题的训练问法与评分锚待补充（尚未深改，不冒充已验）；
+                可先用下方参考结构列提纲，历史稿件主题保持不变。
+              </p>
+            )}
+          </div>
+        )}
         <label>
           提纲要点（{outlineCount} 字）
           <textarea

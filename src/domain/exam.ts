@@ -127,6 +127,17 @@ sections: [
 },
 ] as const;
 
+/**
+ * #142 主题级训练 rubric（自编练习自评锚，非官方评分）：独立模块
+ * essay-rubrics.ts，此处转出供路由/测试统一引用；ESSAY_TOPICS 本身不变。
+ */
+export {
+  ESSAY_TOPIC_RUBRICS,
+  ESSAY_RUBRIC_DISCLAIMER,
+  essayRubricForTopic,
+  type EssayTopicRubric,
+} from './essay-rubrics.js';
+
 /** 字数检测纯函数：按非空白字符计数（中文论文口径）。 */
 export function countWords(text: string): number {
 return [...text.replace(/\s+/g, '')].length;

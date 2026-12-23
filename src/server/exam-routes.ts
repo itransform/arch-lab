@@ -13,7 +13,9 @@ import {
   deleteEssay,
   deleteProjectCard,
   essayWordCheck,
+  ESSAY_RUBRIC_DISCLAIMER,
   ESSAY_TEMPLATES,
+  ESSAY_TOPIC_RUBRICS,
   ESSAY_TOPICS,
   ERROR_TAGS,
   getSimulation,
@@ -190,8 +192,16 @@ export function registerExamRoutes(
   );
 
   // ---- 论文 ----
+  // #142：保留旧字段 topics/templates 原样，新增兼容字段 topicRubrics
+  // （与 topics 同序；9 主题 status=pending 标待补充）与 rubricDisclaimer。
+  // 仅练习辅助数据，不进模拟考判分、不泄漏考试模式数据。
   app.get('/api/essays/meta', requireUser, (c) =>
-    c.json({ topics: ESSAY_TOPICS, templates: ESSAY_TEMPLATES }),
+    c.json({
+      topics: ESSAY_TOPICS,
+      templates: ESSAY_TEMPLATES,
+      topicRubrics: ESSAY_TOPIC_RUBRICS,
+      rubricDisclaimer: ESSAY_RUBRIC_DISCLAIMER,
+    }),
   );
 
   app.post('/api/essays/word-check', requireUser, async (c) => {
