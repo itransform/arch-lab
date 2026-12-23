@@ -209,7 +209,7 @@ describe('案例专项演练', () => {
   it('材料不下发参考要点，提交自评后揭示，汇总按用户隔离', () => {
     const { db, admin, member } = setup();
     const cases = listCases(db, admin.id);
-    expect(cases).toHaveLength(6);
+    expect(cases).toHaveLength(8); // #141: 原6案+2进阶案
     expect(cases[0].questions[0]).not.toHaveProperty('reference');
     expect(cases[0].maxScore).toBe(25);
 
