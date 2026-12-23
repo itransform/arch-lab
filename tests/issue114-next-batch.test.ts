@@ -37,13 +37,13 @@ const PENDING8 = [
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('#114 下一批 内容包', () => {
-  it('354=346 approved+8 pending、旧3key不在包、新3key pending 答案D/B/A、正确项非唯一最长', () => {
+  it('354=343 approved+11 pending（本批8+今日优先批3）、旧3key不在包、新3key pending 答案D/B/A、正确项非唯一最长', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(343);
     expect(
       qs.filter((q) => q.reviewStatus === 'pending').map((q) => q.contentKey).sort(),
-    ).toEqual([...PENDING8].sort());
+    ).toEqual([...PENDING8, 'variant-318-3-v2', 'variant-102-3-v2', 'variant-102-1-v2'].sort());
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const [oldKey, newKey] of Object.entries(MAP)) {
       expect(byKey.has(oldKey), oldKey).toBe(false);
@@ -122,7 +122,7 @@ describe('#114 下一批 内容包', () => {
 });
 
 describe('#114 下一批 v34 迁移与真实入口', () => {
-  it('全新库：旧3key不存在、8 pending 不进组卷不可提交、计数880=838+8+34、幂等', () => {
+  it('全新库：旧3key不存在、本批8 pending 不进组卷不可提交、计数880=835+11+34、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -135,8 +135,8 @@ describe('#114 下一批 v34 迁移与真实入口', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(838);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    ).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     for (const key of PENDING8) {
       const row = db
@@ -162,7 +162,7 @@ describe('#114 下一批 v34 迁移与真实入口', () => {
     expect(batch.total).toBe(0);
   });
 
-  it('升级库：旧3道转 disputed+retired、历史保留、提交全拒、计数883=838+8+37、幂等', () => {
+  it('升级库：旧3道转 disputed+retired、历史保留、提交全拒、计数883=835+11+37、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
@@ -206,8 +206,8 @@ describe('#114 下一批 v34 迁移与真实入口', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(883);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(838);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    ).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(37);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1 AND correct=0`).get() as any).c).toBe(3);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(3);

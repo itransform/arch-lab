@@ -435,7 +435,7 @@ describe('模考计时快照', () => {
     const user = createUser(db, {username:'legacy-timer',password:'password-1',role:'admin'});
     const simId = Number(db.prepare("INSERT INTO simulations(user_id,subject,title,question_count,max_score) VALUES (?,'essay','旧卷',1,75)").run(user.id).lastInsertRowid);
     db.prepare("INSERT INTO simulation_items(simulation_id,position,kind,prompt_snapshot,answer_text,self_score,max_score) VALUES (?,1,'essay','旧题','旧草稿',50,75)").run(simId);
-    expect(runMigrations(db)).toEqual([31, 32, 33, 34]); // v32 #114停出、v33 #112兼容字段、v34 #114下一批停出
+    expect(runMigrations(db)).toEqual([31, 32, 33, 34, 35]); // v32/v34/v35 #114停出、v33 #112兼容字段
     expect(runMigrations(db)).toEqual([]);
     const old = getSimulation(db,user.id,simId)!;
     expect(old.durationMinutes).toBeNull();

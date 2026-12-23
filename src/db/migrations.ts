@@ -769,4 +769,14 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     // 新 key 三道由内容包以 pending 入库，不在本迁移放行。
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-205-4','variant-207-6','variant-101-3'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-205-4','variant-207-6','variant-101-3');`,
   },
+  {
+    version: 35,
+    name: 'retire-issue114-stopout3-old-keys',
+    // #114 今日优先批停出：318-3 把 Raft 说成 Paxos 简化实现、102-3 以预防
+    // 措施答已形成死锁的解除、102-1 未限定信号量模型。非人工编辑的
+    // approved/pending 转 disputed（与原有 34 道真题争议分开计数）；
+    // retired 一律停用以退出全部出题/提交入口，历史作答/收藏/记忆卡保留不改判。
+    // 新 key 三道由内容包以 pending 入库，不在本迁移放行。
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-318-3','variant-102-3','variant-102-1'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-318-3','variant-102-3','variant-102-1');`,
+  },
 ];

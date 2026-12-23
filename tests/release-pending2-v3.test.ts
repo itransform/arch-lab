@@ -13,11 +13,11 @@ const OLD2 = ['variant-hotspot-hallucination-2-v2', 'variant-602-6-v2'];
 const ph = (keys: string[]) => keys.map(() => '?').join(',');
 
 describe('剩余2道放行 内容包', () => {
-  it('354=346 approved+8 pending（#114停出批）、2 道 approved、旧 key 不在包', () => {
+  it('354=343 approved+8 pending（#114停出批）、2 道 approved、旧 key 不在包', () => {
     const qs = loadContentPacks().questions.questions as any[];
     expect(qs).toHaveLength(354);
-    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(346);
-    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(8);
+    expect(qs.filter((q) => q.reviewStatus === 'approved')).toHaveLength(343);
+    expect(qs.filter((q) => q.reviewStatus === 'pending')).toHaveLength(11);
     const byKey = new Map(qs.map((q) => [q.contentKey, q]));
     for (const key of RELEASE2) expect(byKey.get(key)?.reviewStatus, key).toBe('approved');
     for (const key of OLD2) expect(byKey.has(key), key).toBe(false);
@@ -25,14 +25,14 @@ describe('剩余2道放行 内容包', () => {
 });
 
 describe('剩余2道放行 v30迁移与真实入口', () => {
-  it('全新库：计数 880=838+8+34，2 道进考点/四模式/模考组卷可提交，重复 seed 幂等', () => {
+  it('全新库：计数 880=835+11+34，2 道进考点/四模式/模考组卷可提交，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(838);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
@@ -100,10 +100,10 @@ describe('剩余2道放行 v30迁移与真实入口', () => {
       const row = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;
       expect(row, key).toEqual({ review_status: 'approved', retired: 0 });
     }
-    // 升级库计数（旧 2 行保留）：882 = 838 + 8 + 36
+    // 升级库计数（旧 2 行保留）：882 = 835 + 11 + 36
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(882);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(838);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(8);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(36);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(2);
