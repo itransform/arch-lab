@@ -9,6 +9,7 @@ import {
 import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard } from './AnswerCard.js';
+import { EssayWritingGuide } from './EssayWritingGuide.js';
 import { simAnswerState, simChoiceBadge, simItemDone } from './simAnswerState.js';
 import { draftPayload, encodeDraft, recoverDraft, type DraftAnswers } from './simulationDraft.js';
 import { submitConfirmMessage } from './submitConfirm.js';
@@ -1105,7 +1106,6 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
 
   const count = (t: string) => [...t.replace(/\s+/g, '')].length;
   const abstractCount = count(essayForm.abstract);
-  const bodyCount = count(essayForm.body);
   const outlineCount = count(essayForm.outline ?? '');
 
   const saveCard = async (e: React.FormEvent) => {
@@ -1531,11 +1531,8 @@ export function EssayView({ focus, openRequest, onConsumeOpenRequest }: {
           <textarea className="exam-text" rows={4} value={essayForm.abstract}
             onChange={(e) => setEssayForm((f) => ({ ...f, abstract: e.target.value }))} />
         </label>
-        <label>
-          正文（{bodyCount}/2500{bodyCount > 2500 && '，已超限'}）
-          <textarea className="exam-text" rows={16} value={essayForm.body}
-            onChange={(e) => setEssayForm((f) => ({ ...f, body: e.target.value }))} />
-        </label>
+        <EssayWritingGuide key={essayGenRef.current} body={essayForm.body} abstract={essayForm.abstract}
+          onBodyChange={(body) => setEssayForm((f) => ({ ...f, body }))} />
         <div className="toolbar">
           <button disabled={essaySaving} onClick={() => void saveEssay()}>
             {essaySaving ? '保存中…' : '保存论文'}
