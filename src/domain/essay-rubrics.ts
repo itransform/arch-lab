@@ -144,7 +144,7 @@ const highAvailability: EssayTopicRubric = {
   fatalMisconceptions: [
     '把「多副本/集群」等同于高可用：无健康检查、切换语义与容量余量时，副本只会一起过载级联。',
     '重试不设退避与上限：故障时重试放大流量，是级联故障的典型正反馈。',
-    '双主/多活不谈脑裂：分区时两边同时写，恢复后数据冲突无解。',
+    '双主/多活不谈脑裂与冲突处理：分区时两边并发写若无一致性协议、冲突处理与不变量保护，可能产生冲突，部分冲突无法无损恢复；例如 DynamoDB Global Tables 可用 last-writer-wins（LWW）使副本在技术上收敛，但技术收敛不等于业务语义成立——被覆盖的写仍可能违反业务不变量，须区分技术收敛与业务语义。',
     'RTO 与 RPO 混为一谈，或用备份存在代替恢复可达：没演练过的恢复不算能力。',
     '可用性只报百分比不报口径：无 SLI 定义与统计窗口的「99.99%」不可核。',
   ],
@@ -153,7 +153,7 @@ const highAvailability: EssayTopicRubric = {
       claim: 'SLI/SLO 与错误预算的定义与用法',
       citation: 'Beyer et al. (eds.), Site Reliability Engineering: How Google Runs Production Systems, O\'Reilly, 2016（在线版 CC BY-NC-ND 4.0）',
       locator: '第 4 章 Service Level Objectives；错误预算另见第 3 章 Embracing Risk',
-      url: 'https://sre.google/workbook/implementing-slos/',
+      url: 'https://sre.google/sre-book/service-level-objectives/',
     },
     {
       claim: '过载与重试放大导致级联故障、需退避与限流',
@@ -164,8 +164,14 @@ const highAvailability: EssayTopicRubric = {
     {
       claim: 'RTO/RPO 的定义（恢复时长 vs 数据恢复点）',
       citation: 'NIST SP 800-34 Rev. 1, Contingency Planning Guide for Federal Information Systems, 2010',
-      locator: '业务影响分析（BIA）中 RTO/RPO 定义',
-      url: null,
+      locator: '业务影响分析（BIA）中 RTO/RPO 定义（PDF p.31）',
+      url: 'https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf#page=31',
+    },
+    {
+      claim: '多活并发写可用 LWW 使副本技术收敛，但不能保证业务不变量（被覆盖写可能违反业务语义）',
+      citation: 'AWS Documentation, DynamoDB Global Tables: How It Works',
+      locator: 'Conflict resolution / last-writer-wins 相关段落',
+      url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables_HowItWorks.html',
     },
   ],
 };
@@ -238,7 +244,7 @@ const consistency: EssayTopicRubric = {
     '把 ACID 的一致性（不变量）与 CAP 的一致性（线性一致读）混为一谈。',
     '以为 Saga 提供隔离性：Saga 中间状态对其他事务可见，补偿是语义撤销而非物理回滚。',
     '以为可靠消息等于一致：消息不丢只解决投递，重复、乱序与业务幂等仍需处理，且仍需对账兜底。',
-    '2PC 无代价：协调者单点、参与者阻塞与长事务锁占用是其固有边界。',
+    '以为 2PC 无代价：经典单协调者故障时参与者可能阻塞等待（协调者单点），长事务锁占用亦是其边界；协调者状态持久化/复制会改变失效边界，不能把经典单协调者的阻塞结论无条件套到复制协调者实现。',
   ],
   sources: [
     {
@@ -252,6 +258,12 @@ const consistency: EssayTopicRubric = {
       citation: 'Garcia-Molina & Salem, Sagas, ACM SIGMOD 1987',
       locator: '摘要与 §1 Introduction（定义与保证）',
       url: 'https://dl.acm.org/doi/10.1145/38714.38742',
+    },
+    {
+      claim: '经典单协调者 2PC 的故障阻塞边界；协调者持久化/复制改变失效边界',
+      citation: 'Gray & Lamport, Consensus on Transaction Commit, arXiv:cs/0408036',
+      locator: '事务提交与共识、协调者故障相关段落',
+      url: 'https://arxiv.org/abs/cs/0408036',
     },
   ],
 };
@@ -272,7 +284,7 @@ const rag: EssayTopicRubric = {
     '背景：知识来源与更新频率、用户问题类型、答错的代价；为什么不用纯参数记忆或纯检索。',
     '明确本人负责的边界：主导/参与了链路中哪几段，模型与向量库等平台能力与自研部分的界线。',
     '问题与约束：文档规模与权限模型、时效要求、延迟与成本预算、合规（敏感内容、引用可追溯）；分块粒度与召回质量的矛盾。',
-    '架构选择与权衡：分块策略、向量/关键词混合召回、重排、上下文预算分配、权限过滤在召回前还是召回后、拒答阈值；每项写清放弃了什么。',
+    '架构选择与权衡：分块策略、向量/关键词混合召回、重排、上下文预算分配、权限过滤位置（检索前过滤，或在可信边界内做检索后授权过滤——两者均为合法做法，选任一不误扣分）、拒答阈值；每项写清放弃了什么。',
     '实施与验证：离线评测集构造、召回/忠实度/引用准确率口径、线上反馈与坏例回收、索引更新与回滚；延迟与成本实测口径。',
     '反思：仍存在的幻觉与引用错误模式、数据治理短板、演进方向；承认未验证项。',
   ]),
@@ -291,9 +303,9 @@ const rag: EssayTopicRubric = {
     },
     {
       key: 'architecture-tradeoff', title: '分块、召回与权限权衡', points: 20,
-      high: '分块粒度、混合召回、重排、上下文预算、权限过滤位置均有理由与代价；替代组织论证成立不扣分。',
+      high: '分块粒度、混合召回、重排、上下文预算、权限过滤位置（检索前，或可信边界内检索后授权过滤）均有理由与代价；两种合法过滤位置与替代组织论证成立均不扣分。',
       medium: '手段齐全但多为罗列，权限或上下文预算含糊。',
-      low: '权限靠生成后过滤（可能已泄漏进上下文），或召回策略无取舍。',
+      low: '权限无可信边界：生成后才过滤，或未经授权内容已出信任边界、进入重排/上下文/日志；或召回策略无取舍。',
     },
     {
       key: 'evaluation', title: '评测口径与拒答', points: 13,
@@ -321,7 +333,7 @@ const rag: EssayTopicRubric = {
   ],
   fatalMisconceptions: [
     '承诺 RAG 能消除幻觉：检索只能降低无依据生成的概率，引用与忠实度仍需度量与拒答兜底。',
-    '权限在生成后过滤：无权文档已进入上下文即已泄漏，过滤必须在召回阶段生效。',
+    '权限过滤无可信边界：生成后才过滤，或未经授权内容已出信任边界、进入重排/上下文/日志，即已泄漏，过滤失败亦不得泄漏。合法做法有两种——检索前过滤，或在可信边界内做检索后授权过滤（未授权内容不出信任边界、不进入重排/上下文/日志）；两种均不误扣分。',
     '分块越小越好/越大越好：粒度同时影响召回精度、上下文完整性与成本，须按文档结构取舍。',
     '只评回答流畅度：不测召回与引用准确率，无法定位错误来自检索还是生成。',
     '索引只建不管更新：文档变更/删除不回滚索引，答案会引用已失效内容。',
@@ -330,8 +342,14 @@ const rag: EssayTopicRubric = {
     {
       claim: 'RAG 的原始定义：参数记忆+非参数记忆（稠密向量索引）与检索器/生成器两组件',
       citation: 'Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 2020（arXiv:2005.11401）',
-      locator: '§2 Methods（RAG-Sequence §2.1、RAG-Token §2.2）',
-      url: 'https://arxiv.org/abs/2005.11401',
+      locator: '§2.1 Models（RAG-Sequence 与 RAG-Token 均在此节；§2.2 为 DPR 检索器、§2.3 为 BART 生成器）',
+      url: 'https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf#page=3',
+    },
+    {
+      claim: '向量检索可结合过滤做授权范围限定；检索后授权过滤须在可信边界内、未授权内容不外泄',
+      citation: 'Microsoft Azure AI Search Documentation, Vector Search Filters',
+      locator: '过滤与向量检索结合的相关段落',
+      url: 'https://learn.microsoft.com/en-us/azure/search/vector-search-filters',
     },
   ],
 };

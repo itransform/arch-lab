@@ -150,3 +150,53 @@ describe('#142 论文页接入（静态核对，真实浏览器留独立测试�
     expect(view).toContain('合理替代组织方式（选任一不扣分）');
   });
 });
+
+describe('#142 Codex 退回反例断言（绝对表述限定与来源定位）', () => {
+  const ha = essayRubricForTopic('论系统架构设计中的高可用保障')!;
+  const cons = essayRubricForTopic('论分布式系统的一致性设计')!;
+  const rag = essayRubricForTopic('论检索增强生成（RAG）系统的架构设计')!;
+
+  it('高可用：多活冲突不写成无解，LWW 技术收敛≠业务不变量', () => {
+    const all = JSON.stringify(ha);
+    expect(all).not.toContain('恢复后数据冲突无解');
+    for (const kw of ['无一致性协议', '冲突处理', '不变量保护', '部分冲突无法无损恢复',
+      'DynamoDB Global Tables', 'last-writer-wins', '技术收敛', '业务语义', '业务不变量']) {
+      expect(all).toContain(kw);
+    }
+    expect(ha.sources.map((s) => s.url)).toContain(
+      'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables_HowItWorks.html');
+  });
+
+  it('RAG：检索前与可信检索后授权过滤两种合法，不误扣分，未授权不出信任边界', () => {
+    const all = JSON.stringify(rag);
+    expect(all).not.toContain('过滤必须在召回阶段生效');
+    for (const kw of ['检索前过滤', '可信边界内做检索后授权过滤', '两种均不误扣分',
+      '不出信任边界', '不进入重排/上下文/日志', '过滤失败亦不得泄漏']) {
+      expect(all).toContain(kw);
+    }
+    // 提纲与致命误解口径一致，不互相矛盾
+    expect(rag.outline.map((s) => s.guide).join('')).toContain('两者均为合法做法');
+    expect(rag.sources.map((s) => s.url)).toContain(
+      'https://learn.microsoft.com/en-us/azure/search/vector-search-filters');
+  });
+
+  it('来源定位修正：SRE 第4章、Lewis §2.1、NIST p.31、2PC 经典单协调者限定', () => {
+    expect(ha.sources.map((s) => s.url)).toContain(
+      'https://sre.google/sre-book/service-level-objectives/');
+    expect(JSON.stringify(ha)).not.toContain('workbook/implementing-slos');
+    expect(ha.sources.map((s) => s.url)).toContain(
+      'https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf#page=31');
+    const lewis = rag.sources.find((s) => s.citation.includes('Lewis'))!;
+    expect(lewis.locator).toContain('§2.1 Models');
+    expect(lewis.locator).toContain('RAG-Sequence 与 RAG-Token 均在此节');
+    expect(lewis.locator).toContain('§2.2 为 DPR');
+    expect(lewis.locator).toContain('§2.3 为 BART');
+    expect(lewis.url).toBe(
+      'https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf#page=3');
+    const consAll = JSON.stringify(cons);
+    for (const kw of ['经典单协调者', '持久化/复制会改变失效边界', '不能把经典单协调者的阻塞结论无条件套到']) {
+      expect(consAll).toContain(kw);
+    }
+    expect(cons.sources.map((s) => s.url)).toContain('https://arxiv.org/abs/cs/0408036');
+  });
+});
