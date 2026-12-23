@@ -134,7 +134,8 @@ describe('#141 进阶案例样板', () => {
     const bankAll = bank.scenario + bank.questions.map((q) => q.prompt + q.reference).join('');
     // Q2② 分片只局部化单账户、跨账户比例须实测；Q3④ 切回触发/单写者/fencing/前滚；
     // Q1⑤ 外部指令完成前可撤销与完成后冲正区分并保留审计。
-    for (const kw of ['只能使单账户操作局部化', '跨账户交易必然跨分片',
+    for (const kw of ['只能使单账户操作局部化', '跨账户可能跨分片，按实际路由判断',
+      '同分片可本地事务', '跨分片比例实测',
       '不得默认多数交易落在单分片', '切回触发不限于系统性记账错误',
       '预设关键指标', '停止扩量', '单写者', 'fencing', '回迁条件', '前滚修复',
       '最终完成（渠道终态确认）前可按渠道规则撤销', '最终完成后不可撤销',
@@ -142,6 +143,12 @@ describe('#141 进阶案例样板', () => {
       expect(bankAll, kw).toContain(kw);
     }
     expect(bankAll).not.toContain('使多数交易落在单分片');
+    // Codex差分复验两句：旧绝对表述不得残留，新表述须在对应问。
+    expect(ecom.questions[1].reference).toContain('可考虑低速DB路径，实际能否承担须通过热点压测和预算证实');
+    expect(ecomAll).not.toContain('数据库条件更新的吞吐足够');
+    expect(bank.questions[1].reference).toContain('跨账户可能跨分片，按实际路由判断；同分片可本地事务，跨分片比例实测');
+    expect(bank.questions[1].reference).toContain('https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding');
+    expect(bankAll).not.toContain('跨账户交易必然跨分片');
     expect(bankAll).not.toContain('只有新系统出现系统性记账错误');
   });
 
