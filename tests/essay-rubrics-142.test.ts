@@ -19,16 +19,19 @@ const READY_KP: Record<string, string> = {
   '论微服务架构的拆分与治理': 'kp-317',
   '论系统性能优化的方法与实践': 'kp-310',
   '论系统安全架构设计': 'kp-311',
+  '论数据架构设计与数据治理': 'kp-206',
+  '论云原生架构的落地实践': 'kp-308',
+  '论架构演进与遗留系统改造': 'kp-314',
 };
 
 describe('#142 论文主题 rubric 数据', () => {
-  it('与 ESSAY_TOPICS 12 字符串同序对应，6 ready + 6 pending（#154 后）', () => {
+  it('与 ESSAY_TOPICS 12 字符串同序对应，9 ready + 3 pending（#162 后）', () => {
     expect(ESSAY_TOPICS).toHaveLength(12);
     expect(ESSAY_TOPIC_RUBRICS.map((r) => r.topic)).toEqual([...ESSAY_TOPICS]);
     const ready = ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'ready');
     const pending = ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'pending');
-    expect(ready).toHaveLength(6);
-    expect(pending).toHaveLength(6);
+    expect(ready).toHaveLength(9);
+    expect(pending).toHaveLength(3);
     for (const r of ready) expect(r.kpSlug).toBe(READY_KP[r.topic]);
     for (const r of pending) {
       expect(r.scopeNote).toContain('待补充');
@@ -127,7 +130,7 @@ describe('#142 /api/essays/meta 兼容', () => {
     expect(data.topics).toEqual([...ESSAY_TOPICS]);
     expect(data.templates).toEqual(JSON.parse(JSON.stringify(ESSAY_TEMPLATES)));
     expect(data.topicRubrics.map((r) => r.topic)).toEqual(data.topics);
-    expect(data.topicRubrics.filter((r) => r.status === 'ready')).toHaveLength(6);
+    expect(data.topicRubrics.filter((r) => r.status === 'ready')).toHaveLength(9);
     expect(data.rubricDisclaimer).toContain('非官方');
 
     // 历史 topic 建稿/恢复保持：旧主题字符串原样落库读回

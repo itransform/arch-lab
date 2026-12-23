@@ -7,8 +7,9 @@
  * - 与 ESSAY_TOPICS 一一对应、同序（由专属测试锁定）；历史 topic 字符串不变。
  * - 第一批三个样板：高可用（kp-309）、分布式一致性（kp-303）、
  *   RAG（kp-322，热点拓展，非官方必考）；第二批（#154）新增微服务拆分与治理
- *   （kp-317）、性能优化（kp-310）、安全架构（kp-311）；其余 6 主题如实标
- *   pending「待补充」。
+ *   （kp-317）、性能优化（kp-310）、安全架构（kp-311）；第三批（#162）新增
+ *   数据架构与数据治理（kp-206）、云原生落地（kp-308）、架构演进与遗留改造
+ *   （kp-314）；其余 3 主题如实标 pending「待补充」。
  * - 75 分锚为本站自编练习自评口径，不代表官方评分；不因选择了与示例不同的
  *   合理架构而扣分——只看论证是否闭环、约束与权衡是否说清。
  * - 提纲一律要求填本人真实经历；无本人项目须明说为设计练习；本站不提供、
@@ -634,8 +635,291 @@ const security: EssayTopicRubric = {
   ],
 };
 
+
+const dataGovernance: EssayTopicRubric = {
+  topic: '论数据架构设计与数据治理',
+  kpSlug: 'kp-206',
+  status: 'ready',
+  scopeNote: '主关联 kp-206；论述建模与存储选型时可引用 kp-201、kp-204、kp-205，不改变本主题主关联。',
+  trainingPrompt:
+    '训练问法：结合你本人参与的一个真实系统，论述数据架构设计与数据治理；没有本人项目时须明说为设计练习，' +
+    '不得虚构经历、规模或效果数字。要求先划业务数据域并明确治理 owner，再区分事务与分析两类负载及建模取舍，' +
+    '然后写清数据质量规则、血缘、分类分级与权限、数据生命周期、跨系统一致性与对账，最后给出验证证据；' +
+    '本锚为本站自编自评、非官方评分，集中式或联邦式治理、湖仓或数仓等合理替代论证成立不扣分，不得靠工具与术语罗列得分。',
+  outline: outline([
+    '300 字内一段写完：系统与业务、本人角色、数据域与治理结论、核心控制与验证方式；无本人项目明说为设计练习，效果只写真实可核事实。',
+    '背景：数据从哪些业务系统来、被谁消费（报表、风控、运营、模型），当前痛点是口径不一、质量不可信、权限失控还是时效不足；用本人真实约束，不借用示例数字。',
+    '明确本人负责的边界：主导/参与了哪个数据域的建模、质量规则、权限或生命周期落地，哪些是平台或业务方能力，治理 owner 与数据 steward 分别是谁。',
+    '问题与约束：业务数据域划分与责任边界、事务（OLTP）与分析（OLAP）负载差异、时效与一致性要求、敏感数据分类与合规、保留与删除义务、成本预算。',
+    '架构选择与权衡：建模（业务库规范化、分析维度建模或湖仓分层任选并说明为何）、集成方式（批处理/CDC/流式）与模式演进、质量规则与血缘、权限（行列级、最小权限）与脱敏分工、生命周期（归档、保留、删除及派生数据）；每项写清放弃了什么。',
+    '实施与验证：质量检查如何进流水线并拦截或告警、血缘影响分析、对账与回补重放、权限审计与越权用例、删除在备份与派生层是否生效；结果真实或明说未验证。',
+    '反思：口径与责任仍不清的数据域、质量与时效的再平衡、治理成本与业务自助的边界；承认未验证项。',
+  ]),
+  scoringAnchors: [
+    {
+      key: 'abstract-background-role', title: '摘要、背景与本人职责', points: 10,
+      high: '摘要自含背景/角色/数据域与治理结论/验证；职责与治理 owner 边界可信，无本人项目时明说为设计练习。',
+      medium: '有背景与角色，但数据域、owner 或验证缺一项，或职责边界含糊。',
+      low: '摘要与正文脱节、把设想写成本人已落地，或看不出本人做了什么。',
+    },
+    {
+      key: 'data-domain-modeling', title: '业务数据域、事务/分析区分与建模', points: 12,
+      high: '按业务责任划数据域并指定 owner（域不按存储技术划分）；事务与分析负载分开论证（访问模式、隔离与时效），建模选择与消费方式对应；满足约束的集中式或联邦治理、数仓或湖仓均可得高档，湖仓不是唯一方案。',
+      medium: '有分层与建模名词，但数据域责任、事务/分析差异或模型与消费的对应含糊。',
+      low: '只采购数据湖/目录工具就宣称完成治理，或断言湖仓为唯一方案，或不区分负载把分析扫描直接压到交易库且无隔离论证。',
+    },
+    {
+      key: 'quality-lineage-access-lifecycle', title: '质量、血缘、权限与生命周期治理', points: 20,
+      high: '质量规则落到完整性/唯一性/一致性/时效等可执行检查并有责任人；血缘覆盖来源—加工—消费可做影响分析；分类分级后以行列级最小权限与审计控访问，脱敏只是降低暴露的补充手段、不能替代权限；生命周期含保留、归档、删除及备份与派生数据的处置；替代组织论证成立不扣分。',
+      medium: '提到质量、血缘与权限，但规则不可执行、责任人缺失，或生命周期只写保留不写删除。',
+      low: '只有数据湖/目录工具清单却无质量规则及责任人，或以脱敏代替权限（脱敏后仍人人可查、用途不受控），或删除只删主表不管派生与备份。',
+    },
+    {
+      key: 'cross-system-consistency', title: '跨系统一致性与集成', points: 13,
+      high: '集成方式与时效/一致性分级对应，迟到、重复、乱序与模式演进有幂等、版本与回补处理，跨系统以对账（总量/抽样/校验和）发现并修复差异，源头事务边界说清。',
+      medium: '有 ETL/CDC 管道，但重复、迟到或模式变更处理含糊，无对账口径。',
+      low: '宣称实时 ETL 天然保证端到端数据一致，或管道成功即数据正确、无对账与修复路径。',
+    },
+    {
+      key: 'validation-audit', title: '实施验证与审计', points: 12,
+      high: '质量检查在流水线中拦截或告警并可追溯到责任人，血缘影响分析、权限审计与越权用例、对账报告、回补重放与删除生效验证齐全；结果真实或明说未验证。',
+      medium: '有监控与报表，但质量拦截、权限审计或对账证据缺一项。',
+      low: '以「上了平台数据就可信」代替验证，或编造质量提升数字。',
+    },
+    {
+      key: 'reflection-expression', title: '反思与表达', points: 8,
+      high: '指出责任未清的数据域、治理成本与业务自助边界、口径演进机制，改进可执行；行文条理清晰。',
+      medium: '有总结但反思泛泛，或结构松散。',
+      low: '无反思，或通篇工具与术语堆砌、与本人系统无关。',
+    },
+  ],
+  alternatives: [
+    '按业务数据域组织（联邦治理）：逐域写 owner、数据产品、质量与权限，中央只定政策与共享平台护栏；适合多业务线、域自治强时，前提是每域有能拍板的 owner 而非只挂名。',
+    '按数据流组织：源系统→集成加工→数据服务/消费逐段写建模、一致性、血缘与对账；适合痛点在管道与口径时，前提是来源与消费清单完整、血缘可追。',
+    '按治理控制组织（集中式）：质量、权限、生命周期、审计逐项写规则与责任人；适合规模较小、合规要求统一时，前提是中央团队有足够人力持续运营，结论可以是不建湖仓。',
+  ],
+  fatalMisconceptions: [
+    '只采购数据湖/目录工具却无质量规则及责任人不成立：工具只提供登记与发现能力，没有可执行的质量规则、口径定义与负责修复的 owner，入湖的仍是不可信数据。',
+    '脱敏能替代权限：脱敏降低字段暴露，但谁能查、查哪些行、用于什么目的仍须行列级权限、最小权限与审计控制；脱敏数据仍可能被关联重识别，不能人人可查。',
+    '实时 ETL 天然保证端到端数据一致：实时只缩短时延，迟到、重复、乱序、模式漂移与源头事务边界仍会造成差异，一致性靠幂等、版本、对账与回补收敛。',
+    '湖仓是唯一方案、全部入湖即治理：满足约束的集中式数仓、联邦治理或保留业务库只读副本都可成立；无分层、无口径地全量入湖只是把数据沼泽搬了家。',
+    '事务与分析一套模型通吃：OLTP 的点查小事务与 OLAP 的大扫描聚合访问模式不同，不做隔离与建模区分会互相拖垮；小规模共存须给出隔离与容量论证。',
+    '质量靠报表端事后清洗：源头无约束、加工无检查，错误已扩散到全部下游；质量规则须尽量前移到生产与入仓环节并明确责任人。',
+  ],
+  sources: [
+    {
+      claim: '联邦运营模型：组织级政策与数据域问责结合，数据域按业务责任而非存储技术划分，每域指定一名 senior owner，中央负责跨域一致的政策与共享能力',
+      citation: 'Microsoft Cloud Adoption Framework, Planning for a unified data platform',
+      locator: '§1 Operating model；§1.1 Data domains（Data domain formation 与 Data ownership）；§1.2 Central responsibility',
+      url: 'https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/data/planning-unified-data-platform?tabs=conceptual',
+    },
+    {
+      claim: '质量检查、表/列级血缘与数据 steward 维护元数据是治理能力；访问控制（IAM、行列级）与数据脱敏是并列的不同能力，脱敏不等于授权',
+      citation: 'Google Cloud Documentation, Introduction to data governance in BigQuery',
+      locator: 'Curation and data stewardship（Data quality、Data lineage）；Security and access control（IAM、Column-level/Row-level access controls、Data masking 分列）',
+      url: 'https://docs.cloud.google.com/bigquery/docs/data-governance',
+    },
+    {
+      claim: '事务处理与分析是不同访问模式（OLTP 点查小更新 vs OLAP 大扫描聚合），分析侧用数仓与维度建模（星型/雪花）承接，ETL 把交易数据转成分析友好模式',
+      citation: 'Kleppmann, Designing Data-Intensive Applications, O’Reilly, 2017',
+      locator: '第 3 章 Storage and Retrieval：Transaction Processing or Analytics?、Data Warehousing、Stars and Snowflakes: Schemas for Analytics',
+      url: 'https://dataintensive.net/',
+    },
+  ],
+};
+
+const cloudNative: EssayTopicRubric = {
+  topic: '论云原生架构的落地实践',
+  kpSlug: 'kp-308',
+  status: 'ready',
+  scopeNote: null,
+  trainingPrompt:
+    '训练问法：结合你本人参与的一个真实系统，论述云原生架构的落地实践；没有本人项目时须明说为设计练习，' +
+    '不得虚构经历、规模或效果数字。要求先论证为何采用（或不采用）容器与编排，再写清声明式部署、资源请求/限制、' +
+    '健康探针、滚动发布与回滚、状态服务与持久化、可观测性及弹性成本边界，最后给出验证证据；本锚为本站自编自评、' +
+    '非官方评分，合理 VM、模块化单体等不盲目上微服务的替代论证成立不扣分，不得靠组件罗列得分。',
+  outline: outline([
+    '300 字内一段写完：系统与业务、本人角色、云原生落地结论（采用什么、不采用什么及为何）、核心运行治理与验证方式；无本人项目明说为设计练习。',
+    '背景：原部署方式的真实痛点（发布慢、扩容靠人工、环境不一致、故障恢复慢）与业务代价；团队运维能力与规模约束。',
+    '明确本人负责的边界：主导/参与了镜像与编排、发布流水线、探针与资源配置、状态服务改造中的哪部分，哪些是平台团队或云厂商托管能力。',
+    '问题与约束：可用性与发布频率目标、状态与数据持久化要求、资源与成本预算、合规与网络约束；哪些工作负载不适合容器化或编排。',
+    '架构选择与权衡：容器镜像不可变与声明式期望状态、编排调度、资源 requests/limits 的语义与取值依据、startup/liveness/readiness 探针分工、滚动发布与回滚、状态服务（StatefulSet/PV/托管数据库）与备份恢复、配置与密钥管理；每项写清放弃了什么。',
+    '实施与验证：灰度与回滚演练、节点故障与 Pod 驱逐演练、扩缩容与过载压测、备份恢复实测、可观测性（指标/日志/链路）定位证据与成本观测。',
+    '反思：编排复杂度与收益是否匹配、仍存在的状态与成本风险、哪些部分应退回更简单形态；承认未验证项。',
+  ]),
+  scoringAnchors: [
+    {
+      key: 'abstract-background-role', title: '摘要、背景与本人职责', points: 10,
+      high: '摘要自含背景/角色/落地结论/验证；职责边界可信，无本人项目时明说为设计练习。',
+      medium: '有背景与角色，但采用理由或验证缺一项，或职责边界含糊。',
+      low: '摘要与正文脱节、把设想写成本人已落地，或看不出本人做了什么。',
+    },
+    {
+      key: 'adoption-boundary', title: '容器编排采用边界与声明式部署', points: 12,
+      high: '以发布、扩缩、恢复等具体问题论证采用容器与编排的范围，镜像不可变、声明式期望状态与版本化配置说清；论证成立的 VM 部署、模块化单体上云或只容器化不编排同样可得高档，不盲目上微服务。',
+      medium: '上了容器与编排但采用理由泛泛，或声明式只提 YAML 不提期望状态与漂移处理。',
+      low: '断言云原生等于上 Kubernetes 等于拆微服务，或把单体原样塞进容器就宣称完成云原生改造。',
+    },
+    {
+      key: 'resources-probes-rollout', title: '资源、探针与发布回滚治理', points: 20,
+      high: 'requests 供调度与预留、limits 为上限（CPU 超限节流、内存超限可能 OOM 终止）语义与取值依据说清；readiness 失败只是摘除流量不重启容器、liveness 失败才重启且不探强依赖以免级联重启、startup 保护慢启动；滚动发布参数、连接排空、模式兼容与回滚判据闭环；替代组织论证成立不扣分。',
+      medium: '有 requests/limits 与探针配置，但语义、取值依据或发布回滚判据含糊。',
+      low: '宣称 readiness 失败等同于容器必须重启，或无 requests 靠感觉扩缩容，或滚动发布即保证无停机、无回滚路径。',
+    },
+    {
+      key: 'state-persistence-dr', title: '状态服务、持久化与灾备', points: 13,
+      high: '状态服务身份与存储生命周期说清（PV 独立于 Pod、回收策略 Delete 会删底层存储须慎选），备份与恢复实测、RTO/RPO 有口径；明确副本增多与 Pod 重启不能代替持久数据恢复或灾备。',
+      medium: '用了 PV/托管数据库，但回收策略、备份恢复验证或灾备口径缺失。',
+      low: '以多副本、Pod 自动重启代替备份与灾备，或状态数据放容器可写层/emptyDir 而不自知。',
+    },
+    {
+      key: 'observability-elasticity-cost', title: '可观测性、弹性与成本验证', points: 12,
+      high: '指标/日志/链路能定位发布与故障问题，扩缩容指标与 requests 前提、过载行为实测，弹性上限与成本边界（节点、存储、流量）有预算与告警；结果真实或明说未验证。',
+      medium: '有监控与 HPA，但扩缩前提、过载行为或成本边界含糊。',
+      low: '宣称弹性无限且免费，或以「上云后稳定」代替演练与观测证据。',
+    },
+    {
+      key: 'reflection-expression', title: '反思与表达', points: 8,
+      high: '指出编排复杂度成本、状态与成本残余风险、退回更简单形态的判据；行文条理清晰。',
+      medium: '有总结但反思泛泛，或结构松散。',
+      low: '无反思，或通篇组件堆砌、与本人系统无关。',
+    },
+  ],
+  alternatives: [
+    '按工作负载组织：无状态服务、状态服务、批处理任务逐类写编排、资源、探针与持久化；适合工作负载形态多样时，前提是已盘点各负载的状态与扩缩特征。',
+    '按发布与运行组织：镜像构建→声明式部署→滚动发布/回滚→可观测与故障演练逐段写；适合痛点在发布与恢复时，前提是流水线与回滚路径真实存在。',
+    '按渐进迁移组织：VM/模块化单体→容器化→编排→按需拆分逐阶段写触发条件；适合小团队或存量系统，前提是每阶段有明确收益判据，结论可以是停在 VM 或单体形态。',
+  ],
+  fatalMisconceptions: [
+    'readiness 失败等同于容器必须重启：readiness 失败只是把 Pod 从 Service 端点摘除、停止接流量，容器继续运行；重启是 liveness/startup 探针失败的动作，混用会把临时过载变成重启风暴。',
+    '副本增多与 Pod 重启能代替持久数据恢复或灾备：副本与重启解决进程与节点故障，数据误删、逻辑损坏、卷回收删除与区域故障靠备份、恢复演练与灾备，副本会把错误数据一并复制。',
+    '云原生等于上 Kubernetes 等于拆微服务：云原生是声明式、不可变、可观测等实践组合，小规模系统用 VM 或模块化单体容器化部署同样可以成立，盲目拆分只增加分布式复杂度。',
+    'requests 与 limits 混为一谈或可有可无：requests 决定调度与预留、limits 是上限（CPU 节流、内存 OOM），无 requests 则调度与扩缩容失去依据，limits 拍脑袋会节流或频繁 OOM。',
+    'liveness 探针探强依赖更保险：依赖短暂故障时全部副本 liveness 失败被同时重启，级联放大故障；依赖可用性应进 readiness，liveness 只探进程自身不可恢复状态。',
+    '滚动发布天然无停机：readiness 未就绪就接流量、连接不排空、新旧版本模式不兼容时滚动发布照样丢请求或写坏数据，须与探针、排空与兼容设计一起论证。',
+  ],
+  sources: [
+    {
+      claim: 'Deployment 以声明式期望状态管理 Pod/ReplicaSet，更新 Pod 模板触发受控滚动替换，可回滚到先前版本，状态指示 rollout 是否卡住',
+      citation: 'Kubernetes Documentation, Deployments',
+      locator: '开篇（declarative updates 与 desired state）；Use Case（rollout、rollback、scale）；Updating a Deployment（maxUnavailable/maxSurge）',
+      url: 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/',
+    },
+    {
+      claim: 'readiness 失败由 EndpointSlice 控制器摘除 Pod IP、停止接流量而不重启；liveness 失败才由 kubelet 重启容器，配置不当可致级联故障；startup 保护慢启动',
+      citation: 'Kubernetes Documentation, Liveness, Readiness, and Startup Probes',
+      locator: 'Types of probe（Startup/Liveness/Readiness）；Probe results；Configuration fields 的 failureThreshold',
+      url: 'https://kubernetes.io/docs/concepts/workloads/pods/probes/',
+    },
+    {
+      claim: 'requests 供调度决策并被预留，limits 为上限：CPU 超限节流、内存超限可能被 OOM 终止且为反应式执行',
+      citation: 'Kubernetes Documentation, Resource Management for Pods and Containers',
+      locator: '开篇（request/limit 分工）；Requests and limits',
+      url: 'https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/',
+    },
+    {
+      claim: 'PV 生命周期独立于使用它的 Pod；回收策略决定 PVC 删除后卷的处置，Delete 会同时删除底层存储资产，动态供给默认继承 StorageClass 的 Delete',
+      citation: 'Kubernetes Documentation, Persistent Volumes',
+      locator: 'Introduction（PV/PVC 与独立生命周期）；Lifecycle of a volume and claim 的 Reclaiming（Retain/Delete）',
+      url: 'https://kubernetes.io/docs/concepts/storage/persistent-volumes',
+    },
+  ],
+};
+
+const legacyEvolution: EssayTopicRubric = {
+  topic: '论架构演进与遗留系统改造',
+  kpSlug: 'kp-314',
+  status: 'ready',
+  scopeNote: null,
+  trainingPrompt:
+    '训练问法：结合你本人参与的一个真实系统，论述架构演进与遗留系统改造；没有本人项目时须明说为设计练习，' +
+    '不得虚构经历、规模或效果数字。要求先做依赖盘点并论证演进策略（增量绞杀、一次性替换或保留维护的取舍），' +
+    '再区分绞杀门面与防腐层、写清迁移切片、数据对账与状态所有权、双写异常与补偿、回滚与前滚条件，' +
+    '最后给出验证证据；本锚为本站自编自评、非官方评分，合理替代组织论证成立不扣分，不得靠模式名词罗列得分。',
+  outline: outline([
+    '300 字内一段写完：系统与业务、本人角色、演进策略结论与切片顺序、数据与回滚要点、验证方式；无本人项目明说为设计练习。',
+    '背景：遗留系统的业务地位、改不动的具体原因（依赖、数据、人员、合规），改造要解决什么、不解决什么，停机窗口与风险容忍。',
+    '明确本人负责的边界：主导/参与了依赖盘点、哪个迁移切片、防腐层或数据迁移，哪些依赖遗留系统维护方与业务方配合。',
+    '问题与约束：依赖盘点结果（调用方、数据表、批处理、外部接口）、状态所有权现状、一致性与对账要求、不可拦截的入口与不可改代码的边界。',
+    '架构选择与权衡：增量绞杀（门面路由逐片替换）与防腐层（语义翻译隔离）的分工、切片粒度与顺序、数据迁移与双写/CDC/对账、状态所有权转移时点、双写异常的补偿与幂等；每项写清放弃了什么。',
+    '实施与验证：影子流量/双跑比对、契约测试、数据对账报告、灰度切流判据、回滚与前滚的触发条件与不可逆点（point of no return）演练。',
+    '反思：门面与防腐层的退役计划、残余依赖与技术债、若重来切片顺序如何调整；承认未验证项。',
+  ]),
+  scoringAnchors: [
+    {
+      key: 'abstract-background-role', title: '摘要、背景与本人职责', points: 10,
+      high: '摘要自含背景/角色/演进策略/验证；职责边界可信，无本人项目时明说为设计练习。',
+      medium: '有背景与角色，但策略结论或验证缺一项，或职责边界含糊。',
+      low: '摘要与正文脱节、把设想写成本人已落地，或看不出本人做了什么。',
+    },
+    {
+      key: 'inventory-strategy', title: '依赖盘点与演进策略选择', points: 12,
+      high: '依赖盘点覆盖调用方、数据、批处理与外部接口并据此选策略：增量绞杀、一次性替换、保留维护各有适用条件；明确不是所有系统都适合逐步迁移（小系统、须快速下线、无可拦截入口时另有结论），替代结论论证成立可得高档。',
+      medium: '列了遗留问题但盘点不全，或策略选择只有结论无判据。',
+      low: '无盘点直接重写，或断言所有系统都应绞杀式逐步迁移、重写必然失败。',
+    },
+    {
+      key: 'strangler-acl-slicing', title: '绞杀门面、防腐层与迁移切片', points: 20,
+      high: '绞杀门面负责拦截与路由、逐片把流量切到新系统，防腐层负责在新旧语义不同处做模型与协议翻译、保护新系统设计，两者职责分开论证（可同体实现但不可混为一谈）；切片按业务能力与风险排序，门面不成为单点与瓶颈，退役时点有计划；替代组织论证成立不扣分。',
+      medium: '用了门面逐片迁移，但防腐层翻译职责、切片判据或退役计划含糊。',
+      low: '宣称绞杀门面就等于防腐层，或防腐层塞满业务规则与编排变成新的遗留单体，或切片只按技术分层切。',
+    },
+    {
+      key: 'data-ownership-reconciliation', title: '数据迁移、状态所有权与双写对账', points: 13,
+      high: '每片数据有明确状态所有权与转移时点（同一时刻单一写入方或有冲突规则），双写/CDC 的异常（部分成功、重复、乱序）以幂等、补偿与对账收敛，对账口径与修复路径可执行。',
+      medium: '有数据同步方案，但所有权转移、双写异常或对账口径含糊。',
+      low: '宣称双写天然一致，或新旧系统长期双写同一数据无所有权与冲突规则、无对账。',
+    },
+    {
+      key: 'rollback-rollforward-validation', title: '回滚、前滚与验证', points: 12,
+      high: '回滚与前滚条件分开定义：路由切回只能恢复流量路径，不能撤销新系统已经产生且未同步的写入，须靠反向同步、补偿或对账修复；不可逆点（删旧表、停同步、外部副作用）有明确门禁，影子比对、契约测试与切流判据齐全；结果真实或明说未验证。',
+      medium: '有灰度与回滚说法，但数据回滚、不可逆点或切流判据含糊。',
+      low: '宣称出问题把路由切回即可恢复原状，无视新系统已产生未同步写入，或无验证直接全量切流。',
+    },
+    {
+      key: 'reflection-expression', title: '反思与表达', points: 8,
+      high: '指出残余依赖、门面/防腐层退役与技术债处置、切片顺序的复盘，改进可执行；行文条理清晰。',
+      medium: '有总结但反思泛泛，或结构松散。',
+      low: '无反思，或通篇模式名词堆砌、与本人系统无关。',
+    },
+  ],
+  alternatives: [
+    '按业务能力切片组织：逐个能力写盘点、门面路由、防腐翻译、数据所有权转移与对账；适合功能可独立替换时，前提是入口可拦截、能力边界可划清。',
+    '按数据域迁移组织：逐个数据域写表与存储过程抽取、CDC 同步、校验后切换为记录系统；适合数据库为中心、逻辑沉在存储过程的遗留系统，前提是同步与对账可验证。',
+    '按风险与价值排序组织：先低风险高价值切片验证路径、再处理核心域，并写明一次性替换或保留维护的触发条件；适合不确定性高时，前提是每片都有可观测的成败判据，结论可以是不逐步迁移。',
+  ],
+  fatalMisconceptions: [
+    '路由切回能撤销一切：把门面路由切回遗留系统只恢复流量路径，不能撤销新系统已经产生且未同步的写入；这部分数据须靠反向同步、补偿事务或对账修复，否则新旧数据永久分叉。',
+    '绞杀门面等于防腐层：门面解决请求拦截与逐片路由，防腐层解决新旧语义、模型与协议翻译并保护新系统设计；只有路由没有翻译，新系统会被遗留语义污染。',
+    '所有系统都适合逐步迁移：小系统整体替换更简单、须快速下线、请求不可拦截或遗留代码不可改且无集成点时，绞杀不适用，须按盘点结论选策略。',
+    '双写天然一致：双写是两个独立写入，部分成功、重复与乱序必然发生，无幂等、补偿与对账的双写只是把不一致藏起来。',
+    '只迁代码不迁数据与状态所有权：功能切到新系统但数据仍以遗留库为记录系统、所有权不清，跨系统联表与双写冲突会把耦合原样保留，旧系统永远下不了线。',
+    '防腐层可以无决策地永久化并塞业务规则：防腐层应以翻译为主、业务规则与编排放进去会长成新单体；保留为长期适配层须是明确决策并有维护与监控安排，而非迁移半途的默认结局。',
+  ],
+  sources: [
+    {
+      claim: '绞杀以门面（代理）拦截请求并逐片把功能切到新系统、旧系统最终下线；请求不可拦截、遗留不可改且无集成点、小系统整体替换简单或须快速下线时不适合；跨系统依赖用防腐层翻译',
+      citation: 'Microsoft Azure Architecture Center, Strangler Fig Pattern',
+      locator: 'Solution（门面路由四步）；Problems and considerations（共享数据、门面单点、跨系统依赖与防腐层）；When to use this pattern（适用与不适合）；Example（数据库绞杀与回滚条件）',
+      url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig',
+    },
+    {
+      claim: '防腐层在语义不同的子系统间做请求与模型翻译，保护新系统设计不受遗留语义污染；须维护事务与数据一致性，迁移策略中要决定其临时或永久',
+      citation: 'Microsoft Azure Architecture Center, Anti-Corruption Layer Pattern',
+      locator: 'Context and problem；Solution（翻译逻辑集中于防腐层）；Problems and considerations（一致性、退役决定）；When to use this pattern',
+      url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer',
+    },
+    {
+      claim: '补偿事务撤销已完成步骤的业务效果而非简单恢复原状态，须考虑并发修改、设计为幂等命令并记录进度可恢复；不可逆步骤与 point of no return 须事先定义',
+      citation: 'Microsoft Azure Architecture Center, Compensating Transaction Pattern',
+      locator: 'Context and problem；Solution（幂等与进度记录）；Problems and considerations（不必然回到初始状态、points of no return）',
+      url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction',
+    },
+  ],
+};
+
 /**
- * 与 ESSAY_TOPICS 同序的 12 条：6 条 ready + 6 条 pending。
+ * 与 ESSAY_TOPICS 同序的 12 条：9 条 ready + 3 条 pending。
  * topic 字符串与 exam.ts 的 ESSAY_TOPICS 逐字一致，由专属测试锁定防漂移。
  */
 export const ESSAY_TOPIC_RUBRICS: EssayTopicRubric[] = [
@@ -643,10 +927,10 @@ export const ESSAY_TOPIC_RUBRICS: EssayTopicRubric[] = [
   consistency,
   microservices,
   performance,
-  pending('论数据架构设计与数据治理'),
-  pending('论云原生架构的落地实践'),
+  dataGovernance,
+  cloudNative,
   security,
-  pending('论架构演进与遗留系统改造'),
+  legacyEvolution,
   pending('论大模型应用中的幻觉治理'),
   rag,
   pending('论数据湖与湖仓一体架构设计'),
