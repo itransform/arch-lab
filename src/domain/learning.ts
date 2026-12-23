@@ -206,6 +206,23 @@ export function quizOverview(db: Db, userId: number) {
         WHERE kp.domain_id = d.id AND a.user_id = ? AND a.correct = 1) AS correct
      FROM knowledge_domains d ORDER BY d.sort_order`,
   ).all(userId, userId, userId) as { slug: string; name: string; total: number; done: number; attempts: number; correct: number }[];
+  // 未归类兜底行：kp_id 为空的可练题不属于任何领域，n>0 时追加一行，
+  // 使领域分母合计恒等于可练总数（归类定版归内容路，此行只保口径恒等）。
+  const unassigned = db.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM questions q
+        WHERE q.kp_id IS NULL AND q.review_status = 'approved' AND q.retired = 0) AS total,
+       (SELECT COUNT(DISTINCT a.question_id) FROM attempts a
+        JOIN questions q ON q.id = a.question_id
+        WHERE q.kp_id IS NULL AND q.review_status = 'approved' AND q.retired = 0 AND a.user_id = ?) AS done,
+       (SELECT COUNT(*) FROM attempts a JOIN questions q ON q.id = a.question_id
+        WHERE q.kp_id IS NULL AND a.user_id = ?) AS attempts,
+       (SELECT COUNT(*) FROM attempts a JOIN questions q ON q.id = a.question_id
+        WHERE q.kp_id IS NULL AND a.user_id = ? AND a.correct = 1) AS correct`,
+  ).get(userId, userId, userId) as { total: number; done: number; attempts: number; correct: number };
+  if (unassigned.total > 0) {
+    domains.push({ slug: 'unassigned', name: '未归类', ...unassigned });
+  }
   const weak = db.prepare(
     `SELECT COALESCE(kp.slug,'unclassified') AS slug, COALESCE(kp.name,'待归类') AS name, COALESCE(m.mastery, 0) AS mastery, COALESCE(m.attempts, 0) AS attempts
      FROM knowledge_points kp JOIN kp_mastery m ON m.kp_id = kp.id AND m.user_id = ? AND m.attempts >= 5

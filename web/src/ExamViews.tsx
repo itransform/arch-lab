@@ -11,6 +11,7 @@ import { Select } from './Select.js';
 import { AnswerCard } from './AnswerCard.js';
 import { simAnswerState, simChoiceBadge, simItemDone } from './simAnswerState.js';
 import { draftPayload, encodeDraft, recoverDraft, type DraftAnswers } from './simulationDraft.js';
+import { submitConfirmMessage } from './submitConfirm.js';
 import {
   caseDirections, caseDraftKey, caseDraftPrefix, caseRecordLabel, filterCases,
   filterEssayTopics, hasUnsavedCaseDraft, hasUnsavedEssayDraft, parseCaseDraft,
@@ -220,7 +221,10 @@ export function SimulationView({ focus }: { focus: boolean }) {
   }, [adopt, refreshHistory]);
   const submit = async () => {
     if (!sim || Object.keys(conflictsRef.current).length) return;
-    if (!(await confirm({ title: '确认交卷', message: `交卷后不可修改，将立即判分并揭示答案与解析。${sim ? `还有 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).length} 题未答（第 ${sim.items.filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); }).map((it) => it.position).join('、') || '无'} 题），未答按空答计。` : ''}`, confirmLabel: '交卷' }))) return;
+    const unansweredPositions = sim.items
+      .filter((it) => { const a = answers[it.id]; return !a || (a.selected.length === 0 && a.answerText.trim() === ''); })
+      .map((it) => it.position);
+    if (!(await confirm({ title: '确认交卷', message: submitConfirmMessage(unansweredPositions), confirmLabel: '交卷' }))) return;
     await doSubmit(sim, false);
   };
 
