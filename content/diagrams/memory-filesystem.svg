@@ -1,8 +1,18 @@
 <!-- ArchLab 原创配图 Copyright (c) 2026 lutao. All rights reserved. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif" role="img" aria-label="分页存储与文件索引">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif" role="img" aria-label="内存地址翻译与文件块索引两条独立链">
 <rect width="800" height="450" fill="#f6f3ec"/>
-<text x="40" y="60" font-size="28" font-weight="700" fill="#17352c">存储管理与文件系统</text>
-<text x="40" y="98" font-size="16" fill="#5b6b63">分页消外部碎片，文件靠索引节点定位</text>
-<rect x="60" y="170" width="200" height="110" rx="14" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="160" y="232" font-size="19" font-weight="600" text-anchor="middle" fill="#17352c">页表映射</text><text x="280" y="232" font-size="26" text-anchor="middle" fill="#2e7d5b">→</text><rect x="300" y="170" width="200" height="110" rx="14" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="232" font-size="19" font-weight="600" text-anchor="middle" fill="#17352c">虚拟内存</text><text x="520" y="232" font-size="26" text-anchor="middle" fill="#2e7d5b">→</text><rect x="540" y="170" width="200" height="110" rx="14" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="640" y="232" font-size="19" font-weight="600" text-anchor="middle" fill="#17352c">inode 索引</text>
-<text x="760" y="425" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text>
-</svg>
+<text x="40" y="56" font-size="28" font-weight="700" fill="#17352c">存储管理与文件系统</text>
+<text x="40" y="92" font-size="16" fill="#5b6b63">地址翻译与文件块索引是两条独立链，不串行</text>
+<text x="40" y="148" font-size="15" font-weight="700" fill="#2e7d5b">内存翻译</text>
+<rect x="40" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">虚拟地址</text><text x="140" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">进程地址空间</text>
+<text x="270" y="212" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="300" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">页表 / TLB</text><text x="400" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">虚拟页 → 页框映射</text>
+<text x="530" y="212" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="560" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">物理页框</text><text x="660" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">匿名页可零填充</text>
+<text x="40" y="288" font-size="15" font-weight="700" fill="#2e7d5b">文件索引</text>
+<rect x="40" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">目录项</text><text x="140" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">文件名 → inode 号</text>
+<text x="270" y="352" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="300" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">inode 索引</text><text x="400" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">直接/间接块指针</text>
+<text x="530" y="352" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="560" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">数据块</text><text x="660" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">文件内容存放</text>
+<text x="760" y="432" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text></svg>
