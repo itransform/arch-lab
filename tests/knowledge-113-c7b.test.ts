@@ -1,7 +1,7 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
 // #113 C 精讲深化第五批+K04（PR #144）退回修复的逐点断言：
-// FIFO 逐步表、并联公式偏差方向、DNS 独立分支、双写/CDC 边界。
+// FIFO 逐步表、并联公式偏差方向、传统 DNS 限定（DoQ 另一路）、双写/CDC 边界。
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,20 +54,26 @@ describe('#113 C7b 精讲退回修复', () => {
     );
   });
 
-  it('transport-protocols.svg：DNS 独立走 UDP/TCP 不经 QUIC，HTTP/3→QUIC→UDP，TLS 在 HTTPS 情境', () => {
+  it('transport-protocols.svg：传统DNS→UDP/TCP（RFC7766），DoQ 为另一路 RFC9250 本图未展示，HTTP/3→QUIC→UDP，TLS 在 HTTPS 情境', () => {
     const svg = readFileSync(join(root, 'content/diagrams/transport-protocols.svg'), 'utf8');
-    expect(svg).not.toContain('DNS · HTTP/3');
-    expect(svg).toContain('DNS 独立分支（不经 QUIC）');
-    expect(svg).toContain('>DNS</text>');
+    const caption: string = lesson('kp-504').diagramCaption;
+    // 删除无条件断言：不得再称 DNS（无限定）不经 QUIC / 独立走 UDP/TCP
+    expect(svg).not.toContain('不经 QUIC');
+    expect(svg).not.toContain('DNS 独立');
+    expect(caption).not.toContain('不经 QUIC');
+    expect(caption).not.toContain('DNS 独立');
+    // 图与图注同口径限定：传统 DNS 走 UDP/TCP，DoQ 是另一路协议且本图未展示
+    expect(svg).toContain('传统DNS→UDP/TCP（RFC7766）；DNS over QUIC是另一路协议RFC9250，本图未展示DoQ');
+    expect(caption).toContain('传统DNS→UDP/TCP（RFC7766）；DNS over QUIC是另一路协议RFC9250，本图未展示DoQ');
+    expect(svg).toContain('传统 DNS 分支（UDP/TCP · RFC 7766）');
+    expect(svg).toContain('>传统 DNS</text>');
     expect(svg).toContain('>UDP 或 TCP</text>');
-    expect(svg).toContain('RFC 7766');
     expect(svg).toContain('>HTTP/3</text>');
     expect(svg).toContain('QUIC 集成 TLS 1.3');
     expect(svg).toContain('TCP 路径（HTTPS 情境）');
     expect(svg).toContain('HTTPS 加密与服务器认证');
-    // DNS 行在 QUIC 行之后独立成行，不与 HTTP/3 共用应用层框
-    expect(svg.indexOf('DNS 独立分支')).toBeGreaterThan(svg.indexOf('QUIC 集成 TLS 1.3'));
-    expect(lesson('kp-504').diagramCaption).toContain('DNS 独立走 UDP/TCP、不经 QUIC');
+    // 传统 DNS 行在 HTTP/3/QUIC 行之后独立成行，不与 HTTP/3 共用应用层框
+    expect(svg.indexOf('传统 DNS 分支')).toBeGreaterThan(svg.indexOf('QUIC 集成 TLS 1.3'));
   });
 
   it('kp-314 双写/CDC 仅辅助过渡同步，不能单凭同步保证一致', () => {
