@@ -1270,7 +1270,7 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
             {overview.domains.map((d) => d.slug === 'unassigned' ? (
               // 未归类兜底行：只保领域分母合计恒等，不可点选组卷（归类定版后并入所属领域）。
               <div key={d.slug}>
-                <div className="domain-row" aria-label={`未归类 ${d.total} 题`}>
+                <div className="domain-row domain-row-static" aria-label={`未归类 ${d.total} 题`}>
                   <span>{d.name}</span>
                   <span className="muted">{d.done}/{d.total} · {d.accuracy === null ? '—' : (d.attempts ?? d.done) < 5 ? '样本少' : `${Math.round(d.accuracy * 100)}%`}</span>
                   <span className="domain-bar"><span style={{ width: `${d.total ? (d.done / d.total) * 100 : 0}%` }} /></span>

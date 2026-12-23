@@ -78,5 +78,9 @@ describe('D-2 quizOverview 未归类行', () => {
     const app = readFileSync('web/src/App.tsx', 'utf8');
     expect(app).toContain("d.slug === 'unassigned'");
     expect(app).toContain('未归类 ${d.total} 题');
+    // 静态行不可点选，光标不得继承 .domain-row 的 pointer。
+    expect(app).toContain('domain-row domain-row-static');
+    const css = readFileSync('web/src/styles.css', 'utf8');
+    expect(css).toContain('.domain-row-static { cursor: default; }');
   });
 });
