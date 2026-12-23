@@ -16,6 +16,7 @@ interface BankQuestion {
   kpSlug: string | null;
   provenance: string;
   reviewStatus: string;
+  retired?: boolean;
   examYear: number | null;
   examSession: string | null;
   badgeText: string;
@@ -31,12 +32,27 @@ interface ImportReport {
   rejected: { index: number; reason: string; stemPreview: string }[];
 }
 
+// 状态标签（#139）：approved 只表示已放行可练，不等于新标准最终核验；
+// 停用记录优先展示「停用」，不按其 review_status 冒充可练/待审/存疑。
 const STATUS_LABELS: Record<string, string> = {
-  pending: '待审核',
-  approved: '已审核',
+  pending: '待审',
+  approved: '可练（已放行）',
   rejected: '已驳回',
-  disputed: '存疑待复核',
+  disputed: '存疑',
 };
+
+// 筛选按 review_status 原始值过滤（含停用记录），标签须注明含停用，避免与互斥统计混淆。
+const STATUS_FILTER_LABELS: Record<string, string> = {
+  pending: '待审（含停用）',
+  approved: '已放行（含停用）',
+  rejected: '已驳回（含停用）',
+  disputed: '存疑（含停用）',
+};
+
+function statusLabel(question: BankQuestion): string {
+  if (question.retired) return '停用';
+  return STATUS_LABELS[question.reviewStatus] ?? question.reviewStatus;
+}
 
 function QuestionRow({
   question,
@@ -51,7 +67,7 @@ function QuestionRow({
     <article className="panel bank-question">
       <div className="quiz-meta">
         <span className={question.unverified ? 'badge warn' : 'badge'}>{question.badgeText}</span>
-        <span className="badge">{STATUS_LABELS[question.reviewStatus] ?? question.reviewStatus}</span>
+        <span className={question.retired ? 'badge warn' : 'badge'}>{statusLabel(question)}</span>
         {question.openFlags > 0 && <span className="badge warn">存疑 {question.openFlags}</span>}
         <span className="muted">#{question.id}</span>
       </div>
@@ -166,6 +182,14 @@ export function BankView() {
     byProvenance: { key: string; n: number }[];
     byDomain: { key: string; name: string; n: number }[];
     openFlags: number;
+    exclusive: {
+      playable: number;
+      pending: number;
+      disputed: number;
+      rejected: number;
+      retired: number;
+      total: number;
+    };
   } | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
@@ -222,36 +246,54 @@ export function BankView() {
       {dialog}
       <h2>题库管理</h2>
       {stats && (
-        <div className="cards">
-          <article>
-            <h2>题目总数</h2>
-            <strong>{stats.byStatus.reduce((a, s) => a + s.n, 0)}</strong>
-          </article>
-          <article>
-            <h2>待审核</h2>
-            <strong>{stats.byStatus.find((s) => s.key === 'pending')?.n ?? 0}</strong>
-          </article>
-          <article>
-            <h2>存疑待复核</h2>
-            <strong>{stats.byStatus.find((s) => s.key === 'disputed')?.n ?? 0}</strong>
-          </article>
-          <article>
-            <h2>未处理存疑</h2>
-            <strong>{stats.openFlags}</strong>
-          </article>
-        </div>
-      )}
-      {stats && (
-        <p className="muted">
-          按来源：{stats.byProvenance.map((s) => `${s.key} ${s.n}`).join(' · ')}；按知识域：
-          {stats.byDomain.map((s) => `${s.name} ${s.n}`).join(' · ')}
-        </p>
+        <>
+          <div className="cards">
+            <article>
+              <h2>可练</h2>
+              <strong>{stats.exclusive.playable}</strong>
+            </article>
+            <article>
+              <h2>待审</h2>
+              <strong>{stats.exclusive.pending}</strong>
+            </article>
+            <article>
+              <h2>存疑</h2>
+              <strong>{stats.exclusive.disputed}</strong>
+            </article>
+            <article>
+              <h2>已驳回</h2>
+              <strong>{stats.exclusive.rejected}</strong>
+            </article>
+            <article>
+              <h2>停用</h2>
+              <strong>{stats.exclusive.retired}</strong>
+            </article>
+            <article>
+              <h2>总数（含停用）</h2>
+              <strong>{stats.exclusive.total}</strong>
+            </article>
+            <article>
+              <h2>未处理存疑标记</h2>
+              <strong>{stats.openFlags}</strong>
+            </article>
+          </div>
+          <p className="muted">
+            可练/待审/存疑/已驳回/停用为互斥统计（停用优先，五类之和 = 总数）；
+            「可练」指已放行且未停用、可进组卷，不等于新标准最终核验。
+            未处理存疑标记单列，不计入题目总数。
+          </p>
+          <p className="muted">
+            按来源（含停用）：{stats.byProvenance.map((s) => `${s.key} ${s.n}`).join(' · ')}；
+            按知识域（含停用）：
+            {stats.byDomain.map((s) => `${s.name} ${s.n}`).join(' · ')}
+          </p>
+        </>
       )}
       <div className="toolbar">
         <input placeholder="搜索题干" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={status} ariaLabel="审核状态" onChange={setStatus}
           options={[{ value: '', label: '全部状态' },
-            ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))]} />
+            ...Object.entries(STATUS_FILTER_LABELS).map(([value, label]) => ({ value, label }))]} />
         <Select value={provenance} ariaLabel="题目来源" onChange={setProvenance}
           options={[
             { value: '', label: '全部来源' }, { value: 'past_exam', label: '真题' },
