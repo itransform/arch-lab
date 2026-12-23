@@ -20,6 +20,10 @@
 //   PR_BODY=... PR_HEAD_SHA=... PR_NUMBER=... PR_REPO=... GITHUB_TOKEN=... \
 //     node scripts/harness-precheck.mjs --online
 // 只打印三份回执格式：--templates-only --task 126 --head <40位hex>
+// 回执发表前单条自检（只验正文结构，不验证身份、真实性或风险路径）：
+//   node scripts/harness-precheck.mjs --receipt-file receipt.md --role 测试二 --task 150 \
+//     --head <40位hex> --risk-level 高风险 --owner Codex
+// 自检通过后由该角色本人发表，再由主控用完整 --online 预检当前 HEAD。
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -28,6 +32,7 @@ import {
   collectContext,
   identifyRisks,
   receiptTemplates,
+  lintReceipt,
 } from './harness-check.mjs';
 import { checkMigrations } from './migration-check.mjs';
 
@@ -137,6 +142,31 @@ function failUsage(lines) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
+  if (Object.hasOwn(args, 'receipt-file')) {
+    const allowed = ['receipt-file', 'role', 'task', 'head', 'risk-level', 'owner'];
+    if (!args['receipt-file'] || Object.keys(args).some((k) => !allowed.includes(k))) {
+      failUsage(['单条回执自检须指定 --receipt-file <文件>，仅接受 --role/--task/--head/--risk-level/--owner；不能混用在线或整份预检模式']);
+    }
+    let text;
+    try {
+      text = readFileSync(args['receipt-file'], 'utf8');
+    } catch (error) {
+      console.error('单条回执自检失败：无法读取回执文件（' + (error.code ?? '未知错误') + '）');
+      process.exit(2);
+    }
+    const result = lintReceipt({
+      text, role: args.role, task: args.task, headSha: args.head,
+      riskLevel: args['risk-level'], implementer: args.owner,
+    });
+    if (!result.ok) {
+      console.log('单条回执自检失败：以下问题由对应独立角色修正真实记录后再发表；不得代签或虚构证据：');
+      for (const f of result.failures) console.log('- ' + f.code + ' ' + f.message);
+      process.exit(1);
+    }
+    console.log('单条回执正文格式通过（不是验收结论、不是发布或合并授权）。角色本人发表回执后，主控须回读真实评论、任务/HEAD及变更路径，通过完整 --online 预检与线上严格门禁。');
+    return;
+  }
+
   if (args['templates-only']) {
     const task = Number(args.task);
     if (!task || !/^[0-9a-f]{40}$/.test(args.head ?? '')) {
@@ -146,6 +176,7 @@ async function main() {
     for (const t of receiptTemplates({ task, headSha: args.head })) {
       console.log(`--- ${t.role}（由${t.role}本人发表，作者不得代签）---\n${t.text}`);
     }
+    console.log('填写说明：方法与结果同一行；每个未验证项目占独立一行（未验证:<项目>|理由:<理由>|影响:<影响>|补验:<补验>，各至少6有效字符），或仅填未验证:无；产品标准须至少6有效字符，证据须含真实路径/URL/命令词/数字。角色本人发表前用 --receipt-file 单条自检；主控转 ready 前仍用 --online 完整预检。');
     return;
   }
 
