@@ -1886,7 +1886,7 @@ function DashboardView({ go, focus, username }: { go: (view: View, kpSlug?: stri
         <article><h2>待复习记忆卡</h2><strong>{data.reviewDue}</strong></article>
         <article><h2>精讲覆盖</h2><strong>{data.lessonsStudied}/{data.totalLessons}</strong></article>
         <article><h2>平均掌握度</h2><strong>{pct(data.averageMastery)}</strong></article>
-        <article><h2>已审核题目</h2><strong>{data.approvedQuestions}</strong></article>
+        <article><h2>可练题目</h2><strong>{data.approvedQuestions}</strong><p className="muted">已放行且未停用</p></article>
       </div>
       {!focus && <CreativeHome data={data} username={username} go={go} />}
       <div className="panel">
@@ -2626,7 +2626,12 @@ export default function App() {
       {view === 'simulation' && <SimulationView focus={focus} />}
       {view === 'case' && <CaseView focus={focus} />}
       {view === 'essay' && <EssayView focus={focus} />}
-      {view === 'papers' && <PapersView focus={focus} />}
+      {view === 'papers' && (
+        <>
+          <p className="muted">真题答案未经官方核验，作答后请结合解析与来源标注判断。</p>
+          <PapersView focus={focus} />
+        </>
+      )}
       {view === 'wrongreview' && (
         <section>
           <div className="panel">
