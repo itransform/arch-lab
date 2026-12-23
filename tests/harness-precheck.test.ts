@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
-import { check, identifyRisks, receiptTemplates } from '../scripts/harness-check.mjs';
+import { check, identifyRisks, receiptTemplates, lintReceipt } from '../scripts/harness-check.mjs';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
 import { formatPrecheck, responsibleFor } from '../scripts/harness-precheck.mjs';
 // @ts-ignore scripts 为无类型 .mjs，vitest 转译不做类型检查
@@ -716,3 +716,88 @@ describe('#126 阻塞2 CLI 必填参数缺失即失败', () => {
   });
 });
 
+
+describe('#150 单条回执发表前自检与真实门禁规则共用', () => {
+  const lint = (text: string, extra: Record<string, any> = {}) => lintReceipt({
+    text, role: '测试二', task: TASK, headSha: HEAD, riskLevel: '高风险', implementer: '开发二', ...extra,
+  });
+  const codes = (result: any) => result.failures.map((f: any) => f.code);
+  const replaceMethod = (method: string) => testComment('测试二', l => l.map(x => x.startsWith('方法:') ? method : x));
+
+  it.each(['python3 /tmp/check.py', 'python -m unittest tests.test_rule', '下载文件；python3 check.py', 'python3 -c "print(1)"'])('实际 Python 调用 %s 可写实际结果，线上与本地均放行正文', (cmd) => {
+    const receipt = replaceMethod('方法:命令:' + cmd + '|结果:断言 12/12 通过');
+    expect(lint(receipt).ok).toBe(true);
+    const comments = goodComments();
+    comments[2222222222] = receipt;
+    expect(check(body(), ctx(comments)).ok).toBe(true);
+  });
+  it.each(['提到 python 语言做了检查', 'python3helper check.py', 'python3', '下载文件然后 python3 对象比对'])('Python 只提名而非实际调用 %s 不放行', (cmd) => {
+    expect(codes(lint(replaceMethod('方法:命令:' + cmd + '|结果:12/12通过')))).toContain('comment-method');
+  });
+  it('python 调用仍需实际结果字符且不能放宽其他证据字段', () => {
+    expect(codes(lint(replaceMethod('方法:命令:python3 check.py|结果:执行完毕')))).toContain('comment-method');
+    const receipt = replaceMethod('方法:命令:python3 check.py|结果:11/11通过').replace(/证据:[^\n]+/, '证据:没有可核证据的文字');
+    expect(codes(lint(receipt))).toContain('comment-evidence');
+  });
+  it('方法结果分行与未验证拼接，单条检查与完整线上 check 对应失败码一致', () => {
+    const detail = '未验证:真实用户库升级历史|理由:隔离副本并未包含用户库|影响:实际历史保留仍需验证|补验:正式库备份完成后补验';
+    const bad = replaceMethod('方法:命令:python3 check.py\n结果:断言12/12通过')
+      .replace('未验证:无', detail + '；' + detail);
+    const local = lint(bad);
+    expect(codes(local)).toContain('comment-method');
+    expect(codes(local)).toContain('comment-unverified-format');
+    const comments = goodComments();
+    comments[2222222222] = bad;
+    const online = check(body(), ctx(comments));
+    expect(online.failures.filter((f: any) => f.message.startsWith('测试二回执评论'))).toEqual(local.failures);
+    expect(lint(replaceMethod('方法:命令:python3 check.py|结果:12/12通过').replace('未验证:无', detail + '\n' + detail)).ok).toBe(true);
+  });
+  it('产品标准过短或缺证据仍拦截', () => {
+    const p = productComment().replace(/验收项1:[^\n]+/, '验收项1:来源可核|证据:只有笼统说明并无可核内容|结果:通过');
+    const local = lint(p, { role: '产品验收' });
+    expect(codes(local)).toContain('comment-line-thin');
+    expect(codes(local)).toContain('comment-evidence');
+    expect(lint(productComment(), { role: '产品验收' }).ok).toBe(true);
+  });
+  it('风险落地路径仍由完整 check 校验，不把单条自检当整份预检', () => {
+    expect(lint(testComment('测试二')).ok).toBe(true);
+    const c = ctx(goodComments(), ['src/domain/learning.ts', 'src/server/app.ts', 'web/src/App.tsx']);
+    const result = check(body([], '风险等级:高风险|类别:题库放行,恢复/迁移,并发/异步交互'), c);
+    const f = result.failures.find((x: any) => x.code === 'risk-category-missing');
+    expect(f?.message).toContain('判分');
+    expect(f?.message).toContain('认证');
+    expect(f?.message).toContain('草稿状态');
+  });
+  it.each(['role', 'task', 'headSha', 'riskLevel', 'implementer'])('缺少 %s 不误放行', (k) => {
+    expect(codes(lint(testComment('测试二'), { [k]: undefined }))).toContain('receipt-lint-context');
+  });
+  it('错角色、作者角色、错误任务和旧HEAD仍拦截，非通过结论也不放行', () => {
+    expect(codes(lint(testComment('测试一')))).toContain('comment-role-mismatch');
+    expect(codes(lint(testComment('开发二')))).toContain('receipt-role-author');
+    expect(codes(lint(testComment('测试二').replace('#126', '#125')))).toContain('comment-task-mismatch');
+    expect(codes(lint(testComment('测试二'), { headSha: 'b'.repeat(40) }))).toContain('comment-head-mismatch');
+    expect(codes(lint(testComment('测试二').replace('结论:通过', '结论:不通过')))).toContain('comment-conclusion');
+  });
+  it('逐文件回读仅纯文档可用，独立审阅仅测试一槽位', () => {
+    const receipt = replaceMethod('方法:逐文件回读:规范文档中的回执规则|结果:逐条核对12项通过');
+    expect(codes(lint(receipt, { riskLevel: '低风险' }))).toContain('comment-method');
+    expect(lint(receipt.replace('[测试二回执]', '[独立审阅回执]'), { role: '测试一', riskLevel: '纯文档' }).ok).toBe(true);
+    expect(codes(lint(receipt.replace('[测试二回执]', '[独立审阅回执]'), { role: '测试一' }))).toContain('comment-role-mismatch');
+  });
+  it('实际 CLI 从文本自检成功，缺参数/文件或混用整份预检失败', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness150-'));
+    const file = join(dir, 'receipt.md');
+    writeFileSync(file, testComment('测试二'));
+    const args = ['scripts/harness-precheck.mjs','--receipt-file', file,'--role','测试二','--task',String(TASK),'--head',HEAD,'--risk-level','高风险','--owner','开发二'];
+    const run = (a: string[]) => spawnSync('node', a, { encoding:'utf8' });
+    const good = run(args);
+    expect(good.status).toBe(0);
+    expect(good.stdout).toContain('不是验收结论');
+    expect(good.stdout).toContain('--online');
+    expect(run(args.slice(0, -2)).status).not.toBe(0);
+    expect(run([...args, '--online']).status).not.toBe(0);
+    expect(run(['scripts/harness-precheck.mjs','--receipt-file']).status).not.toBe(0);
+    const notFound = [...args]; notFound[2] = join(dir, 'missing.md');
+    expect(run(notFound).status).not.toBe(0);
+  });
+});
