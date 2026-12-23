@@ -1,18 +1,24 @@
 <!-- ArchLab 原创配图 Copyright (c) 2026 lutao. All rights reserved. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif" role="img" aria-label="TCP 与 UDP 并列传输路径及应用协议">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" font-family="PingFang SC,Microsoft YaHei,Noto Sans SC,sans-serif" role="img" aria-label="HTTPS 经 TLS 走 TCP、HTTP/3 经 QUIC 走 UDP、DNS 独立走 UDP 或 TCP 三条并列路径">
 <rect width="800" height="450" fill="#f6f3ec"/>
-<text x="40" y="56" font-size="28" font-weight="700" fill="#17352c">传输层与应用层协议</text>
-<text x="40" y="92" font-size="16" fill="#5b6b63">TCP 与 UDP 是并列路径，应用按语义选择</text>
-<text x="40" y="148" font-size="15" font-weight="700" fill="#2e7d5b">TCP 路径</text>
-<rect x="40" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">HTTP/1.1 · HTTP/2</text><text x="140" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">应用层</text>
-<text x="270" y="212" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
-<rect x="300" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">TLS</text><text x="400" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">加密与服务器认证</text>
-<text x="530" y="212" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
-<rect x="560" y="160" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="202" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">TCP</text><text x="660" y="226" font-size="13" text-anchor="middle" fill="#5b6b63">可靠有序字节流</text>
-<text x="40" y="288" font-size="15" font-weight="700" fill="#2e7d5b">UDP 路径</text>
-<rect x="40" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">DNS · HTTP/3</text><text x="140" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">应用层</text>
-<text x="270" y="352" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
-<rect x="300" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">QUIC 集成 TLS 1.3</text><text x="400" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">HTTP/3 可靠流；DNS 直走</text>
-<text x="530" y="352" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
-<rect x="560" y="300" width="200" height="84" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="342" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">UDP</text><text x="660" y="366" font-size="13" text-anchor="middle" fill="#5b6b63">无连接数据报</text>
-<text x="760" y="432" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text></svg>
+<text x="40" y="52" font-size="28" font-weight="700" fill="#17352c">传输层与应用层协议</text>
+<text x="40" y="86" font-size="16" fill="#5b6b63">三条并列路径：应用按语义选择，DNS 不经 QUIC</text>
+<text x="40" y="126" font-size="15" font-weight="700" fill="#2e7d5b">TCP 路径（HTTPS 情境）</text>
+<rect x="40" y="136" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="164" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">HTTP/1.1 · HTTP/2</text><text x="140" y="188" font-size="13" text-anchor="middle" fill="#5b6b63">HTTPS 应用层</text>
+<text x="270" y="176" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="300" y="136" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="164" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">TLS</text><text x="400" y="188" font-size="13" text-anchor="middle" fill="#5b6b63">HTTPS 加密与服务器认证</text>
+<text x="530" y="176" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="560" y="136" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="164" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">TCP</text><text x="660" y="188" font-size="13" text-anchor="middle" fill="#5b6b63">可靠有序字节流</text>
+<text x="40" y="232" font-size="15" font-weight="700" fill="#2e7d5b">UDP 路径（HTTP/3）</text>
+<rect x="40" y="242" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="270" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">HTTP/3</text><text x="140" y="294" font-size="13" text-anchor="middle" fill="#5b6b63">应用层</text>
+<text x="270" y="282" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="300" y="242" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="270" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">QUIC 集成 TLS 1.3</text><text x="400" y="294" font-size="13" text-anchor="middle" fill="#5b6b63">可靠流（流内有序）</text>
+<text x="530" y="282" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="560" y="242" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="270" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">UDP</text><text x="660" y="294" font-size="13" text-anchor="middle" fill="#5b6b63">无连接数据报</text>
+<text x="40" y="338" font-size="15" font-weight="700" fill="#2e7d5b">DNS 独立分支（不经 QUIC）</text>
+<rect x="40" y="348" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="140" y="376" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">DNS</text><text x="140" y="400" font-size="13" text-anchor="middle" fill="#5b6b63">递归 / 迭代查询</text>
+<text x="270" y="388" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="300" y="348" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="400" y="376" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">不经 QUIC</text><text x="400" y="400" font-size="13" text-anchor="middle" fill="#5b6b63">独立分支 · 与 HTTP/3 无关</text>
+<text x="530" y="388" font-size="24" text-anchor="middle" fill="#2e7d5b">→</text>
+<rect x="560" y="348" width="200" height="64" rx="12" fill="#ffffff" stroke="#17352c" stroke-width="2"/><text x="660" y="376" font-size="15" font-weight="600" text-anchor="middle" fill="#17352c">UDP 或 TCP</text><text x="660" y="400" font-size="13" text-anchor="middle" fill="#5b6b63">截断转 TCP 重试 · RFC 7766</text>
+<text x="760" y="436" font-size="12" text-anchor="end" fill="#5b6b63">ArchLab 原创示意图</text></svg>
