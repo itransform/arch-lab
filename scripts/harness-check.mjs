@@ -638,7 +638,12 @@ function checkComment(slot, entry, owner, parsed, ctx, fail) {
       entry.issueUrl !== `https://api.github.com/repos/${ctx.repo}/issues/${ctx.prNumber}`) {
     fail(FIELD6, 'comment-scope', `${label}归属不符：返回 id=${entry.id}、html_url=${entry.htmlUrl}、issue_url=${entry.issueUrl}；期望 id=${entry.expectedId} 且 html_url 与字段 6 permalink 整串相等、issue_url 指向本 PR`);
   }
-  const body = entry.body;
+  checkCommentBody(slot, entry.body, owner, parsed, ctx, fail);
+}
+
+// #150：本地 lint 与线上评论正文共用一套校验；线上归属/API 校验仍在 checkComment。
+function checkCommentBody(slot, body, owner, parsed, ctx, fail) {
+  const label = `${slot}回执评论`;
   if (typeof body !== 'string' || body.trim() === '') {
     fail(FIELD6, 'comment-empty', `${label}正文为空；期望固定结构回执（角色头行 + 必填行），在草稿 PR 上重新发表回执评论后回填 permalink`);
     return;
@@ -682,6 +687,31 @@ function checkComment(slot, entry, owner, parsed, ctx, fail) {
   }
   if (slot === '产品验收') checkProductComment(lines, label, fail);
   else checkTestComment(lines, label, parsed, fail);
+}
+
+// 单条本地回执预检，不虚构 API 归属信息，不证明执行真实性；完整线上门禁仍必需。
+export function lintReceipt({ text, role, task, headSha, riskLevel, implementer } = {}) {
+  const failures = [];
+  const fail = (field, code, message) => failures.push({ field, code, message });
+  if (!['测试一', '测试二', '产品验收'].includes(role)) {
+    fail(FIELD6, 'receipt-lint-context', '缺少或无效 --role（测试一/测试二/产品验收；纯文档独立审阅用测试一槽位）');
+  }
+  if (!/^[1-9]\d*$/.test(String(task ?? '')) || !Number.isSafeInteger(Number(task))) {
+    fail(FIELD6, 'receipt-lint-context', '缺少或无效 --task（正整数任务号）');
+  }
+  if (typeof headSha !== 'string' || !/^[0-9a-f]{40}$/.test(headSha)) {
+    fail(FIELD6, 'receipt-lint-context', '缺少或无效 --head（当前40位小写hex）');
+  }
+  if (!['高风险', '低风险', '纯文档'].includes(riskLevel)) {
+    fail(FIELD6, 'receipt-lint-context', '缺少或无效 --risk-level（高风险/低风险/纯文档）');
+  }
+  if (!IMPLEMENTERS.includes(implementer)) {
+    fail(FIELD6, 'receipt-lint-context', '缺少或无效 --owner（开发一/开发二/Muse/Codex）');
+  }
+  if (!failures.length) {
+    checkCommentBody(role, text, { task: Number(task) }, { level: riskLevel, implementer }, { headSha }, fail);
+  }
+  return { ok: failures.length === 0, failures };
 }
 
 function singleLine(lines, prefix, label, fail, { min = 6 } = {}) {
@@ -747,8 +777,12 @@ function checkTestComment(lines, label, parsed, fail) {
 function checkMethod(line, label, parsed, fail) {
   const cmd = line.match(/^方法:命令:(.+)\|结果:(.+)$/);
   if (cmd) {
-    if (!/(npm|pnpm|node|npx|tsc|vitest|git|curl)/i.test(cmd[1]) || !(/\d/.test(cmd[2]) || cmd[2].includes('通过'))) {
-      fail(FIELD6, 'comment-method', `${label}方法行命令式不合格，实际「${line}」；命令段须含命令词（npm/pnpm/node/npx/tsc/vitest/git/curl），结果段须含数字或「通过」`);
+    // Python 接受明确的脚本或 -c/-m 调用，而不是在描述里提到 python。
+    // 例如 python3 check.py；前面可有其它命令/分号；实际执行仍由独立验收者确认。
+    const pythonInvocation = /(?:^|[;；]|&&|\|\|)\s*(?:[^\s;；&|]+\/)?python(?:3(?:\.\d+)?)?(?:\.exe)?\s+(?:-(?:c|m)\s+\S+|[^\s;；&|]+\.py(?=$|[\s;；&|]))/;
+    const commandPresent = /(npm|pnpm|node|npx|tsc|vitest|git|curl)/i.test(cmd[1]) || pythonInvocation.test(cmd[1]);
+    if (!commandPresent || !(/\d/.test(cmd[2]) || cmd[2].includes('通过'))) {
+      fail(FIELD6, 'comment-method', `${label}方法行命令式不合格，实际「${line}」；命令段须含命令词（npm/pnpm/node/npx/tsc/vitest/git/curl）或明确 Python 调用（如 python3 check.py、python -m unittest），结果段须含数字或「通过」`);
     }
     return;
   }
