@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadContentPacks, seedContent } from '../src/content/seed.js';
 import { openDatabase, runMigrations } from '../src/db/database.js';
-import { listBankQuestions, reviewQuestion } from '../src/domain/bank.js';
+import { bankStats, listBankQuestions, reviewQuestion } from '../src/domain/bank.js';
 import {
   getSimulation,
   listPapers,
@@ -14,8 +14,12 @@ import {
 } from '../src/domain/exam.js';
 import {
   answerQuestion,
+  createManualCard,
+  dashboard,
+  dueCards,
   quizOverview,
   quizSession,
+  reviewCard,
   submitQuizBatch,
 } from '../src/domain/learning.js';
 
@@ -98,18 +102,19 @@ describe('#140 确证隔离11 内容包', () => {
     expect(packs.questions.questions.filter((q) => q.reviewStatus === 'pending')).toHaveLength(11);
   });
 
-  it('迁移登记：v35 改 merged、v36 登记 #140 reserved', () => {
+  it('迁移登记：v35 改 merged、v36 登记 #140（合并前 reserved、合并后可改 merged）', () => {
     const reg = JSON.parse(readFileSync('docs/migration-reservations.json', 'utf8'));
     expect(reg.reservations).toContainEqual(
       expect.objectContaining({ version: 35, task: 114, status: 'merged' }),
     );
-    expect(reg.reservations).toContainEqual({
-      version: 36,
+    const v36 = reg.reservations.find((r: any) => r.version === 36);
+    expect(v36).toMatchObject({
       owner: 'Muse',
       task: 140,
       baseMainSha: '69e18fac7d9e452d3093fe304d1d8953ed95f6a3',
-      status: 'reserved',
     });
+    // 本 PR 合并前须 reserved，合并后登记可更新 merged，断言不死锁单一状态。
+    expect(['reserved', 'merged']).toContain(v36.status);
   });
 });
 
@@ -124,6 +129,12 @@ describe('#140 确证隔离11 全新库与真实入口', () => {
     expect(count(db, "review_status='pending'")).toBe(11);
     expect(count(db, "review_status='disputed'")).toBe(45);
     expect(count(db, 'retired=1')).toBe(11);
+    // #139 互斥口径与 #140 并集：停用优先单计，byStatus 含停用不双计。
+    const stats = bankStats(db);
+    expect(stats.exclusive).toEqual({
+      playable: 824, pending: 11, disputed: 34, rejected: 0, retired: 11, total: 880,
+    });
+    expect(new Map(stats.byStatus.map((r) => [r.key, r.n])).get('disputed')).toBe(45);
     const ids = KEYS.map(
       (k) => (db.prepare('SELECT id FROM questions WHERE content_key=?').get(k) as any).id,
     );
@@ -286,6 +297,137 @@ describe('#140 确证隔离11 合成旧库升级', () => {
       answers: ids.map((questionId) => ({ questionId, selected: ['A'] })),
     });
     expect(batch.total).toBe(0);
+    db.close();
+  });
+});
+
+describe('#140 退役题记忆卡入口（Codex 退回 P0）', () => {
+  it('旧库答错生成到期卡→v36 后 due/overview/dashboard 排除、直达评分拒绝且快照保留，正常与 NULL 卡不受影响', () => {
+    const db = openDatabase(':memory:');
+    seedContent(db);
+    db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
+    // 还原 v36 前形态：本批一题仍 approved/未停用，旧库真实答错入队。
+    db.prepare(
+      `UPDATE questions SET review_status='approved', retired=0,
+         source_note=substr(source_note,1,instr(source_note,'；#140确证隔离')-1)
+       WHERE content_key='past-2025-autumn-35'`,
+    ).run();
+    const retiredQ = db
+      .prepare("SELECT id, stem FROM questions WHERE content_key='past-2025-autumn-35'")
+      .get() as any;
+    const wrong = answerQuestion(db, 1, { questionId: retiredQ.id, selected: ['A'] });
+    expect(wrong?.correct).toBe(false); // 原标答 C，答错触发 enqueueWrongQuestion
+    db.prepare('INSERT INTO bookmarks(user_id,question_id) VALUES(1,?)').run(retiredQ.id);
+    const retiredCard = db
+      .prepare('SELECT * FROM review_cards WHERE user_id=1 AND question_id=?')
+      .get(retiredQ.id) as any;
+    expect(retiredCard).toBeTruthy();
+    expect(retiredCard.source).toBe('wrong');
+    expect(retiredCard.back).toContain('答案：C'); // 缓存旧错误标答，正是须停出的内容
+
+    // 正常可练题卡（真实答错入队）+ 手工/精讲 NULL 卡，均到期。
+    const normalQ = db
+      .prepare(
+        `SELECT id, answer_json FROM questions
+         WHERE review_status='approved' AND retired=0 AND content_key NOT IN (${ph})
+         ORDER BY id LIMIT 1`,
+      )
+      .get(...KEYS) as any;
+    const normalAnswer = JSON.parse(normalQ.answer_json) as string[];
+    const wrongPick = ['A', 'B', 'C', 'D'].find((x) => !normalAnswer.includes(x))!;
+    expect(answerQuestion(db, 1, { questionId: normalQ.id, selected: [wrongPick] })?.correct)
+      .toBe(false);
+    const normalCard = db
+      .prepare('SELECT * FROM review_cards WHERE user_id=1 AND question_id=?')
+      .get(normalQ.id) as any;
+    const manualCard = createManualCard(db, 1, { front: '手工卡', back: '手工答案' });
+    const lessonCardId = Number(
+      db
+        .prepare(
+          `INSERT INTO review_cards(user_id,question_id,front,back,source)
+           VALUES(1,NULL,'精讲卡','精讲答案','lesson')`,
+        )
+        .run().lastInsertRowid,
+    );
+    // 旧退役题同口径：retired=2 / -1 的关联卡也须排除（非本批 11 题）。
+    const legacyIds: number[] = [];
+    for (const retiredVal of [2, -1]) {
+      const q = db
+        .prepare(
+          `SELECT id, stem FROM questions WHERE review_status='approved' AND retired=0
+             AND id NOT IN (?,?) ORDER BY id LIMIT 1`,
+        )
+        .get(retiredQ.id, normalQ.id) as any;
+      db.prepare('UPDATE questions SET retired=? WHERE id=?').run(retiredVal, q.id);
+      const cid = Number(
+        db
+          .prepare(
+            `INSERT INTO review_cards(user_id,question_id,front,back,source,card_key)
+             VALUES(1,?,'旧退役卡','旧答案','wrong',?)`,
+          )
+          .run(q.id, `q:${q.id}`).lastInsertRowid,
+      );
+      legacyIds.push(cid);
+      // 题库管理识别：retired 2/-1 不得误标可练，徽标含已停用。
+      const listed = listBankQuestions(db, { q: String(q.stem).slice(0, 12), limit: 200 })
+        .questions.find((r) => r.id === q.id);
+      expect(listed?.retired, `retired=${retiredVal}`).toBe(true);
+      expect(listed?.badgeText).toContain('已停用');
+    }
+    db.prepare(
+      "UPDATE review_cards SET next_review_at=datetime('now','-1 day') WHERE user_id=1",
+    ).run();
+    // 前置：v36 前退役卡确实在到期队列（复现成立）。
+    expect(dueCards(db, 1, 200).map((c) => c.id)).toContain(retiredCard.id);
+
+    db.prepare('DELETE FROM schema_migrations WHERE version=36').run();
+    expect(runMigrations(db)).toEqual([36]);
+    seedContent(db);
+    expect(
+      (db.prepare('SELECT retired FROM questions WHERE id=?').get(retiredQ.id) as any).retired,
+    ).toBe(1);
+
+    // 到期选择与对应计数统一排除关联已停用题；正常/NULL 卡继续可练。
+    const dueIds = dueCards(db, 1, 200).map((c) => c.id);
+    expect(dueIds).not.toContain(retiredCard.id);
+    for (const id of legacyIds) expect(dueIds).not.toContain(id);
+    expect(dueIds).toEqual(
+      expect.arrayContaining([normalCard.id, manualCard.id, lessonCardId]),
+    );
+    expect(quizOverview(db, 1).reviewPriority.dueCards).toBe(3);
+    const dash = dashboard(db, 1);
+    expect(dash.reviewDue).toBe(3);
+    expect(dash.todayFlow.find((t) => t.key === 'review')?.count).toBe(3);
+    expect(dash.dailyTasks.find((t) => t.key === 'review')?.target).toBe(3);
+
+    // 快照取 v36+seed 后、评分前：seed 会回填 kp_id，与评分写卡无关。
+    const snapshot = db.prepare('SELECT * FROM review_cards WHERE id=?').get(retiredCard.id);
+    const legacySnapshots = legacyIds.map((id) =>
+      db.prepare('SELECT * FROM review_cards WHERE id=?').get(id),
+    );
+    // 直达评分拒绝且不写卡（含幂等 clientId 路径），快照逐字保留。
+    expect(reviewCard(db, 1, retiredCard.id, 5)).toBeNull();
+    expect(reviewCard(db, 1, retiredCard.id, 5, 'issue140-retired-card')).toBeNull();
+    legacyIds.forEach((id, i) => {
+      expect(reviewCard(db, 1, id, 5)).toBeNull();
+      expect(db.prepare('SELECT * FROM review_cards WHERE id=?').get(id))
+        .toEqual(legacySnapshots[i]);
+    });
+    expect(db.prepare('SELECT * FROM review_cards WHERE id=?').get(retiredCard.id))
+      .toEqual(snapshot);
+    // 历史不删不改判：作答与收藏保留。
+    expect(
+      (db.prepare('SELECT COUNT(*) c FROM attempts WHERE user_id=1 AND question_id=?')
+        .get(retiredQ.id) as any).c,
+    ).toBe(1);
+    expect(
+      (db.prepare('SELECT COUNT(*) c FROM bookmarks WHERE user_id=1 AND question_id=?')
+        .get(retiredQ.id) as any).c,
+    ).toBe(1);
+    // 正常题卡与 NULL 手工卡仍可评分。
+    expect(reviewCard(db, 1, normalCard.id, 4)).not.toBeNull();
+    expect(reviewCard(db, 1, manualCard.id, 4)).not.toBeNull();
+    expect(reviewCard(db, 1, lessonCardId, 4)).not.toBeNull();
     db.close();
   });
 });

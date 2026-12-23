@@ -1,7 +1,7 @@
 // ArchLab — 系统架构设计师备考工作台
 // Copyright (c) 2026 lutao. All rights reserved.
 import type { Db } from '../db/database.js';
-import { knowledgePoints, STAGES } from './learning.js';
+import { knowledgePoints, reviewCardActiveSql, STAGES } from './learning.js';
 
 /**
  * M5 激励体系：经验/等级/连击、成就、每日与阶段挑战、知识版图、五维画像。
@@ -177,7 +177,9 @@ function buildChallenges(
   );
   const due = (db
     .prepare(
-      "SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')",
+      `SELECT COUNT(*) AS n FROM review_cards c
+       WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+         AND ${reviewCardActiveSql('c')}`,
     )
     .get(userId) as { n: number }).n;
   const daily: Challenge[] = [

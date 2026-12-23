@@ -9,6 +9,17 @@ import { nextReviewAt, scheduleSm2, SM2_INITIAL, type Sm2State } from './sm2.js'
  * 全部按 user_id 隔离。
  */
 
+/**
+ * 记忆卡可练一致性谓词（#140）：关联题目已停用（retired<>0，含 2/-1 等
+ * 非零值）的错题卡缓存着旧题干/标答，到期选择与对应计数统一排除、
+ * 直达评分拒绝；原卡与历史保留不删不改判。question_id 为 NULL 的
+ * 手工/精讲卡及关联正常题的卡不受影响。alias 为 review_cards 表别名。
+ */
+export function reviewCardActiveSql(alias: string): string {
+  return `(${alias}.question_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM questions q WHERE q.id = ${alias}.question_id AND q.retired <> 0))`;
+}
+
 export const STAGES = [
   { stage: 1, name: '基础底座' },
   { stage: 2, name: '架构核心' },
@@ -167,7 +178,8 @@ export function quizSession(
   if (mode === 'smart') {
     // 到期记忆卡对应知识点优先（到期回炉），其次未做、低掌握。
     order = `EXISTS (SELECT 1 FROM review_cards rc WHERE rc.user_id = @userId
-      AND rc.kp_id = q.kp_id AND rc.next_review_at <= datetime('now')) DESC,
+      AND rc.kp_id = q.kp_id AND rc.next_review_at <= datetime('now')
+      AND ${reviewCardActiveSql('rc')}) DESC,
     (SELECT COUNT(*) FROM attempts a WHERE a.user_id = @userId AND a.question_id = q.id) ASC,
     COALESCE((SELECT m.mastery FROM kp_mastery m WHERE m.user_id = @userId AND m.kp_id = q.kp_id), 0) ASC,
     RANDOM()`;
@@ -229,7 +241,9 @@ export function quizOverview(db: Db, userId: number) {
      ORDER BY mastery ASC, attempts DESC LIMIT 5`,
   ).all(userId);
   const due = db.prepare(
-    `SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')`,
+    `SELECT COUNT(*) AS n FROM review_cards c
+     WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+       AND ${reviewCardActiveSql('c')}`,
   ).get(userId) as { n: number };
   const wrong = db.prepare(
     `SELECT COUNT(DISTINCT a.question_id) AS n FROM attempts a JOIN questions q ON q.id = a.question_id
@@ -243,7 +257,7 @@ export function quizOverview(db: Db, userId: number) {
         WHERE q.kp_id = kp.id AND q.review_status = 'approved' AND q.retired = 0 AND a.user_id = ?) AS done,
        COALESCE((SELECT m.mastery FROM kp_mastery m WHERE m.kp_id = kp.id AND m.user_id = ?), 0) AS mastery,
        EXISTS (SELECT 1 FROM review_cards rc WHERE rc.user_id = ? AND rc.kp_id = kp.id
-         AND rc.next_review_at <= datetime('now')) AS retestDue
+         AND rc.next_review_at <= datetime('now') AND ${reviewCardActiveSql('rc')}) AS retestDue
      FROM knowledge_points kp JOIN knowledge_domains d ON d.id = kp.domain_id
      ORDER BY d.sort_order, kp.sort_order`,
   ).all(userId, userId, userId);
@@ -840,6 +854,7 @@ export function dueCards(db: Db, userId: number, limit = 50): ReviewCardView[] {
       `SELECT c.*, kp.slug AS kp_slug FROM review_cards c
        LEFT JOIN knowledge_points kp ON kp.id = c.kp_id
        WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+         AND ${reviewCardActiveSql('c')}
        ORDER BY c.next_review_at LIMIT ?`,
     )
     .all(userId, Math.max(1, Math.min(200, limit))) as Record<string, unknown>[];
@@ -906,13 +921,20 @@ export function reviewCard(
   grade: number,
   clientId?: string,
 ): { intervalDays: number; nextReviewAt: string } | null {
+  const card = db
+    .prepare('SELECT * FROM review_cards WHERE id = ? AND user_id = ?')
+    .get(cardId, userId) as CardRow | undefined;
+  // 关联题已停用：拒绝评分且不写卡（原卡/历史保留），幂等回放也不放行。
+  if (card && card.question_id !== null) {
+    const q = db
+      .prepare('SELECT retired FROM questions WHERE id = ?')
+      .get(card.question_id) as { retired: number } | undefined;
+    if (q && Number(q.retired ?? 0) !== 0) return null;
+  }
   const replay = idempotentResult<{ intervalDays: number; nextReviewAt: string }>(
     db, userId, 'card-review', clientId,
   );
   if (replay) return replay;
-  const card = db
-    .prepare('SELECT * FROM review_cards WHERE id = ? AND user_id = ?')
-    .get(cardId, userId) as CardRow | undefined;
   if (!card) return null;
   const result = db.transaction(() => {
     const next = applySm2ToCard(db, card, grade);
@@ -946,7 +968,9 @@ export function dashboard(db: Db, userId: number) {
     .get(userId) as Record<string, number>;
   const due = db
     .prepare(
-      "SELECT COUNT(*) AS n FROM review_cards WHERE user_id = ? AND next_review_at <= datetime('now')",
+      `SELECT COUNT(*) AS n FROM review_cards c
+       WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+         AND ${reviewCardActiveSql('c')}`,
     )
     .get(userId) as { n: number };
   const approved = db

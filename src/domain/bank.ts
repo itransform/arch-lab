@@ -421,6 +421,7 @@ export interface BankQuestion {
   domainSlug: string | null;
   provenance: string;
   reviewStatus: string;
+  /** 停用标记（retired<>0）：与 reviewStatus 独立，展示与互斥统计时优先于审核状态。 */
   retired: boolean;
   examYear: number | null;
   examSession: string | null;
@@ -442,6 +443,7 @@ const PROVENANCE_LABELS: Record<string, string> = {
 function toBankQuestion(row: Record<string, unknown>): BankQuestion {
   const provenance = String(row.provenance);
   const reviewStatus = String(row.review_status);
+  const retired = Number(row.retired ?? 0) !== 0;
   const examYear = (row.exam_year as number | null) ?? null;
   const examSession = (row.exam_session as string | null) ?? null;
   const parts = [PROVENANCE_LABELS[provenance] ?? provenance];
@@ -451,7 +453,8 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
   if (row.kp_abbr) parts.push(String(row.kp_abbr));
   const unverified = reviewStatus !== 'approved';
   if (unverified) parts.push('未验证');
-  if (row.retired) parts.push('已停用');
+  // #140 停用识别与 #139 互斥统计并集：retired<>0（含 2/-1）徽标明示已停用。
+  if (retired) parts.push('已停用');
   return {
     id: Number(row.id),
     subject: String(row.subject),
@@ -465,7 +468,7 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
     domainSlug: (row.domain_slug as string | null) ?? null,
     provenance,
     reviewStatus,
-    retired: row.retired === 1,
+    retired,
     examYear,
     examSession,
     badgeText: parts.join('·'),
@@ -542,15 +545,24 @@ export function listBankQuestions(
   return { questions: rows.map(toBankQuestion), total };
 }
 
+/**
+ * 题库统计（#139）。
+ * - exclusive 为互斥口径：停用（retired<>0）优先单独计，其余按 review_status 分
+ *   可练（approved 且未停用）/待审/存疑/已驳回，五类之和恒等于 total（含停用）。
+ *   「可练」只表示已放行进组卷，不等于新标准最终核验。
+ * - byStatus/byProvenance/byDomain 为既有全状态口径（含停用记录），保留兼容旧消费者；
+ *   byStatus 按 review_status 分组，停用题仍计入其审核状态，不可与 exclusive 混加。
+ * - openFlags 为未处理存疑标记数，单列展示，不参与题目总数分母。
+ */
 export function bankStats(db: Db) {
   const byStatus = db
     .prepare(
       'SELECT review_status AS key, COUNT(*) AS n FROM questions GROUP BY review_status',
     )
-    .all();
+    .all() as { key: string; n: number }[];
   const byProvenance = db
     .prepare('SELECT provenance AS key, COUNT(*) AS n FROM questions GROUP BY provenance')
-    .all();
+    .all() as { key: string; n: number }[];
   const byDomain = db
     .prepare(
       `SELECT COALESCE(d.slug, 'unassigned') AS key, COALESCE(d.name, '未归类') AS name,
@@ -560,11 +572,38 @@ export function bankStats(db: Db) {
        LEFT JOIN knowledge_domains d ON d.id = kp.domain_id
        GROUP BY key ORDER BY n DESC`,
     )
-    .all();
+    .all() as { key: string; name: string; n: number }[];
+  const row = db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN retired = 0 AND review_status = 'approved' THEN 1 ELSE 0 END), 0) AS playable,
+         COALESCE(SUM(CASE WHEN retired = 0 AND review_status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+         COALESCE(SUM(CASE WHEN retired = 0 AND review_status = 'disputed' THEN 1 ELSE 0 END), 0) AS disputed,
+         COALESCE(SUM(CASE WHEN retired = 0 AND review_status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected,
+         COALESCE(SUM(CASE WHEN retired <> 0 THEN 1 ELSE 0 END), 0) AS retired,
+         COUNT(*) AS total
+       FROM questions`,
+    )
+    .get() as {
+    playable: number;
+    pending: number;
+    disputed: number;
+    rejected: number;
+    retired: number;
+    total: number;
+  };
+  const exclusive = {
+    playable: Number(row.playable),
+    pending: Number(row.pending),
+    disputed: Number(row.disputed),
+    rejected: Number(row.rejected),
+    retired: Number(row.retired),
+    total: Number(row.total),
+  };
   const openFlags = (
     db.prepare("SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").get() as { n: number }
   ).n;
-  return { byStatus, byProvenance, byDomain, openFlags };
+  return { byStatus, byProvenance, byDomain, openFlags, exclusive };
 }
 
 /** 管理员手动录入（含 AI 生成模拟）：manual 直接 approved，ai 默认 pending。 */
