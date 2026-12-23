@@ -30,6 +30,112 @@ function summarise(rows) {
     longestRatio:ratio(longest.length,valid), shortestRatio:ratio(shortest.length,valid), runs };
 }
 
+
+// The similarity report is an advisory queue, separate from existing quality
+// counters. Preserve mathematical punctuation, negation, digits and blank IDs.
+// Full-width ASCII folds by code point instead of NFKC (which folds e.g. ² to 2).
+const foldWidth = s => clean(s).replace(/[\uFF01-\uFF5E]/gu, c =>
+  String.fromCodePoint(c.codePointAt(0) - 0xFEE0));
+function normalized(s) {
+  return foldWidth(s).replace(/\s+/gu, '').replace(/[。?]+$/gu, '')
+    .replace(/[，、；：]/gu, c => ({'，':',','、':',','；':';','：':':'})[c])
+    .replace(/[,;:]/gu, (c, i, all) => /\p{Script=Han}/u.test(all[i-1] || '') &&
+      /\p{Script=Han}/u.test(all[i+1] || '') ? '' : c);
+}
+const numeral = s => ({'一':'1','二':'2','三':'3','四':'4','五':'5','六':'6','七':'7','八':'8','九':'9','十':'10'})[s] ||
+  String(s).replace(/^0+(?=\d)/, '');
+function splitTarget(stem) {
+  const s = foldWidth(stem);
+  // Recognize only explicit suffix markers; a numbered blank inside material
+  // is not by itself the selected blank.
+  const end = s.match(/\s*[\[(【]?(?:本题\s*(?:按|作答)?\s*)?(?:第\s*[\[(]?\s*([0-9一二三四五六七八九十]+)\s*[\])]?\s*空|问题\s*([0-9一二三四五六七八九十]+))(?:\s*作答)?\s*[\])】]?\s*[:：。]?\s*$/u);
+  const material=end ? s.slice(0,end.index) : s;
+  return {stem:normalized(material),material,
+    target: end ? (end[2] ? 'question:' : 'blank:')+numeral(end[1] || end[2]) : null};
+}
+const tokenSet = s => {
+  const chars = [...s], tokens = new Set();
+  for (let i=1;i<chars.length;i++) tokens.add(chars[i-1]+chars[i]);
+  return tokens;
+};
+const commonCount = (a,b) => {
+  let n=0;
+  if (a.size>b.size) [a,b]=[b,a];
+  for (const t of a) if (b.has(t)) n++;
+  return n;
+};
+// If a digit, math operator or negation differs, do not infer a conflict.
+// Keep it as an explicit constraint-review candidate, never silently dedup.
+const constraints = s => (s.match(/\d+(?:\.\d+)?|[+\-*/=<>≤≥≠%‰^²³×÷±√]|\b(?:not|never|except|incorrect|false)\b|不|非|无|未|除外|错误|禁止|正确|最少|最多|至少|至多/giu) || [])
+  .map(t=>t.toLowerCase()).join('|');
+const blankCount = s => (s.match(/\((?:\d+)?\)|_{2,}/gu) || []).length;
+const byText = (a,b) => a<b?-1:a>b?1:0;
+const SIMILAR_LIMIT = 100;
+export function similarityReview(input=[]) {
+  const rows = [];
+  for (const q of Array.isArray(input) ? input : []) {
+    if (!q || !live(q) || !clean(q.contentKey) || !clean(q.stem) ||
+        !Array.isArray(q.options) || q.options.length!==4 ||
+        !Array.isArray(q.answer) || q.answer.length!==1 || !/^[A-D]$/.test(q.answer[0])) continue;
+    if (q.options.some(o=>typeof o!=='string' || !clean(o))) continue;
+    const options=q.options.map(normalized), set=new Set(options);
+    if (set.size!==4 || options.some(o=>!o)) continue;
+    const {stem,material,target}=splitTarget(q.stem);
+    if (!stem) continue;
+    rows.push({id:clean(q.contentKey),stem,target,tokens:tokenSet(stem),set,
+      exam:q.provenance==='past_exam' && q.examYear && q.examSession ? String(q.examYear)+'/'+String(q.examSession) : null,
+      correct:options[letters.indexOf(q.answer[0])],
+      materialConstraints:constraints(material),blanks:blankCount(stem)});
+  }
+  rows.sort((a,b)=>byText(a.id,b.id));
+  const candidates=[];
+  const counts={ANSWER_CONFLICT:0,SAME_ANSWER:0,OPTIONS_CHANGED:0,SHARED_MATERIAL:0,CONSTRAINTS_CHANGED:0,TARGET_UNCLEAR:0};
+  const descriptions={
+    ANSWER_CONFLICT:'题干近似且相同选项集合中的标答文本不同',
+    SAME_ANSWER:'规范化题干相同或近似，标答文本一致',
+    OPTIONS_CHANGED:'近似题干、选项集合及标答文本发生变化',
+    SHARED_MATERIAL:'共用材料但明确作答空位不同',
+    CONSTRAINTS_CHANGED:'数字、计算符号或否定等条件有变化',
+    TARGET_UNCLEAR:'作答空位不明确，不能直接比较标答'
+  };
+  for (let i=0;i<rows.length;i++) for (let j=i+1;j<rows.length;j++) {
+    const a=rows[i], b=rows[j];
+    if (a.id===b.id) continue;
+    const exact=a.stem===b.stem;
+    const total=a.tokens.size+b.tokens.size;
+    // Dice on unique character bigrams; exact normalized stems also work
+    // when there are too few bigrams. For near matches require both material
+    // similarity and evidence from option sets; no whole-bank semantic guessing.
+    if (!exact && (a.tokens.size<6 || b.tokens.size<6 || 2*Math.min(a.tokens.size,b.tokens.size)<0.8*total)) continue;
+    const similarity=exact?1:2*commonCount(a.tokens,b.tokens)/total;
+    const overlap=commonCount(a.set,b.set), sameOptions=overlap===4;
+    // Same-session neighboring items often share prose without a target marker.
+    // Near matches of that kind are not cross-year/cross-package alerts.
+    if (!exact && a.exam && a.exam===b.exam && !a.target && !b.target) continue;
+    if (exact && [...a.stem].length<12 && overlap<2) continue;
+    if (!exact && !(sameOptions && similarity>=0.8 || overlap>=2 && similarity>=0.92)) continue;
+    let reason;
+    if (a.target && b.target && a.target!==b.target) reason='SHARED_MATERIAL';
+    else if (a.target!==b.target || (!a.target && Math.max(a.blanks,b.blanks)>1)) reason='TARGET_UNCLEAR';
+    else if (a.materialConstraints!==b.materialConstraints) reason='CONSTRAINTS_CHANGED';
+    else if (a.correct===b.correct) reason='SAME_ANSWER';
+    else if (sameOptions) reason='ANSWER_CONFLICT';
+    else reason='OPTIONS_CHANGED';
+    counts[reason]++;
+    candidates.push({ids:[a.id,b.id],reason,similarity:Math.round(similarity*10000)/10000,
+      description:descriptions[reason],
+      suggestion:reason==='SHARED_MATERIAL'?'保留不同作答空位；分别复核原材料及标答':
+        '逐题查原卷、作答空位及权威依据；不据相似度自动改标答或删题'});
+  }
+  const priority = ['ANSWER_CONFLICT','OPTIONS_CHANGED','TARGET_UNCLEAR','CONSTRAINTS_CHANGED','SAME_ANSWER','SHARED_MATERIAL'];
+  candidates.sort((a,b)=>priority.indexOf(a.reason)-priority.indexOf(b.reason) ||
+    b.similarity-a.similarity || byText(a.ids[0],b.ids[0]) || byText(a.ids[1],b.ids[1]));
+  return {scope:'仅可练单选题；相似度为字符二元组Dice，非语义或正确性结论',
+    threshold:'规范化题干相同；或二元组Dice≥0.80且四项相同；或Dice≥0.92且至少两项相同；同场无空位标记的近似材料不报；最多展示100对',
+    scanned:rows.length,total:candidates.length,shown:Math.min(candidates.length,SIMILAR_LIMIT),
+    omitted:Math.max(0,candidates.length-SIMILAR_LIMIT),counts,candidates:candidates.slice(0,SIMILAR_LIMIT)};
+}
+
 // Mirrors the PC exam's domain allocation. No per-point quotas are assumed.
 export function domainSupply(rows, points, domains) {
   const weights = {architecture:22,databases:10,'computer-systems':9,'software-engineering':9,
@@ -152,7 +258,8 @@ export function report(input = [], points = null, batch = null, domains = []) {
   issues.sort((a,b)=>rank.indexOf(a.severity)-rank.indexOf(b.severity));
   return { total:total.total, eligible:total.eligible, dist:total.dist, longestRatio:total.longestRatio,
     shortestRatio:total.shortestRatio, ...statuses, retired:rows.filter(q=>q.retired).length,
-    unclassified:rows.filter(q=>!q.kpSlug).length, points:known.size, emptyPoints, counts, groups, supply, pointIssues, issues };
+    unclassified:rows.filter(q=>!q.kpSlug).length, points:known.size, emptyPoints, counts, groups, supply, pointIssues, issues,
+    similarity:similarityReview(input) };
 }
 
 export function markdown(r) {
@@ -169,6 +276,15 @@ export function markdown(r) {
   lines.push('','## 复核清单','','同一题可触发多项规则，按级别和范围列出。','');
   for (const i of r.issues) lines.push('- **'+i.severity+' · '+i.rule+' · '+i.scope+'**　'+i.description+
     '。'+i.suggestion+'。 '+i.ids.join('、'));
+  if (r.similarity) {
+    const s=r.similarity;
+    lines.push('','## 可练题近重复与标答冲突复核（候选）','',
+      s.scope+'。'+s.threshold+'。不改变题库审核和历史，也不因重复而删除历年原题。',
+      '扫描 '+s.scanned+' 道；候选 '+s.total+' 对，展示 '+s.shown+' 对，省略 '+s.omitted+' 对。','',
+      '| 题号 | 原因 | 相似度 | 复核建议 |','|---|---|---:|---|');
+    for (const c of s.candidates) lines.push('| '+[c.ids.join(' / '),c.description,
+      percent(c.similarity),c.suggestion].join(' | ')+' |');
+  }
   return lines.join('\n')+'\n';
 }
 
