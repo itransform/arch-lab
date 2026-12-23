@@ -11,7 +11,8 @@ import type { Db } from '../db/database.js';
  * 该文件 attribution 字段、content/MANIFEST.md 与 THIRD_PARTY_NOTICES.md；
  * 真题包不属于 lutao 原创）。
  * 导入幂等：按 slug / content_key upsert，重复启动不产生重复数据；
- * 题目 upsert 不更新 review_status / provenance / exam_year / source_note，
+ * 题目 upsert 不更新 review_status / provenance / exam_year / source_note / retired
+ * （retired 仅新库插入时按内容包标记落 1，存量行由迁移停用），
  * 因此用户在审核区对题目的状态变更（存疑、放行等）不会被 seed 回滚，
  * 答题记录、记忆卡等个人数据完全不受影响。
  */
@@ -65,6 +66,8 @@ export interface QuestionPack {
     examYear: number | null;
     examSession: string | null;
     imageRef: string | null;
+    /** 确证隔离停用标记（可选）：新库插入即 retired=1，审核 approve 不复活。 */
+    retired?: boolean;
   }[];
 }
 
@@ -241,8 +244,8 @@ export function seedContent(
     const upsertQuestion = db.prepare(
       `INSERT INTO questions
          (content_key, subject, qtype, stem, options_json, answer_json, explanation,
-          kp_id, provenance, review_status, exam_year, exam_session, image_ref, source_note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          kp_id, provenance, review_status, exam_year, exam_session, image_ref, source_note, retired)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(content_key) WHERE content_key IS NOT NULL DO UPDATE SET
          stem = excluded.stem, options_json = excluded.options_json,
          answer_json = excluded.answer_json, explanation = excluded.explanation,
@@ -271,6 +274,7 @@ export function seedContent(
         q.examSession,
         q.imageRef,
         q.sourceNote,
+        q.retired ? 1 : 0,
       );
     }
 

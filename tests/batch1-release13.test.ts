@@ -49,7 +49,7 @@ describe('批1首批13道放行 v20迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(835);
+    ).toBe(824);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
     ).toBe(11);

@@ -25,15 +25,15 @@ describe('剩余2道放行 内容包', () => {
 });
 
 describe('剩余2道放行 v30迁移与真实入口', () => {
-  it('全新库：计数 880=835+11+34，2 道进考点/四模式/模考组卷可提交，重复 seed 幂等', () => {
+  it('全新库：计数 880=824+11+45，2 道进考点/四模式/模考组卷可提交，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
     db.prepare(`INSERT INTO users(username,password_hash) VALUES('u','x')`).run();
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(824);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(45);
     const idOf = (key: string) =>
       (db.prepare(`SELECT id FROM questions WHERE content_key=?`).get(key) as any).id as number;
     const kpOf: Record<string, string> = {
@@ -100,11 +100,11 @@ describe('剩余2道放行 v30迁移与真实入口', () => {
       const row = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).get(key) as any;
       expect(row, key).toEqual({ review_status: 'approved', retired: 0 });
     }
-    // 升级库计数（旧 2 行保留）：882 = 835 + 11 + 36
+    // 升级库计数（旧 2 行保留）：882 = 824 + 11 + 47
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(882);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(824);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(36);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(47);
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(2);
     expect((db.prepare(`SELECT COUNT(*) c FROM review_cards WHERE user_id=1 AND next_review_at LIKE '2030%'`).get() as any).c).toBe(2);

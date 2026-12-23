@@ -16,6 +16,7 @@ interface BankQuestion {
   kpSlug: string | null;
   provenance: string;
   reviewStatus: string;
+  retired?: boolean;
   examYear: number | null;
   examSession: string | null;
   badgeText: string;

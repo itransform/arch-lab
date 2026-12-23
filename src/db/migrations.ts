@@ -779,4 +779,16 @@ WHERE manually_edited = 0 AND review_status = 'approved' AND content_key IN ('pa
     // 新 key 三道由内容包以 pending 入库，不在本迁移放行。
     sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('variant-318-3','variant-102-3','variant-102-1'); UPDATE questions SET retired = 1 WHERE content_key IN ('variant-318-3','variant-102-3','variant-102-1');`,
   },
+  {
+    version: 36,
+    name: 'retire-issue140-confirmed11-past-exam',
+    // #140 首批确证隔离 11 道争议真题（Codex 门禁 7981980722 批准实施；
+    // 2025秋66 待证不并入）。非人工编辑的 approved/pending 转 disputed，
+    // retired 一律置 1 退出组卷/专题/真题卷/模拟抽取与单题/批量提交；
+    // source_note 追加隔离原因供题库管理识别（已含标记则不重复追加，
+    // 题干/选项/原标答/解析不改）。历史作答/收藏/记忆卡/已交卷快照
+    // 保留不删不改判；人工编辑行 review_status 不覆盖但 retired 仍停用。
+    // 内容包同步改标 disputed，新库与升级库可练口径一致（835→824）。
+    sql: `UPDATE questions SET review_status = 'disputed' WHERE manually_edited = 0 AND review_status IN ('approved', 'pending') AND content_key IN ('past-2025-autumn-35','past-2025-autumn-43','past-2025-spring-16','past-2025-spring-30','past-2025-spring-42','past-2025-spring-58','past-2025-spring-60','past-2025-spring-75','past-2024-spring-5','past-2024-spring-64','past-2025-spring-72'); UPDATE questions SET retired = 1 WHERE content_key IN ('past-2025-autumn-35','past-2025-autumn-43','past-2025-spring-16','past-2025-spring-30','past-2025-spring-42','past-2025-spring-58','past-2025-spring-60','past-2025-spring-75','past-2024-spring-5','past-2024-spring-64','past-2025-spring-72'); UPDATE questions SET source_note = COALESCE(source_note, '') || CASE content_key WHEN 'past-2025-autumn-35' THEN '；#140确证隔离（明确错答（层次组装误标顺序组装））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-autumn-43' THEN '；#140确证隔离（无唯一阈值（未给型号/精度/时间））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-16' THEN '；#140确证隔离（双解（VxWorks与WinCE均为实时））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-30' THEN '；#140确证隔离（符号双解（字形与名称冲突））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-42' THEN '；#140确证隔离（双解且选项污染（EDF与LLF均可满足））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-58' THEN '；#140确证隔离（双解（两项均非可测试性指标））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-60' THEN '；#140确证隔离（译名双解（鉴别/认证））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-75' THEN '；#140确证隔离（层级双解（安全性/机密性））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2024-spring-5' THEN '；#140确证隔离（题干残缺（无问句无空位））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2024-spring-64' THEN '；#140确证隔离（双空单选（未标注作答空））：停出组卷与提交，旧key与历史保留，原标答不改' WHEN 'past-2025-spring-72' THEN '；#140确证隔离（选项污染（D混入编辑解析））：停出组卷与提交，旧key与历史保留，原标答不改' ELSE '' END WHERE content_key IN ('past-2025-autumn-35','past-2025-autumn-43','past-2025-spring-16','past-2025-spring-30','past-2025-spring-42','past-2025-spring-58','past-2025-spring-60','past-2025-spring-75','past-2024-spring-5','past-2024-spring-64','past-2025-spring-72') AND COALESCE(source_note, '') NOT LIKE '%#140确证隔离%';`,
+  },
 ];

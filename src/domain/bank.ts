@@ -421,6 +421,7 @@ export interface BankQuestion {
   domainSlug: string | null;
   provenance: string;
   reviewStatus: string;
+  retired: boolean;
   examYear: number | null;
   examSession: string | null;
   badgeText: string;
@@ -450,6 +451,7 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
   if (row.kp_abbr) parts.push(String(row.kp_abbr));
   const unverified = reviewStatus !== 'approved';
   if (unverified) parts.push('未验证');
+  if (row.retired) parts.push('已停用');
   return {
     id: Number(row.id),
     subject: String(row.subject),
@@ -463,6 +465,7 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
     domainSlug: (row.domain_slug as string | null) ?? null,
     provenance,
     reviewStatus,
+    retired: row.retired === 1,
     examYear,
     examSession,
     badgeText: parts.join('·'),
