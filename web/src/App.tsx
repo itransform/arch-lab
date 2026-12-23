@@ -10,6 +10,7 @@ import { useConfirm } from './ConfirmDialog.js';
 import { Select } from './Select.js';
 import { AnswerCard, type AnswerCardItem } from './AnswerCard.js';
 import { KnowledgeLibrary, Highlight } from './KnowledgeLibrary.js';
+import { ContrastTraining } from './ContrastTraining.js';
 import { defaultLibraryFilters, splitPitfalls, type LibraryEntry } from './knowledge-library-model.js';
 import {
   canRecordPlanEvidence, decideEntry, dueDoneCount, dueStepNote, elapsedMinutes, initialStepStates, localDay,
@@ -1448,10 +1449,10 @@ function QuizView({ initialKp, initialMode, focus, username, planBudget: planBud
 }
 
 function KnowledgeView({ username, onVariant }: { username: string; onVariant: (kpSlug: string) => void }) {
-  type KnowledgeTab = 'library' | 'map' | 'path' | 'outline';
+  type KnowledgeTab = 'library' | 'map' | 'path' | 'outline' | 'contrast';
   const tabFromHash = (): KnowledgeTab => {
     const value = hashQuery().get('view');
-    return value === 'map' || value === 'path' || value === 'outline' ? value : 'library';
+    return value === 'map' || value === 'path' || value === 'outline' || value === 'contrast' ? value : 'library';
   };
   const slugFromHash = () => {
     const value = window.location.hash.match(/^#\/lessons\/([^?]+)(?:\?.*)?$/)?.[1];
@@ -1553,12 +1554,14 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
   return (
     <section>
       <div className="toolbar">
-        <div className="segmented" role="tablist" aria-label="知识精讲视图">
-          <button className={tab === 'library' ? 'active' : ''} onClick={() => setTab('library')}>知识库</button>
-          <button className={tab === 'path' ? 'active' : ''} onClick={() => { setTab('path'); setLesson(null); }}>学习路径</button>
-          <button className={tab === 'map' ? 'active' : ''} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
-          <button className={tab === 'outline' ? 'active' : ''} onClick={() => { setTab('outline'); setLesson(null); }}>大纲视图</button>
+        <div className="segmented ct-tabs" role="group" aria-label="知识精讲视图">
+          <button className={tab === 'library' ? 'active' : ''} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>知识库</button>
+          <button className={tab === 'contrast' ? 'active' : ''} aria-pressed={tab === 'contrast'} onClick={() => setTab('contrast')}>易混辨析</button>
+          <button className={tab === 'path' ? 'active' : ''} aria-pressed={tab === 'path'} onClick={() => { setTab('path'); setLesson(null); }}>学习路径</button>
+          <button className={tab === 'map' ? 'active' : ''} aria-pressed={tab === 'map'} onClick={() => { setTab('map'); setLesson(null); }}>覆盖地图</button>
+          <button className={tab === 'outline' ? 'active' : ''} aria-pressed={tab === 'outline'} onClick={() => { setTab('outline'); setLesson(null); }}>大纲视图</button>
         </div>
+        {tab !== 'contrast' && <>
         <Select value={tab === 'library' ? libraryFilters.frequency : freqFilter} ariaLabel="按频率筛选" onChange={value=>{setFreqFilter(value);setLibraryFilters(prev=>({...prev,frequency:value}));}}
           options={[
             { value: 'all', label: '全部频率' }, { value: 'high', label: '高频' },
@@ -1569,6 +1572,7 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
         {recommended.length > 0 && (
           <span className="muted">推荐下一步：{recommended.map((p) => p.abbreviation || p.name).join(' → ')}</span>
         )}
+        </>}
       </div>
       {detailSlug ? (
         lesson?.slug === detailSlug ? <article className="panel lesson layout-reading kl-reading">
@@ -1607,6 +1611,8 @@ function KnowledgeView({ username, onVariant }: { username: string; onVariant: (
         <KnowledgeLibrary points={points} index={libraryIndex} filters={libraryFilters}
           setFilters={setLibraryFilters} openLesson={openLesson} status={mapStatus==='error'||libraryStatus==='error'?'error':mapStatus==='ready'&&libraryStatus==='ready'?'ready':'loading'}
           retry={()=>{setMapStatus('loading');setLibraryStatus('loading');setMapRetry(n=>n+1);setIndexRetry(n=>n+1);}} />
+      ) : tab === 'contrast' ? (
+        <ContrastTraining openLesson={openLesson} onVariant={onVariant} />
       ) : tab === 'path' ? (
         stages.map((s) => (
           <div key={s.stage} className="stage-block">

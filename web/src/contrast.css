@@ -1,0 +1,33 @@
+.ct-root{display:grid;gap:12px;min-width:0}
+.ct-root .panel{margin:0}
+.ct-intro h2,.ct-drill h2{margin:0}
+.ct-intro p{margin:8px 0 0}
+.ct-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+button.ct-card{display:grid;align-content:start;gap:10px;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.ct-drill{display:grid;justify-items:start;gap:14px;min-width:0}
+.ct-drill>*{max-width:100%}
+.ct-drill p{margin:0}
+.ct-fieldset{border:0;padding:0;margin:0;min-width:0;width:100%;display:grid;gap:8px}
+.ct-fieldset legend{font-weight:600;padding:0 0 12px;line-height:1.65;overflow-wrap:anywhere}
+.ct-option{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:10px;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.ct-option:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ct-option input{flex:0 0 auto;margin-top:4px;accent-color:var(--accent)}
+.ct-option span{min-width:0}
+.ct-fieldset:disabled .ct-option{cursor:default}
+.ct-drill .toolbar,.ct-links>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ct-score{font-weight:700}
+.ct-feedback{border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:14px;width:100%;min-width:0}
+.ct-feedback ul,.ct-sources{padding-left:1.25rem;display:grid;gap:8px;line-height:1.6}
+.ct-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border-strong);border-radius:var(--radius-sm)}
+.ct-table{width:100%;min-width:680px;border-collapse:collapse;text-align:left;font-size:.9rem}
+.ct-table th,.ct-table td{padding:10px;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.5}
+.ct-table thead th{background:var(--surface-2)}
+.ct-table tbody th{white-space:nowrap}
+.ct-table tr:last-child td,.ct-table tr:last-child th{border-bottom:0}
+.ct-sources a{color:var(--accent);overflow-wrap:anywhere;text-decoration:underline}
+.ct-links{display:grid;gap:10px}
+.ct-root :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ct-tabs{flex-wrap:wrap;max-width:100%;border-radius:var(--radius-sm)}
+.ct-tabs button{white-space:normal}
+@media(max-width:1050px){.ct-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ct-grid{grid-template-columns:minmax(0,1fr)}.ct-drill{gap:10px}.ct-drill .toolbar button,.ct-links button{white-space:normal}.ct-tabs button{padding:6px 10px}}
