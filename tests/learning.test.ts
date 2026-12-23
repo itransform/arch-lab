@@ -71,7 +71,7 @@ describe('内容包种子导入', () => {
       prerequisites: 59,
       questions: 880, // 354 变式（343 approved+8 pending）+ 526 真题
       pastExamQuestions: 526,
-      cases: 6,
+      cases: 8, // #141: 原6案+2进阶案
     });
     const second = seedContent(db);
     expect(second).toEqual(first);
