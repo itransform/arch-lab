@@ -14,10 +14,10 @@ const NEW_TOPICS: Record<string, string> = {
 };
 
 describe('#154 论文第二批三主题 rubric', () => {
-  it('6 ready + 6 pending，topics 12 原字符串同序，新三主题 kp 主关联正确', () => {
+  it('9 ready + 3 pending（#162 后），topics 12 原字符串同序，新三主题 kp 主关联正确', () => {
     expect(ESSAY_TOPIC_RUBRICS.map((r) => r.topic)).toEqual([...ESSAY_TOPICS]);
-    expect(ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'ready')).toHaveLength(6);
-    expect(ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'pending')).toHaveLength(6);
+    expect(ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'ready')).toHaveLength(9);
+    expect(ESSAY_TOPIC_RUBRICS.filter((r) => r.status === 'pending')).toHaveLength(3);
     for (const [topic, kp] of Object.entries(NEW_TOPICS)) {
       const r = essayRubricForTopic(topic)!;
       expect(r.status).toBe('ready');
