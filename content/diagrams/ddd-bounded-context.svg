@@ -17,5 +17,5 @@
 <text x="400.0" y="197.0" font-size="13" text-anchor="middle" fill="#5b6b63">映射/事件</text>
 <rect x="60" y="320" width="680" height="56" rx="12" fill="#fffdf7" stroke="#1f5c4d" stroke-width="2"/>
 <text x="400.0" y="344.0" font-size="18" font-weight="600" text-anchor="middle" fill="#17352c">统一语言只在上下文内成立</text>
-<text x="400.0" y="368.0" font-size="13" text-anchor="middle" fill="#5b6b63">跨聚合最终一致 · 聚合是事务边界</text>
+<text x="400.0" y="368.0" font-size="13" text-anchor="middle" fill="#5b6b63">跨聚合一致性按边界取舍 · 聚合是事务不变量边界</text>
 </svg>
