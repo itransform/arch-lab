@@ -23,8 +23,8 @@ button.kl-card { display:flex; flex-direction:column; align-items:stretch; gap:9
 .kl-status { white-space:nowrap; font-size:11px; padding:2px 6px; border-radius:6px; background:var(--surface-2); color:var(--muted); }
 .kl-studied { background:var(--accent-soft); color:var(--accent-hover); }
 .kl-summary { font-size:.85rem; line-height:1.6; color:var(--ink-2); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-.kl-hit { display:grid; gap:3px; color:var(--ink-2); background:var(--surface-2); border-radius:6px; padding:7px; font-size:.82rem; line-height:1.5; }
-.kl-hit b { color:var(--accent); font-size:.72rem; }
+.kl-hit { display:block; color:var(--ink-2); background:var(--surface-2); border-radius:6px; padding:7px; font-size:.82rem; line-height:1.5; }
+.kl-hit b { display:block; margin-bottom:3px; color:var(--accent); font-size:.72rem; }
 .knowledge-library mark,.kl-reading mark { color:var(--ink); background:var(--warn-soft); border-bottom:1px solid var(--warn-border); padding:0 1px; }
 .kl-chapters { display:flex; flex-wrap:wrap; gap:5px; margin-top:auto; }
 .kl-chapters span { color:var(--accent-hover); background:var(--accent-soft); padding:2px 6px; font-size:11px; border-radius:4px; }
