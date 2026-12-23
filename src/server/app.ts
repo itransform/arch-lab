@@ -22,6 +22,7 @@ import {
   type User,
 } from '../domain/users.js';
 import { seedContent } from '../content/seed.js';
+import { reviewCardActiveSql } from '../domain/learning.js';
 import type { AppConfig } from './config.js';
 import { registerLearningRoutes } from './learning-routes.js';
 import { registerExamRoutes } from './exam-routes.js';
@@ -321,8 +322,9 @@ export function createApp({ db, config, llmFetch }: AppDeps) {
       .get(userId) as { total: number; correct: number };
     const due = db
       .prepare(
-        `SELECT COUNT(*) AS n FROM review_cards
-         WHERE user_id = ? AND next_review_at <= datetime('now')`,
+        `SELECT COUNT(*) AS n FROM review_cards c
+         WHERE c.user_id = ? AND c.next_review_at <= datetime('now')
+           AND ${reviewCardActiveSql('c')}`,
       )
       .get(userId) as { n: number };
     const questions = db

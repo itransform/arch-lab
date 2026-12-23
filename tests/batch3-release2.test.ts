@@ -43,7 +43,7 @@ describe('批3候选2道放行 内容包', () => {
 });
 
 describe('批3候选2道放行 v24迁移与真实入口', () => {
-  it('全新库：2 道 approved 进考点组卷可提交，计数 835/11，重复 seed 幂等', () => {
+  it('全新库：2 道 approved 进考点组卷可提交，计数 824/11，重复 seed 幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -55,7 +55,7 @@ describe('批3候选2道放行 v24迁移与真实入口', () => {
     for (const r of rows) expect(r).toMatchObject({ review_status: 'approved', retired: 0 });
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(835);
+    ).toBe(824);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c,
     ).toBe(11);

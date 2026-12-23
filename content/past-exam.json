@@ -11,12 +11,12 @@
     "copyrightNote": "真题版权归原出题方所有，仅供个人学习交流；本内容包不属于 lutao 原创，软著申请材料应排除本文件。",
     "importedAt": "2026-12-12",
     "verificationNote": "答案与解析来自开源题库，未经官方答案核验；抽样审计发现的明显错答已标 disputed 不进组卷，使用中发现存疑请走审核区标记。",
-    "changes": "导入时做的修改：去除题干「题目:」前缀；多空题只收录一空时在题干末尾标注作答空位；跨年份同题干重复只保留较新年份；题干/选项残缺或选项错位、依赖未收录表图、第三方重构题已剔除；按 module 粗映射知识点。；内容批次第一批：61 道解析占位补写为自编结构化解析（AI 辅助待审核），其中 4 道答案存疑改标 disputed。",
+    "changes": "导入时做的修改：去除题干「题目:」前缀；多空题只收录一空时在题干末尾标注作答空位；跨年份同题干重复只保留较新年份；题干/选项残缺或选项错位、依赖未收录表图、第三方重构题已剔除；按 module 粗映射知识点。；内容批次第一批：61 道解析占位补写为自编结构化解析（AI 辅助待审核），其中 4 道答案存疑改标 disputed。；#140 首批确证隔离 11 道（2025秋35/43、2025春16/30/42/58/60/75/72、2024春5/64）改标 disputed 并在 sourceNote 注明原因，题干/选项/原标答/解析未改；2025秋66 待证未并入。",
     "counts": {
       "sourcePool": 553,
       "imported": 526,
-      "approved": 492,
-      "disputed": 34,
+      "approved": 481,
+      "disputed": 45,
       "excluded": 19,
       "deduped": 7,
       "invalid": 1
@@ -7584,11 +7584,12 @@
       ],
       "explanation": "考点：数字孪生生态系统分层。原理：数字孪生体系通常分为数据互动层、模型构建层、仿真分析层和共性应用层；其中共性应用层面向应用提供描述、诊断、预测、决策等通用能力。逐项错因：A 错，数据互动层负责物理实体与虚拟模型间的数据采集与交互；B 错，模型构建层负责构建孪生模型本身；C 错，仿真分析层负责仿真推演与分析计算；D 对，描述、诊断、预测、决策是共性应用层提供的应用能力。易混点：从下到上记顺序——数据互动（采数）、模型构建（建模）、仿真分析（推演）、共性应用（用起来做描述诊断预测决策）。（解析为自编补写，AI 辅助撰写待审核）",
       "provenance": "past_exam",
-      "sourceNote": "2024年上半年第5题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；解析为自编补写（AI 辅助待审核）",
-      "reviewStatus": "approved",
+      "sourceNote": "2024年上半年第5题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；解析为自编补写（AI 辅助待审核）；#140确证隔离（题干残缺（无问句无空位））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2024,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2024-spring-6",
@@ -8918,11 +8919,12 @@
       ],
       "explanation": "信息安全的基本属性包括：机密性（Confidentiality）—保证信息不泄露给未授权的用户；完整性（Integrity）—保证信息不被未授权地篡改；可用性（Availability）—保证合法用户能获得信息和服务；不可否认性（Non-repudiation）—信息交换双方不能否认其发送或接收信息的行为；可控性（Controllability）—对信息的传播及内容具有控制能力。第一空选D（机密性），第二空选C（不可否认性）。",
       "provenance": "past_exam",
-      "sourceNote": "2024年上半年第64题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2024年上半年第64题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（双空单选（未标注作答空））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2024,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2024-spring-65",
@@ -9907,11 +9909,12 @@
       ],
       "explanation": "顺序组装是指一个构件直接调用另一个构件提供的服务，形成调用-被调用的关系。",
       "provenance": "past_exam",
-      "sourceNote": "2025年下半年第35题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年下半年第35题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（明确错答（层次组装误标顺序组装））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "autumn",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-autumn-36",
@@ -10068,11 +10071,12 @@
       ],
       "explanation": "最新的高端GPU（如NVIDIA H100、H200等）峰值性能已经超过100 TFlops（FP32精度），部分在特定精度下甚至更高。",
       "provenance": "past_exam",
-      "sourceNote": "2025年下半年第43题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年下半年第43题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（无唯一阈值（未给型号/精度/时间））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "autumn",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-autumn-44",
@@ -11034,11 +11038,12 @@
       ],
       "explanation": "嵌入式操作系统通常分为两类,一类是面向控制、通信等领域的嵌入式实时操作系统,如 WindRiver 公司 VxWorks、ATI 公司 Nucleus 等;另一类是面向消费电子产品的非实时嵌入式操作系统,这类产品包括移动电话、机顶盒、电子书等,操作系统包括 Google 公司的 Android、Apple 公司的 iOS,以及 Microsoft 公司的 WinCE 等。\n\n因此 VxWorks 是实时操作系统,不属于非实时嵌入式操作系统。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第16题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第16题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（双解（VxWorks与WinCE均为实时））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-17",
@@ -11218,11 +11223,12 @@
       ],
       "explanation": "在数据流图中,题目描述的「数据流可以产生 b 或 c，但不能同时产生」属于互斥选择关系。异或符号 (XOR) 表示互斥选择,即两个选项中只能选择一个,不能同时成立,完全符合题目要求。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第30题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第30题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（符号双解（字形与名称冲突））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-36",
@@ -11356,11 +11362,12 @@
       ],
       "explanation": "在实时系统中,强实时性要求任务必须在严格的截止时间前完成,否则会导致系统失败。\n\nA. First In First Deadline: 非标准术语,该策略无法保证强实时性,因为它不动态调整优先级以满足紧迫截止时间。\nB. Least Laxity First (LLF): 最少松弛时间优先算法,可以满足强实时性要求,但实现复杂,且在任务切换频繁时开销较大。\nC. Earlier Deadline First (EDF): 最早截止时间优先算法,总是选择截止时间最早的任务执行。EDF 在单处理器上是最优的动态优先级调度算法,能够保证所有任务在截止时间前完成,因此满足强实时性要求。\nD. Rate Monotonic Scheduling (RMS): 速率单调调度算法,基于任务周期分配静态优先级,当利用率较高时可能失败,因此不保证强实时性。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第42题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第42题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（双解且选项污染（EDF与LLF均可满足））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-43",
@@ -11724,11 +11731,12 @@
       ],
       "explanation": "这里严格来说 A、B 都不是,A、B 都跟可用性有关,而非可测试性,但学员回忆就是这样,考虑就是出题问题不严谨,所以大家了解即可。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第58题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第58题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（双解（两项均非可测试性指标））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-59",
@@ -11770,11 +11778,12 @@
       ],
       "explanation": "OSI 开放系统互联安全体系的 5 类安全服务包括鉴别、访问控制、数据机密性、数据完整性和抗抵赖性。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第60题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第60题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（译名双解（鉴别/认证））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-61",
@@ -12046,11 +12055,12 @@
       ],
       "explanation": "ESB 作为消息中介层,通过路由、协议转换、消息转换等功能,使服务请求者与提供者无需直接通信。\n\nWebService: 仅是服务暴露的技术标准 (如 SOAP/REST),但请求者需直接依赖提供者的端点 URL 和接口。\nRPC: 远程调用技术,本质是点对点通信,请求者与提供者紧密耦合。\nD. 服务注册表: 用于服务的注册与发现 (如 UDDI),但仅解决「如何找到服务」的问题。请求者发现服务后,仍需直接调用提供者。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第72题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第72题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（选项污染（D混入编辑解析））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     },
     {
       "contentKey": "past-2025-spring-73",
@@ -12115,11 +12125,12 @@
       ],
       "explanation": "机密性不属于质量属性。这里很明显只能选安全。",
       "provenance": "past_exam",
-      "sourceNote": "2025年上半年第75题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验",
-      "reviewStatus": "approved",
+      "sourceNote": "2025年上半年第75题 · 来源：Zhang-986/ruankao-architect-practice（上游 wujiaming88/awesome-ruankao，CC BY-SA 4.0）；真题版权归原出题方，仅供个人学习；未经官方答案核验；#140确证隔离（层级双解（安全性/机密性））：停出组卷与提交，旧key与历史保留，原标答不改",
+      "reviewStatus": "disputed",
       "examYear": 2025,
       "examSession": "spring",
-      "imageRef": null
+      "imageRef": null,
+      "retired": true
     }
   ]
 }

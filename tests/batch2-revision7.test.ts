@@ -69,7 +69,7 @@ describe('批2需修订7道改写 内容包', () => {
 });
 
 describe('批2需修订7道 v23迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数835/11、幂等', () => {
+  it('全新库：旧key不存在、新key 复验状态进组卷/提交、计数824/11、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -78,7 +78,7 @@ describe('批2需修订7道 v23迁移与真实入口', () => {
       expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE content_key=?`).get(key) as any).c).toBe(0);
     }
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(835);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c).toBe(824);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
     for (const slug of ['kp-505', 'kp-601', 'kp-602']) {
       const ids = new Set(quizSession(db, 1, { mode: 'kp', kpSlug: slug, count: 50 }).map((q: any) => q.id));
@@ -141,10 +141,10 @@ describe('批2需修订7道 v23迁移与真实入口', () => {
         { review_status: KEEP_PENDING.includes(key) ? 'pending' : 'approved', retired: 0 },
       ]);
     }
-    // 升级库计数：887 = 835 + 11 + 41
+    // 升级库计数：887 = 824 + 11 + 52
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(887);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(41);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(52);
     // 历史保留
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1`).get() as any).c).toBe(7);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(7);

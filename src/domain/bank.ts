@@ -453,6 +453,8 @@ function toBankQuestion(row: Record<string, unknown>): BankQuestion {
   if (row.kp_abbr) parts.push(String(row.kp_abbr));
   const unverified = reviewStatus !== 'approved';
   if (unverified) parts.push('未验证');
+  // #140 停用识别与 #139 互斥统计并集：retired<>0（含 2/-1）徽标明示已停用。
+  if (retired) parts.push('已停用');
   return {
     id: Number(row.id),
     subject: String(row.subject),

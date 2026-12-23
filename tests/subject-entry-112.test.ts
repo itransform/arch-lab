@@ -211,7 +211,7 @@ describe('#112 v32→v33 旧库升级', () => {
       VALUES (?, ?, '["答"]', 20, 25, '[]')`).run(user.id, caseId);
 
     const applied = runMigrations(db);
-    expect(applied).toEqual([33, 34, 35]); // v34/v35 为 #114 停出迁移
+    expect(applied).toEqual([33, 34, 35, 36]); // v34/v35 #114 停出、v36 #140 隔离
     expect(runMigrations(db)).toEqual([]); // 幂等
 
     const essays = listEssays(db, user.id);
@@ -256,7 +256,7 @@ describe('#112 v32→v33 旧库升级', () => {
       VALUES (?, ?, '["答"]', 20, 25, '[]')`).run(user.id, caseId);
 
     // 真实顺序：旧库先跑迁移，再 seed 新内容包（连跑两次不重复、不复活旧 key）
-    expect(runMigrations(db)).toEqual([32, 33, 34, 35]); // v34/v35 为 #114 停出迁移
+    expect(runMigrations(db)).toEqual([32, 33, 34, 35, 36]); // v34/v35 #114 停出、v36 #140 隔离
     expect(runMigrations(db)).toEqual([]);
     seedContent(db);
     seedContent(db);
@@ -280,15 +280,15 @@ describe('#112 v32→v33 旧库升级', () => {
     for (const key of newKeys) {
       expect(rowOf(key), key).toMatchObject([{ review_status: 'pending', retired: 0 }]);
     }
-    // 计数逐行算（manual 在场不套 835/39）：885 = 835 可练 + 8 pending
-    // + 38 disputed（34 原争议 + 本批 4）+ 1 manual approved/retired
+    // 计数逐行算（manual 在场）：885 = 824 可练 + 11 pending
+    // + 49 disputed（45 原争议/隔离 + 本批 4）+ 1 manual approved/retired
     const count = (where: string) => (db.prepare(
       `SELECT COUNT(*) c FROM questions WHERE ${where}`,
     ).get() as { c: number }).c;
     expect(count('1=1')).toBe(885);
-    expect(count("review_status='approved' AND retired=0")).toBe(835);
+    expect(count("review_status='approved' AND retired=0")).toBe(824);
     expect(count("review_status='pending'")).toBe(11);
-    expect(count("review_status='disputed'")).toBe(38);
+    expect(count("review_status='disputed'")).toBe(49);
     expect(count("review_status='approved' AND retired=1")).toBe(1);
     // 历史保留不改判；真实入口全拒且不新增 attempts
     expect((db.prepare('SELECT COUNT(*) c FROM attempts WHERE correct=0').get() as { c: number }).c).toBe(1);
@@ -318,7 +318,7 @@ describe('#112 v32→v33 旧库升级', () => {
     expect(essayCols.map((c) => c.name)).toContain('outline');
     expect(drillCols.map((c) => c.name)).toContain('self_reviewed');
     const version = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number };
-    expect(version.v).toBe(35);
+    expect(version.v).toBe(36);
     db.close();
   });
 });

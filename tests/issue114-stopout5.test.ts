@@ -88,7 +88,7 @@ describe('#114 停出批 内容包', () => {
 });
 
 describe('#114 停出批 v32 迁移与真实入口', () => {
-  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数880=835+11+34、幂等', () => {
+  it('全新库：旧key不存在、新key pending 不进组卷不可提交、计数880=824+11+45、幂等', () => {
     const db = openDatabase(':memory:');
     seedContent(db);
     seedContent(db);
@@ -101,10 +101,10 @@ describe('#114 停出批 v32 迁移与真实入口', () => {
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(880);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(835);
+    ).toBe(824);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
-    // disputed 34 为原有真题争议，本批旧 key 全新库不存在、不混入
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(34);
+    // disputed 45 为原有真题争议/隔离，本批旧 key 全新库不存在、不混入
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(45);
     for (const key of NEW_KEYS) {
       const row = db
         .prepare(`SELECT id,review_status,retired FROM questions WHERE content_key=?`)
@@ -167,13 +167,13 @@ describe('#114 停出批 v32 迁移与真实入口', () => {
       const rows = db.prepare(`SELECT review_status,retired FROM questions WHERE content_key=?`).all(key) as any[];
       expect(rows, key).toEqual([{ review_status: 'pending', retired: 0 }]);
     }
-    // 升级库计数（本批旧5行保留）：885 = 835 + 11 + 39（原34真题争议+本批5；下一批3道全新库不存在）
+    // 升级库计数（本批旧5行保留）：885 = 824 + 11 + 50（原45真题争议/隔离+本批5）
     expect((db.prepare(`SELECT COUNT(*) c FROM questions`).get() as any).c).toBe(885);
     expect(
       (db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='approved' AND retired=0`).get() as any).c,
-    ).toBe(835);
+    ).toBe(824);
     expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='pending'`).get() as any).c).toBe(11);
-    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(39);
+    expect((db.prepare(`SELECT COUNT(*) c FROM questions WHERE review_status='disputed'`).get() as any).c).toBe(50);
     // 历史保留且不改判
     expect((db.prepare(`SELECT COUNT(*) c FROM attempts WHERE user_id=1 AND correct=0`).get() as any).c).toBe(5);
     expect((db.prepare(`SELECT COUNT(*) c FROM bookmarks WHERE user_id=1`).get() as any).c).toBe(5);

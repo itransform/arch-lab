@@ -12,6 +12,13 @@
       "owner": "Muse",
       "task": 114,
       "baseMainSha": "abd9afb55be2dad9f1e425ea001ddbbc32bc29c6",
+      "status": "merged"
+    },
+    {
+      "version": 36,
+      "owner": "Muse",
+      "task": 140,
+      "baseMainSha": "69e18fac7d9e452d3093fe304d1d8953ed95f6a3",
       "status": "reserved"
     }
   ]

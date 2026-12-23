@@ -154,11 +154,13 @@ describe('停用题不计入当前统计，历史保留', () => {
       expect(prediction.subjects[0].score).toBeNull();
       expect(prediction.subjects[0].sampleSize).toBe(1);
 
-      // 历史保留：累计作答、到期卡、收藏、导出、题目行都不因统计口径被删
+      // 历史保留：累计作答、收藏、导出、题目行都不因统计口径被删；
+      // 但关联停用题的错题卡缓存旧标答，到期选择与计数排除（#140 P0）。
       expect(summary.attemptsTotal).toBe(4);
-      expect(summary.reviewDue).toBe(1);
+      expect(summary.reviewDue).toBe(0);
       expect(dashboard(db, user.id).attemptsTotal).toBe(4);
-      expect(dueCards(db, user.id).map((c) => c.front)).toContain('Q2题面');
+      expect(dashboard(db, user.id).reviewDue).toBe(0);
+      expect(dueCards(db, user.id).map((c) => c.front)).not.toContain('Q2题面');
       const exported = exportProgress(db, user.id);
       expect(exported.attempts).toHaveLength(4);
       expect(exported.bookmarks).toEqual([{ stem: 'Q2 retired-approved' }]);
