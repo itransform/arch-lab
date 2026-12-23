@@ -1,0 +1,36 @@
+/* ArchLab — 独立知识目录，沿用现有主题变量 */
+.knowledge-library { display:grid; gap:12px; }
+.knowledge-library .panel { margin:0; }
+.kl-intro { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.kl-intro h2 { margin:0 0 5px; font-size:1.25rem; }
+.kl-intro p { margin:0; max-width:44rem; }
+.kl-stats { display:flex; gap:18px; flex-wrap:wrap; }
+.kl-stats span { display:grid; gap:3px; color:var(--muted); font-size:.8rem; }
+.kl-stats strong { font-size:1.5rem; color:var(--accent); font-variant-numeric:tabular-nums; }
+.kl-filters { display:grid; gap:10px; }
+.kl-filters label,.kl-control { display:grid; gap:5px; color:var(--muted); font-size:13px; min-width:0; }
+.kl-filters input { width:100%; min-width:0; color:var(--ink); background:var(--surface); border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:10px; font:inherit; }
+.kl-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.65fr) auto; align-items:end; gap:10px; }
+.kl-row > button { white-space:nowrap; }
+.kl-control .arch-select { width:100%; min-width:0; }
+.kl-control .arch-select-btn { width:100%; min-width:0; }
+.kl-control .arch-select-btn span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kl-note,.kl-result { margin:0; font-size:.85rem; }
+.kl-note a { color:var(--accent); }
+.kl-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+button.kl-card { display:flex; flex-direction:column; align-items:stretch; gap:9px; min-width:0; overflow-wrap:anywhere; }
+.kl-card-title { display:flex; gap:6px; align-items:flex-start; justify-content:space-between; font-size:1rem; font-weight:600; }
+.kl-status { white-space:nowrap; font-size:11px; padding:2px 6px; border-radius:6px; background:var(--surface-2); color:var(--muted); }
+.kl-studied { background:var(--accent-soft); color:var(--accent-hover); }
+.kl-summary { font-size:.85rem; line-height:1.6; color:var(--ink-2); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.kl-hit { display:block; color:var(--ink-2); background:var(--surface-2); border-radius:6px; padding:7px; font-size:.82rem; line-height:1.5; }
+.kl-hit b { display:block; margin-bottom:3px; color:var(--accent); font-size:.72rem; }
+.knowledge-library mark,.kl-reading mark { color:var(--ink); background:var(--warn-soft); border-bottom:1px solid var(--warn-border); padding:0 1px; }
+.kl-chapters { display:flex; flex-wrap:wrap; gap:5px; margin-top:auto; }
+.kl-chapters span { color:var(--accent-hover); background:var(--accent-soft); padding:2px 6px; font-size:11px; border-radius:4px; }
+.kl-meta { font-size:12px; }
+.kl-reading p { white-space:pre-line; overflow-wrap:anywhere; }
+.kl-reading .kl-pitfalls { display:grid; gap:6px; padding-left:1.25rem; }
+.kl-reading .kl-pitfalls li { padding:3px 0; }
+@media(max-width:1000px){ .kl-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+@media(max-width:640px){ .kl-grid,.kl-row{grid-template-columns:minmax(0,1fr);} .kl-stats{gap:12px;} .kl-stats strong{font-size:1.2rem;} }

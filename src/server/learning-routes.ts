@@ -30,6 +30,7 @@ import {
 } from '../domain/learning.js';
 import type { User } from '../domain/users.js';
 import { predictScores } from '../domain/prediction.js';
+import { knowledgeLibrary } from '../domain/knowledge-library.js';
 
 type Variables = { user: User };
 type RequireUser = (
@@ -156,6 +157,11 @@ export function registerLearningRoutes(
   app.get('/api/knowledge/map', requireUser, (c) =>
     c.json({ points: knowledgePoints(db, c.get('user').id) }),
   );
+
+  app.get('/api/knowledge/library', requireUser, (c) => {
+    if (Object.keys(c.req.query()).length > 0) return c.json({ error: 'invalid_input' }, 400);
+    return c.json({ entries: knowledgeLibrary(db) });
+  });
 
   app.get('/api/knowledge/path', requireUser, (c) =>
     c.json(learningPath(db, c.get('user').id)),
