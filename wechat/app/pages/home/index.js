@@ -3,12 +3,15 @@ const { merge, report, questions } = require('../../core')
 const { credit } = require('../../bank')
 const { env } = require('../../settings')
 const batchKey = 'archlab_fresh_batch_v1'
-const key = 'archlab_log_v1'
+const log = require('../../log')
+let warned = false
+function warn() {
+  if (warned) return
+  warned = true
+  toast('本机记录较多，请及时导出备份')
+}
 function save(rows) {
-  const str = JSON.stringify(rows)
-  if (encodeURIComponent(str).replace(/%../g, 'x').length > 950000)
-    throw Error('请导出记录')
-  wx.setStorageSync(key, str)
+  if (log.save(rows)) warn()
 }
 function toast(title) {
   wx.showToast({ title, icon: 'none' })
@@ -38,7 +41,9 @@ Page({
   },
   onLoad() {
     try {
-      this.rows = merge(JSON.parse(wx.getStorageSync(key) || '[]'))
+      const saved = log.read()
+      this.rows = saved.rows
+      if (saved.warn) warn()
     } catch {
       this.setData({ status: '记录读取失败，已停止写入，请保留本地数据' })
       return
@@ -103,7 +108,7 @@ Page({
     this.queue = ids.slice()
     this.setData({mode, sessionSize:ids.length, correct:0,combo:0,
       marks:ids.map((id,i)=>({id,no:i+1,state:''}))})
-    this.next()
+    this.showNext()
   },
   pending() {
     if (!['fresh','wrong','due'].includes(this.data.mode)) return this.queue.slice()
@@ -137,6 +142,10 @@ Page({
     this.begin(mode,this.queue)
   },
   next() {
+    if (!this.data.q || !this.data.pick) return
+    this.showNext()
+  },
+  showNext() {
     const pending = this.pending()
     if (!pending.length) return this.close()
     const q = questions.get(pending.shift())

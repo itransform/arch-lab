@@ -80,9 +80,11 @@ const { main } = require('./functions/study')
 Module._load = orig
 let page
 global.Page = (p) => (page = p)
+const otherStorage = new Map()
 global.wx = {
-  getStorageSync: () => storage,
-  setStorageSync: (_, v) => {
+  getStorageSync: k => k === 'archlab_log_v1' ? storage : otherStorage.get(k),
+  setStorageSync: (k, v) => {
+    if (k !== 'archlab_log_v1') return otherStorage.set(k, v)
     storage = v
   },
   showToast() {},
